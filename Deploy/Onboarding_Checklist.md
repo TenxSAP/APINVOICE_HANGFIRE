@@ -25,6 +25,26 @@ Before adding a tenant to `tenants.config`, complete these preliminary checks:
 
 ## Step-by-Step Configuration in `tenants.config`
 
+### Required Attributes for Every Tenant
+Every enabled tenant in `tenants.config` MUST have all of the following 7 required attributes:
+- `id`: Unique identifier (e.g., `TENANT01`). Cannot be empty or duplicated.
+- `companyDb`: Target SAP Business One company database name.
+- `hanaConnection`: ODBC connection string with valid driver, credentials, and `CS={companyDb}`.
+- `serviceLayerUrl`: SAP Service Layer base URL (must end with `/b1s/v1/`).
+- `sapUser`: SAP Service Layer login username.
+- `sapPassword`: SAP Service Layer login password.
+- `docTypeCode`: Document type code (must be `AP`, `AR`, or `BOTH`).
+
+> [!NOTE]
+> If any required attribute is missing or contains placeholder values (`CHANGE_ME`, `[REDACTED]`, or example hosts like `example.com`), the tenant is marked as `TENANT_NOT_READY` and skipped during sync cycles without interrupting other tenants.
+> Common `TENANT_NOT_READY` reasons:
+> - `companyDb_missing`: Database name is empty or placeholder.
+> - `hanaConnection_missing`: ODBC connection string missing or contains placeholder credentials.
+> - `serviceLayerUrl_missing`: Service layer URL missing or points to example host.
+> - `sapUser_missing` / `sapPassword_missing`: SAP credentials missing or placeholder (`CHANGE_ME`, `[REDACTED]`).
+> - `docTypeCode_missing` / `docTypeCode_invalid`: Document type missing or not AP/AR/BOTH.
+> - `duplicate_tenant`: Duplicate tenant ID or duplicate `companyDb` + schema combination.
+
 1. **Generate Tenant Block**:
    - Use `Deploy\New-TenantEntries.ps1` to create the XML snippet.
    - Configure with **`enabled="false"`** initially:

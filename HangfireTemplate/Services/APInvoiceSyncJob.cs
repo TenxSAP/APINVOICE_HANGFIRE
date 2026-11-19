@@ -47,6 +47,7 @@ namespace HangfireTemplate.Services
             public string Message { get; set; }
         }
 
+        [DisableConcurrentExecution(timeoutInSeconds: 0)]
         [AutomaticRetry(Attempts = 0)]
         public void SyncAllIncomingDocuments()
         {
@@ -54,13 +55,13 @@ namespace HangfireTemplate.Services
             var pauseSw = Stopwatch.StartNew();
             string dbTag = TenXLogger.DatabaseTag;
             string connStr = ConfigurationManager.ConnectionStrings["DBEntities"]?.ConnectionString;
-            bool isPaused = !string.IsNullOrWhiteSpace(connStr) && SyncControlService.IsPaused(connStr);
+            bool isPaused = (!string.IsNullOrWhiteSpace(connStr) && SyncControlService.IsPaused(connStr)) || ServiceStateManager.IsStopped();
             pauseSw.Stop();
             long pauseCheckMs = pauseSw.ElapsedMilliseconds;
 
             if (isPaused)
             {
-                TenXLogger.Warn("Hangfire", "-", "-", "-", "JOB_PAUSED", $"[DATABASE: {dbTag}] SKIPPED - sync paused by administrator via SyncControl.");
+                TenXLogger.Warn("Hangfire", "-", "-", "-", "JOB_PAUSED", $"[DATABASE: {dbTag}] SKIPPED - sync paused/stopped by administrator via SyncControl.");
                 totalJobSw.Stop();
                 TenXLogger.Info("Hangfire", "-", "-", "-", "JOB_OVERHEAD",
                     $"pauseCheckMs={pauseCheckMs}, lockAcquireMs=0, lockReleaseMs=0, finalizationMs=0, totalJobMs={totalJobSw.ElapsedMilliseconds}");
@@ -94,8 +95,8 @@ namespace HangfireTemplate.Services
                 totalJobSw.Stop();
                 TenXLogger.Info("Hangfire", "-", "-", "-", "JOB_OVERHEAD",
                     $"pauseCheckMs={pauseCheckMs}, lockAcquireMs={lockAcquireMs}, lockReleaseMs=0, finalizationMs=0, totalJobMs={totalJobSw.ElapsedMilliseconds}");
-                TenXLogger.Warn("Hangfire", "-", "-", "-", "RUN_LOCK_BUSY",
-                    $"[AP-Invoice-Sync] [DATABASE: {dbTag}] Cycle skipped; previous run still in progress (running for {elapsedRunning.TotalSeconds:F1}s). Lock timeout is {cycleTimeoutSec}s.");
+                TenXLogger.Warn("Hangfire", "-", "-", "-", "CYCLE_SKIPPED",
+                    $"CYCLE_SKIPPED reason=previous_running | [AP-Invoice-Sync] [DATABASE: {dbTag}] previous run still in progress (running for {elapsedRunning.TotalSeconds:F1}s). Lock timeout is {cycleTimeoutSec}s.");
                 return;
             }
 
@@ -125,6 +126,14 @@ namespace HangfireTemplate.Services
                 {
                     TenantContext tenant = tenants[i];
 
+                    // Check if operator pressed STOP on dashboard
+                    if (ServiceStateManager.IsStopped())
+                    {
+                        TenXLogger.Info("Hangfire", "-", "-", "-", "SERVICE_STOPPED_COMPLETED",
+                            "Graceful stop: operator pressed STOP; stopping AP sync cycle.");
+                        break;
+                    }
+
                     if (!tenant.Enabled)
                     {
                         summaries.Add(new TenantExecutionSummary
@@ -135,6 +144,21 @@ namespace HangfireTemplate.Services
                             DurationMs = 0,
                             Message = "Tenant disabled in configuration"
                         });
+                        continue;
+                    }
+
+                    // Check readiness from load-time configuration validation
+                    if (!tenant.IsReady)
+                    {
+                        summaries.Add(new TenantExecutionSummary
+                        {
+                            TenantId = tenant.Id,
+                            CompanyDb = tenant.CompanyDb,
+                            Status = "NOT READY",
+                            DurationMs = 0,
+                            Message = tenant.NotReadyReason ?? "Tenant configuration missing or invalid"
+                        });
+                        processedCount++;
                         continue;
                     }
 
@@ -213,10 +237,12 @@ namespace HangfireTemplate.Services
                     string message = "";
 
                     TenantContext.Current = tenant;
+                    TenXLogger.Info("Hangfire", tenant.Id, "-", "-", "AP_PARTY_MODE", $"AP_PARTY_MODE tenant={tenant.Id} mode=no_swap");
                     try
                     {
                         // Per-tenant cap: min(configuredTimeout, remainingBudget)
-                        int tenantTimeoutSec = (tenant.TimeoutMinutes > 0 ? tenant.TimeoutMinutes : 4) * 60;
+                        int defaultTimeoutSec = TenantRegistry.GetTenantTimeoutSeconds();
+                        int tenantTimeoutSec = tenant.TimeoutMinutes > 0 ? tenant.TimeoutMinutes * 60 : defaultTimeoutSec;
                         int remainingBudgetSec = Math.Max(1, (int)(cycleBudgetSeconds - cycleSw.Elapsed.TotalSeconds));
                         int effectiveTimeoutSec = Math.Min(tenantTimeoutSec, remainingBudgetSec);
 
@@ -237,7 +263,7 @@ namespace HangfireTemplate.Services
                                 if (cts.IsCancellationRequested)
                                 {
                                     status = "TIMEOUT";
-                                    message = $"Exceeded timeout cap of {effectiveTimeoutSec}s (remaining cycle budget: {remainingBudgetSec}s); current document completed and sync stopped cooperatively. " + result;
+                                    message = $"TENANT_TIMEOUT tenant={tenant.Id} - Exceeded timeout cap of {effectiveTimeoutSec}s (remaining cycle budget: {remainingBudgetSec}s); current document completed and sync stopped cooperatively. " + result;
                                     TenXLogger.Warn("Hangfire", tenant.Id, "-", "-", "TENANT_TIMEOUT", message);
                                     TenantFailureTracker.RecordFailure(tenant.Id, new TimeoutException(message), "AP_SYNC");
                                 }
@@ -266,7 +292,7 @@ namespace HangfireTemplate.Services
                     {
                         tSw.Stop();
                         status = "TIMEOUT";
-                        message = $"Operation timed out/canceled cooperatively: {oce.Message}";
+                        message = $"TENANT_TIMEOUT tenant={tenant.Id} - Operation timed out/canceled cooperatively: {oce.Message}";
                         TenXLogger.Warn("Hangfire", tenant.Id, "-", "-", "TENANT_TIMEOUT", message);
                         TenantFailureTracker.RecordFailure(tenant.Id, oce, "AP_SYNC");
                     }

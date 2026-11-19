@@ -27,7 +27,7 @@ namespace HangfireTemplate
     {
         public const string RecurringJobId = "sync-all-incoming-ap-documents";
         public const string ArRecurringJobId = "sync-all-ar-documents";
-        public const string CronExpression = "*/5 * * * *";
+        public const string CronExpression = "*/10 * * * *";
 
         public const string DefaultApCronSchedule = "*/10 * * * *";
         public const string DefaultArCronSchedule = "5-59/10 * * * *";
@@ -35,16 +35,26 @@ namespace HangfireTemplate
 
         private static Timer _heartbeatTimer;
 
+        public static int GetEffectiveSyncIntervalMinutes()
+        {
+            return TenantRegistry.GetSyncIntervalMinutes();
+        }
+
         public static string GetEffectiveApSchedule()
         {
             string cfg = ConfigurationManager.AppSettings["APInvoiceSyncSchedule"];
-            return !string.IsNullOrWhiteSpace(cfg) ? cfg.Trim() : DefaultApCronSchedule;
+            if (!string.IsNullOrWhiteSpace(cfg)) return cfg.Trim();
+            int interval = GetEffectiveSyncIntervalMinutes();
+            return $"*/{interval} * * * *";
         }
 
         public static string GetEffectiveArSchedule()
         {
             string cfg = ConfigurationManager.AppSettings["ARInvoiceSyncSchedule"];
-            return !string.IsNullOrWhiteSpace(cfg) ? cfg.Trim() : DefaultArCronSchedule;
+            if (!string.IsNullOrWhiteSpace(cfg)) return cfg.Trim();
+            int interval = GetEffectiveSyncIntervalMinutes();
+            int offset = Math.Max(1, interval / 2);
+            return $"{offset}-59/{interval} * * * *";
         }
 
         public static int GetEffectiveCycleBudgetSeconds()
@@ -201,9 +211,15 @@ namespace HangfireTemplate
         {
             try
             {
-                // 2. Configure Hangfire to store jobs in SQL Server
+                // 2. Configure Hangfire to store jobs in SQL Server with robust queue polling & batching options
+                var sqlOptions = new SqlServerStorageOptions
+                {
+                    QueuePollInterval = TimeSpan.FromSeconds(15),
+                    CommandBatchMaxTimeout = TimeSpan.FromMinutes(5),
+                    SlidingInvisibilityTimeout = TimeSpan.FromMinutes(5)
+                };
                 GlobalConfiguration.Configuration
-                    .UseSqlServerStorage(connectionString);
+                    .UseSqlServerStorage(connectionString, sqlOptions);
 
                 // Measure Hangfire storage latency in background without blocking startup
                 if (!string.IsNullOrWhiteSpace(connectionString))
@@ -293,12 +309,14 @@ namespace HangfireTemplate
 
                 // Ensure sync control table exists in Hangfire SQL database
                 SyncControlService.EnsureSchema(connectionString);
-                bool isPaused = SyncControlService.IsPaused(connectionString);
+                var serviceState = ServiceStateManager.GetState();
+                bool isOperatorStopped = string.Equals(serviceState.DesiredState, "stopped", StringComparison.OrdinalIgnoreCase);
+                bool isPaused = (!string.IsNullOrWhiteSpace(connectionString) && SyncControlService.IsPaused(connectionString)) || isOperatorStopped;
 
                 string apSchedule = GetEffectiveApSchedule();
                 string arSchedule = GetEffectiveArSchedule();
 
-                // 5. RECURRING JOB: Sync all incoming Peppol AP documents (only if NOT paused)
+                // 5. RECURRING JOB: Sync all incoming Peppol AP documents (only if NOT paused / stopped)
                 if (!isPaused)
                 {
                     try
@@ -326,6 +344,11 @@ namespace HangfireTemplate
                     {
                         TenXLogger.Error("Hangfire", "-", "-", "-", "TENANTS_LOAD_FAIL", $"Failed loading tenants at startup: {ex.Message}", ex);
                     }
+
+                    int tenantsEnabled = loadedTenants != null ? loadedTenants.Count(t => t.Enabled && t.IsReady) : 0;
+                    int intervalMinutes = GetEffectiveSyncIntervalMinutes();
+                    TenXLogger.Info("Hangfire", "-", "-", "-", "SERVICE_STARTED",
+                        $"SERVICE_STARTED desiredState=running tenantsEnabled={tenantsEnabled} interval={intervalMinutes}");
 
                     if (loadedTenants != null && loadedTenants.Count > 0)
                     {
@@ -411,7 +434,14 @@ namespace HangfireTemplate
                     {
                         RecurringJob.RemoveIfExists(RecurringJobId);
                         RecurringJob.RemoveIfExists(ArRecurringJobId);
-                        TenXLogger.Warn("Hangfire", "-", "-", "-", "RECURRING_REG", $"SYNC PAUSED - not registering recurring jobs '{RecurringJobId}' or '{ArRecurringJobId}'.");
+                        if (isOperatorStopped)
+                        {
+                            TenXLogger.Warn("Hangfire", "-", "-", "-", "SERVICE_START_SKIPPED", "SERVICE_START_SKIPPED reason=operator_stopped");
+                        }
+                        else
+                        {
+                            TenXLogger.Warn("Hangfire", "-", "-", "-", "RECURRING_REG", $"SYNC PAUSED - not registering recurring jobs '{RecurringJobId}' or '{ArRecurringJobId}'.");
+                        }
                     }
                     catch (Exception ex)
                     {

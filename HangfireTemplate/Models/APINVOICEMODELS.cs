@@ -156,5 +156,16 @@ namespace HangfireTemplate.Models
     {
         public string APSyncLogFileContent { get; set; }
         public string APSyncLogFilePath { get; set; }
+
+        public bool IsStopped { get; set; }
+        public string ServiceStatus => IsStopped ? "STOPPED" : "RUNNING";
+        public string ChangedBy { get; set; }
+        public DateTime? ChangedAtUtc { get; set; }
+        public bool IsLocalRequest { get; set; }
+        public bool TenantLimitExceeded { get; set; }
+        public int ConfiguredEnabledTenantCount { get; set; }
+        public int MaxTenants { get; set; } = 20;
+
+        public List<TenantStatusRowViewModel> Tenants { get; set; } = new List<TenantStatusRowViewModel>();
     }
 }

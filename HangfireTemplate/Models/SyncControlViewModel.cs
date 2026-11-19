@@ -20,6 +20,9 @@ namespace HangfireTemplate.Models
         public string ArCronSchedule { get; set; }
         public int CycleBudgetSeconds { get; set; }
         public string ConfigErrorBanner { get; set; }
+        public bool TenantLimitExceeded { get; set; }
+        public int ConfiguredEnabledTenantCount { get; set; }
+        public int MaxTenants { get; set; } = 20;
 
         public List<TenantStatusRowViewModel> Tenants { get; set; } = new List<TenantStatusRowViewModel>();
     }
@@ -31,6 +34,8 @@ namespace HangfireTemplate.Models
         public bool Enabled { get; set; }
         public bool ArSyncEnabled { get; set; }
         public bool IsPaused { get; set; }
+        public bool IsReady { get; set; } = true;
+        public string NotReadyReason { get; set; }
         public string LastRunTime { get; set; }
         public string LastRunStatus { get; set; }
         public long LastRunDurationMs { get; set; }

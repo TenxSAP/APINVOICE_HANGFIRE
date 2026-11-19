@@ -31,6 +31,54 @@ namespace HangfireTemplate.Controllers
                 model.APSyncLogFileContent = "AP Invoice sync log file has not been created yet. It will be generated when the Hangfire job runs.";
             }
 
+            // Read persistent operator desired state
+            var state = Services.ServiceStateManager.GetState();
+            model.IsStopped = string.Equals(state.DesiredState, "stopped", StringComparison.OrdinalIgnoreCase);
+            model.ChangedBy = state.ChangedBy;
+            model.ChangedAtUtc = state.ChangedAtUtc;
+            model.IsLocalRequest = Request.IsLocal;
+            model.TenantLimitExceeded = Config.TenantRegistry.TenantLimitExceeded;
+            model.ConfiguredEnabledTenantCount = Config.TenantRegistry.ConfiguredEnabledTenantCount;
+            model.MaxTenants = Config.TenantRegistry.MaxTenants;
+
+            try
+            {
+                string connStr = System.Configuration.ConfigurationManager.ConnectionStrings["DBEntities"]?.ConnectionString;
+                var loadedTenants = Config.TenantRegistry.LoadAllTenants();
+                var tenantStates = !string.IsNullOrWhiteSpace(connStr)
+                    ? Services.SyncControlService.GetAllTenantStates(connStr)
+                    : new System.Collections.Generic.Dictionary<string, Services.TenantControlStatus>();
+
+                if (loadedTenants != null)
+                {
+                    foreach (var t in loadedTenants)
+                    {
+                        bool tPaused = tenantStates.TryGetValue(t.Id, out var tState) && tState.IsPaused;
+                        var lastRun = Services.TenantRunHistoryTracker.GetLastRun(t.Id);
+
+                        model.Tenants.Add(new TenantStatusRowViewModel
+                        {
+                            TenantId = t.Id,
+                            CompanyDb = t.CompanyDb,
+                            Enabled = t.Enabled,
+                            ArSyncEnabled = t.ArSyncEnabled,
+                            IsPaused = tPaused,
+                            IsReady = t.IsReady,
+                            NotReadyReason = t.NotReadyReason,
+                            LastRunTime = lastRun != null ? lastRun.TimestampUtc.ToString("yyyy-MM-dd HH:mm:ss") + " UTC" : "Never",
+                            LastRunStatus = lastRun?.Status ?? "N/A",
+                            LastRunDurationMs = lastRun?.DurationMs ?? 0,
+                            DocsProcessed = lastRun?.DocsProcessed ?? 0,
+                            Message = lastRun?.Message ?? string.Empty
+                        });
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Services.TenXLogger.Warn("HomeController", "-", "-", "-", "TENANTS_VIEW_LOAD_FAIL", $"Failed loading tenants for Index view: {ex.Message}");
+            }
+
             return View(model);
         }
 
@@ -94,7 +142,10 @@ namespace HangfireTemplate.Controllers
                 ApCronSchedule = Startup.GetEffectiveApSchedule(),
                 ArCronSchedule = Startup.GetEffectiveArSchedule(),
                 CycleBudgetSeconds = Startup.GetEffectiveCycleBudgetSeconds(),
-                ConfigErrorBanner = Config.TenantRegistry.LastConfigErrorBanner
+                ConfigErrorBanner = Config.TenantRegistry.LastConfigErrorBanner,
+                TenantLimitExceeded = Config.TenantRegistry.TenantLimitExceeded,
+                ConfiguredEnabledTenantCount = Config.TenantRegistry.ConfiguredEnabledTenantCount,
+                MaxTenants = Config.TenantRegistry.MaxTenants
             };
 
             try
@@ -123,7 +174,7 @@ namespace HangfireTemplate.Controllers
 
             try
             {
-                var loadedTenants = Config.TenantRegistry.LoadTenants();
+                var loadedTenants = Config.TenantRegistry.LoadAllTenants();
                 var tenantStates = Services.SyncControlService.GetAllTenantStates(connStr);
                 if (loadedTenants != null)
                 {
@@ -139,6 +190,8 @@ namespace HangfireTemplate.Controllers
                             Enabled = t.Enabled,
                             ArSyncEnabled = t.ArSyncEnabled,
                             IsPaused = tPaused,
+                            IsReady = t.IsReady,
+                            NotReadyReason = t.NotReadyReason,
                             LastRunTime = lastRun != null ? lastRun.TimestampUtc.ToString("yyyy-MM-dd HH:mm:ss") + " UTC" : "Never",
                             LastRunStatus = lastRun?.Status ?? "N/A",
                             LastRunDurationMs = lastRun?.DurationMs ?? 0,
@@ -154,6 +207,118 @@ namespace HangfireTemplate.Controllers
             }
 
             return View(model);
+        }
+
+        // POST: /Home/StopService (Graceful Stop: operator stops all tenant syncs until Start is pressed)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public ActionResult StopService()
+        {
+            if (!Request.IsLocal && (!User.Identity.IsAuthenticated))
+            {
+                return new HttpStatusCodeResult(403, "Access restricted to local administrators or authenticated users.");
+            }
+
+            string user = User.Identity?.Name;
+            if (string.IsNullOrWhiteSpace(user))
+            {
+                user = Request.IsLocal ? "LocalAdmin" : (Request.UserHostAddress ?? "UnknownUser");
+            }
+
+            Services.ServiceStateManager.SetState("stopped", user, "Stopped from dashboard");
+            try
+            {
+                RecurringJob.RemoveIfExists(Startup.RecurringJobId);
+                RecurringJob.RemoveIfExists(Startup.ArRecurringJobId);
+            }
+            catch (Exception ex)
+            {
+                Services.TenXLogger.Warn("HomeController", "-", "-", "-", "RECURRING_JOB_REMOVE_FAIL", $"Failed removing recurring job: {ex.Message}");
+            }
+
+            string connStr = System.Configuration.ConfigurationManager.ConnectionStrings["DBEntities"]?.ConnectionString;
+            if (!string.IsNullOrWhiteSpace(connStr))
+            {
+                Services.SyncControlService.SetState(connStr, pause: true, user: user, note: "Stopped from dashboard");
+            }
+
+            Services.TenXLogger.Warn("Hangfire", "-", "-", "-", "SERVICE_STOPPED_BY_OPERATOR", $"SERVICE_STOPPED_BY_OPERATOR user={user}");
+            TempData["SuccessMessage"] = "Sync service has been STOPPED by operator. Running tenant batch will finish, then no new cycles will run.";
+            return RedirectToAction("Index");
+        }
+
+        // GET: /Home/StopService (Reject GET - Security requirement)
+        [HttpGet]
+        public ActionResult StopService(string dummy = null)
+        {
+            return new HttpStatusCodeResult(405, "GET method not allowed on service control endpoints. Use POST.");
+        }
+
+        // POST: /Home/StartService (Resume sync service: registers recurring jobs and sets desiredState=running)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public ActionResult StartService()
+        {
+            if (!Request.IsLocal && (!User.Identity.IsAuthenticated))
+            {
+                return new HttpStatusCodeResult(403, "Access restricted to local administrators or authenticated users.");
+            }
+
+            string user = User.Identity?.Name;
+            if (string.IsNullOrWhiteSpace(user))
+            {
+                user = Request.IsLocal ? "LocalAdmin" : (Request.UserHostAddress ?? "UnknownUser");
+            }
+
+            Services.ServiceStateManager.SetState("running", user, "Started from dashboard");
+
+            string connStr = System.Configuration.ConfigurationManager.ConnectionStrings["DBEntities"]?.ConnectionString;
+            if (!string.IsNullOrWhiteSpace(connStr))
+            {
+                Services.SyncControlService.SetState(connStr, pause: false, user: user, note: "Started from dashboard");
+            }
+
+            try
+            {
+                string apSchedule = Startup.GetEffectiveApSchedule();
+                RecurringJob.AddOrUpdate<Services.APInvoiceSyncJob>(
+                    Startup.RecurringJobId,
+                    job => job.SyncAllIncomingDocuments(),
+                    apSchedule
+                );
+
+                bool arEnabled = false;
+                try
+                {
+                    var loadedTenants = Config.TenantRegistry.LoadTenants();
+                    arEnabled = loadedTenants != null && loadedTenants.Any(t => t.Enabled && t.ArSyncEnabled);
+                }
+                catch { }
+                if (arEnabled)
+                {
+                    string arSchedule = Startup.GetEffectiveArSchedule();
+                    RecurringJob.AddOrUpdate<Services.ARInvoiceSyncJob>(
+                        Startup.ArRecurringJobId,
+                        job => job.SyncAllArDocuments(),
+                        arSchedule
+                    );
+                }
+            }
+            catch (Exception ex)
+            {
+                Services.TenXLogger.Warn("HomeController", "-", "-", "-", "RECURRING_JOB_ADD_FAIL", $"Failed registering recurring job: {ex.Message}");
+            }
+
+            Services.TenXLogger.Info("Hangfire", "-", "-", "-", "SERVICE_STARTED_BY_OPERATOR", $"SERVICE_STARTED_BY_OPERATOR user={user}");
+            TempData["SuccessMessage"] = "Sync service has been STARTED by operator. Recurring jobs re-registered.";
+            return RedirectToAction("Index");
+        }
+
+        // GET: /Home/StartService (Reject GET - Security requirement)
+        [HttpGet]
+        public ActionResult StartService(string dummy = null)
+        {
+            return new HttpStatusCodeResult(405, "GET method not allowed on service control endpoints. Use POST.");
         }
 
         // POST: /Home/ToggleTenantSyncState (Pauses or Resumes an individual tenant)

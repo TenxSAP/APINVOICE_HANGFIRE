@@ -1,0 +1,400 @@
+using System;
+using System.Collections.Generic;
+using System.Configuration;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Web.Hosting;
+using Hangfire;
+using HangfireTemplate.Config;
+
+namespace HangfireTemplate.Services
+{
+    /// <summary>
+    /// Hangfire Recurring Job:
+    /// Runs automatically on scheduled intervals (e.g., every 10 minutes).
+    /// Loops through all configured and enabled tenants sequentially, executing AP document sync
+    /// with per-tenant isolation, timeouts, readiness checks, cycle budget enforcement,
+    /// fairness rotation, and summary logging.
+    /// </summary>
+    public class APInvoiceSyncJob
+    {
+        private readonly Func<IReadOnlyList<TenantContext>> _tenantsProvider;
+        private readonly Func<TenantContext, IAPInvoiceService> _serviceFactory;
+
+        public APInvoiceSyncJob()
+            : this(null, null)
+        {
+        }
+
+        public APInvoiceSyncJob(
+            Func<IReadOnlyList<TenantContext>> tenantsProvider = null,
+            Func<TenantContext, IAPInvoiceService> serviceFactory = null)
+        {
+            _tenantsProvider = tenantsProvider ?? (() => TenantRegistry.LoadTenants());
+            _serviceFactory = serviceFactory ?? (tenant => new TaxillaSyncManager(tenant));
+        }
+
+        public class TenantExecutionSummary
+        {
+            public string TenantId { get; set; }
+            public string CompanyDb { get; set; }
+            public string Status { get; set; }
+            public long DurationMs { get; set; }
+            public string Message { get; set; }
+        }
+
+        [AutomaticRetry(Attempts = 0)]
+        public void SyncAllIncomingDocuments()
+        {
+            var totalJobSw = Stopwatch.StartNew();
+            var pauseSw = Stopwatch.StartNew();
+            string dbTag = TenXLogger.DatabaseTag;
+            string connStr = ConfigurationManager.ConnectionStrings["DBEntities"]?.ConnectionString;
+            bool isPaused = !string.IsNullOrWhiteSpace(connStr) && SyncControlService.IsPaused(connStr);
+            pauseSw.Stop();
+            long pauseCheckMs = pauseSw.ElapsedMilliseconds;
+
+            if (isPaused)
+            {
+                TenXLogger.Warn("Hangfire", "-", "-", "-", "JOB_PAUSED", $"[DATABASE: {dbTag}] SKIPPED - sync paused by administrator via SyncControl.");
+                totalJobSw.Stop();
+                TenXLogger.Info("Hangfire", "-", "-", "-", "JOB_OVERHEAD",
+                    $"pauseCheckMs={pauseCheckMs}, lockAcquireMs=0, lockReleaseMs=0, finalizationMs=0, totalJobMs={totalJobSw.ElapsedMilliseconds}");
+                return;
+            }
+
+            IReadOnlyList<TenantContext> rawTenants = _tenantsProvider();
+            if (rawTenants == null || rawTenants.Count == 0)
+            {
+                totalJobSw.Stop();
+                TenXLogger.Info("Hangfire", "-", "-", "-", "JOB_OVERHEAD",
+                    $"pauseCheckMs={pauseCheckMs}, lockAcquireMs=0, lockReleaseMs=0, finalizationMs=0, totalJobMs={totalJobSw.ElapsedMilliseconds}");
+                TenXLogger.Error("Hangfire", "-", "-", "-", "JOB_NO_TENANTS", "No tenants loaded for AP sync; configuration invalid or empty.");
+                throw new InvalidOperationException("AP sync failed: No valid tenants configured or tenants.config failed to parse.");
+            }
+
+            int cycleBudgetSeconds = Startup.GetEffectiveCycleBudgetSeconds();
+            int cycleTimeoutSec = TenantCycleLock.CalculateTimeoutSeconds(rawTenants, cycleBudgetSeconds);
+            string lockKey = "ap-invoice-sync:" + dbTag;
+
+            var lockAcquireSw = Stopwatch.StartNew();
+            var cycleLock = new TenantCycleLock(lockKey, cycleTimeoutSec);
+            bool lockAcquired = cycleLock.TryAcquire();
+            lockAcquireSw.Stop();
+            long lockAcquireMs = lockAcquireSw.ElapsedMilliseconds;
+
+            if (!lockAcquired)
+            {
+                var elapsedRunning = TenantCycleLock.GetRunningCycleElapsed(lockKey);
+                cycleLock.Dispose();
+                totalJobSw.Stop();
+                TenXLogger.Info("Hangfire", "-", "-", "-", "JOB_OVERHEAD",
+                    $"pauseCheckMs={pauseCheckMs}, lockAcquireMs={lockAcquireMs}, lockReleaseMs=0, finalizationMs=0, totalJobMs={totalJobSw.ElapsedMilliseconds}");
+                TenXLogger.Warn("Hangfire", "-", "-", "-", "RUN_LOCK_BUSY",
+                    $"[AP-Invoice-Sync] [DATABASE: {dbTag}] Cycle skipped; previous run still in progress (running for {elapsedRunning.TotalSeconds:F1}s). Lock timeout is {cycleTimeoutSec}s.");
+                return;
+            }
+
+            // Apply fairness rotation
+            int usedStartIndex;
+            List<TenantContext> tenants = TenantRotationManager.GetRotatedTenants("AP", rawTenants, out usedStartIndex);
+
+            bool stopOnFirstError = false;
+            string stopOnErrorCfg = ConfigurationManager.AppSettings["TenantStopOnFirstError"];
+            if (!string.IsNullOrWhiteSpace(stopOnErrorCfg) && bool.TryParse(stopOnErrorCfg, out bool parsedStop))
+            {
+                stopOnFirstError = parsedStop;
+            }
+
+            var cycleSw = Stopwatch.StartNew();
+            var summaries = new List<TenantExecutionSummary>();
+            long lockReleaseMs = 0;
+            int enabledCount = tenants.Count(t => t.Enabled);
+            int processedCount = 0;
+
+            try
+            {
+                TenXLogger.Info("Hangfire", "-", "-", "-", "CYCLE_START",
+                    $"Starting AP invoice sync cycle for {enabledCount} enabled tenants (startIndex={usedStartIndex}, budget={cycleBudgetSeconds}s, lockTimeout={cycleTimeoutSec}s).");
+
+                for (int i = 0; i < tenants.Count; i++)
+                {
+                    TenantContext tenant = tenants[i];
+
+                    if (!tenant.Enabled)
+                    {
+                        summaries.Add(new TenantExecutionSummary
+                        {
+                            TenantId = tenant.Id,
+                            CompanyDb = tenant.CompanyDb,
+                            Status = "DISABLED",
+                            DurationMs = 0,
+                            Message = "Tenant disabled in configuration"
+                        });
+                        continue;
+                    }
+
+                    // Cooperative Deadline Check before starting this tenant
+                    double elapsedCycleSec = cycleSw.Elapsed.TotalSeconds;
+                    if (elapsedCycleSec >= cycleBudgetSeconds)
+                    {
+                        var notReached = tenants.Skip(i).Where(t => t.Enabled).Select(t => t.Id).ToList();
+                        TenXLogger.Warn("Hangfire", "-", "-", "-", "CYCLE_DEADLINE",
+                            $"Cycle budget of {cycleBudgetSeconds}s reached after {elapsedCycleSec:F1}s. Stopping cycle. Tenants not reached in this cycle: [{string.Join(", ", notReached)}].");
+
+                        foreach (var rem in tenants.Skip(i).Where(t => t.Enabled))
+                        {
+                            summaries.Add(new TenantExecutionSummary
+                            {
+                                TenantId = rem.Id,
+                                CompanyDb = rem.CompanyDb,
+                                Status = "NOT REACHED",
+                                DurationMs = 0,
+                                Message = $"Cycle budget of {cycleBudgetSeconds}s reached before tenant could execute."
+                            });
+                        }
+                        break;
+                    }
+
+                    if (tenant.HasPlaceholderCredentials)
+                    {
+                        TenXLogger.Error("TenantRegistry", tenant.Id, "-", "-", "TENANT_CONFIG_ERROR",
+                            $"Tenant '{tenant.Id}' is enabled but contains placeholder credentials ('CHANGE_ME'). Skipping unconfigured tenant.");
+                        summaries.Add(new TenantExecutionSummary
+                        {
+                            TenantId = tenant.Id,
+                            CompanyDb = tenant.CompanyDb,
+                            Status = "NOT CONFIGURED",
+                            DurationMs = 0,
+                            Message = "Tenant contains placeholder credentials ('CHANGE_ME')"
+                        });
+                        processedCount++;
+                        continue;
+                    }
+
+                    // Check per-tenant administrative pause
+                    if (!string.IsNullOrWhiteSpace(connStr) && SyncControlService.IsTenantPaused(connStr, tenant.Id))
+                    {
+                        TenXLogger.Warn("Hangfire", tenant.Id, "-", "-", "TENANT_PAUSED",
+                            $"Tenant '{tenant.Id}' sync is paused by administrator via SyncControl.");
+                        summaries.Add(new TenantExecutionSummary
+                        {
+                            TenantId = tenant.Id,
+                            CompanyDb = tenant.CompanyDb,
+                            Status = "PAUSED",
+                            DurationMs = 0,
+                            Message = "Tenant sync paused by administrator"
+                        });
+                        processedCount++;
+                        continue;
+                    }
+
+                    if (TenantFailureTracker.ShouldSkipTenant(tenant.Id, out string skipMessage))
+                    {
+                        TenXLogger.Warn("Hangfire", tenant.Id, "-", "-", "TENANT_BACKOFF_SKIP", $"Tenant '{tenant.Id}' {skipMessage}");
+                        summaries.Add(new TenantExecutionSummary
+                        {
+                            TenantId = tenant.Id,
+                            CompanyDb = tenant.CompanyDb,
+                            Status = "BACKOFF",
+                            DurationMs = 0,
+                            Message = skipMessage
+                        });
+                        processedCount++;
+                        continue;
+                    }
+
+                    var tSw = Stopwatch.StartNew();
+                    string status = "UNKNOWN";
+                    string message = "";
+
+                    TenantContext.Current = tenant;
+                    try
+                    {
+                        // Per-tenant cap: min(configuredTimeout, remainingBudget)
+                        int tenantTimeoutSec = (tenant.TimeoutMinutes > 0 ? tenant.TimeoutMinutes : 4) * 60;
+                        int remainingBudgetSec = Math.Max(1, (int)(cycleBudgetSeconds - cycleSw.Elapsed.TotalSeconds));
+                        int effectiveTimeoutSec = Math.Min(tenantTimeoutSec, remainingBudgetSec);
+
+                        using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(effectiveTimeoutSec)))
+                        {
+                            var service = _serviceFactory(tenant);
+                            if (service == null)
+                            {
+                                status = "SUCCESS";
+                                message = "No service configured";
+                            }
+                            else
+                            {
+                                string result = service.SyncAllIncomingDocuments(cts.Token);
+                                tSw.Stop();
+
+                                message = result;
+                                if (cts.IsCancellationRequested)
+                                {
+                                    status = "TIMEOUT";
+                                    message = $"Exceeded timeout cap of {effectiveTimeoutSec}s (remaining cycle budget: {remainingBudgetSec}s); current document completed and sync stopped cooperatively. " + result;
+                                    TenXLogger.Warn("Hangfire", tenant.Id, "-", "-", "TENANT_TIMEOUT", message);
+                                    TenantFailureTracker.RecordFailure(tenant.Id, new TimeoutException(message), "AP_SYNC");
+                                }
+                                else if (result != null && result.StartsWith("[ERROR]", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    status = "ERROR";
+                                    TenantFailureTracker.RecordFailure(tenant.Id, new Exception(result), "AP_SYNC");
+                                }
+                                else if (result != null && result.StartsWith("[SKIPPED]", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    status = "SKIPPED";
+                                }
+                                else if (result != null && result.StartsWith("[WARNING]", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    status = "WARNING";
+                                }
+                                else
+                                {
+                                    status = "SUCCESS";
+                                    TenantFailureTracker.RecordSuccess(tenant.Id);
+                                }
+                            }
+                        }
+                    }
+                    catch (OperationCanceledException oce)
+                    {
+                        tSw.Stop();
+                        status = "TIMEOUT";
+                        message = $"Operation timed out/canceled cooperatively: {oce.Message}";
+                        TenXLogger.Warn("Hangfire", tenant.Id, "-", "-", "TENANT_TIMEOUT", message);
+                        TenantFailureTracker.RecordFailure(tenant.Id, oce, "AP_SYNC");
+                    }
+                    catch (AggregateException ae)
+                    {
+                        tSw.Stop();
+                        status = "ERROR";
+                        Exception inner = ae.Flatten().InnerException ?? ae;
+                        message = inner.Message;
+                        TenantFailureTracker.RecordFailure(tenant.Id, inner, "AP_SYNC");
+                    }
+                    catch (Exception ex)
+                    {
+                        tSw.Stop();
+                        status = "ERROR";
+                        message = ex.Message;
+                        TenantFailureTracker.RecordFailure(tenant.Id, ex, "AP_SYNC");
+                    }
+                    finally
+                    {
+                        TenantContext.Current = null;
+                    }
+
+                    processedCount++;
+                    summaries.Add(new TenantExecutionSummary
+                    {
+                        TenantId = tenant.Id,
+                        CompanyDb = tenant.CompanyDb,
+                        Status = status,
+                        DurationMs = tSw.ElapsedMilliseconds,
+                        Message = message
+                    });
+
+                    // Record run history for SyncControl status view
+                    TenantRunHistoryTracker.RecordRun(tenant.Id, "AP", status, tSw.ElapsedMilliseconds, message);
+
+                    // Write per-tenant dashboard log
+                    try
+                    {
+                        string dashboardLogPath = tenant.ResolveDashboardLogFilePath();
+                        string timestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+                        string logLine = $"[{timestamp}] [DATABASE: {tenant.SafeDb}] [STATUS: {status}] {message}{Environment.NewLine}";
+                        File.AppendAllText(dashboardLogPath, logLine);
+                    }
+                    catch (Exception logEx)
+                    {
+                        TenXLogger.Warn("Hangfire", tenant.Id, "-", "-", "LOG_FAIL", $"Failed writing tenant dashboard log: {logEx.Message}");
+                    }
+
+                    if (stopOnFirstError && status == "ERROR")
+                    {
+                        TenXLogger.Warn("Hangfire", tenant.Id, "-", "-", "CYCLE_ABORT",
+                            $"TenantStopOnFirstError is true; stopping cycle after tenant '{tenant.Id}' failed.");
+                        break;
+                    }
+                }
+
+                cycleSw.Stop();
+
+                // Update rotation manager with how many tenants were processed
+                TenantRotationManager.RecordCycleCompletion("AP", processedCount, enabledCount);
+
+                // Log cycle summary table
+                string summaryTable = FormatSummaryTable("AP Sync Cycle", summaries, cycleSw.ElapsedMilliseconds);
+                TenXLogger.Info("Hangfire", "-", "-", "-", "CYCLE_END", summaryTable);
+            }
+            finally
+            {
+                var lockReleaseSw = Stopwatch.StartNew();
+                cycleLock.Dispose();
+                lockReleaseSw.Stop();
+                lockReleaseMs = lockReleaseSw.ElapsedMilliseconds;
+            }
+
+            var finalizationSw = Stopwatch.StartNew();
+            var activeSummaries = summaries.Where(s => s.Status != "DISABLED").ToList();
+            bool hasSuccess = activeSummaries.Any(s => s.Status == "SUCCESS" || s.Status == "WARNING");
+            bool allFailed = activeSummaries.Count > 0 && activeSummaries.All(s => 
+                s.Status == "ERROR" || 
+                s.Status == "FAILED" || 
+                s.Status == "TIMEOUT" || 
+                s.Status == "BACKOFF" || 
+                s.Status == "NOT CONFIGURED");
+
+            // Record cycle in HeartbeatTracker
+            int okCount = summaries.Count(s => s.Status == "SUCCESS");
+            int failCount = summaries.Count(s => s.Status == "ERROR" || s.Status == "FAILED" || s.Status == "TIMEOUT");
+            int skipCount = summaries.Count(s => s.Status == "SKIPPED" || s.Status == "BACKOFF" || s.Status == "PAUSED" || s.Status == "NOT REACHED");
+            string cycleOverallResult = hasSuccess ? "OK" : (allFailed ? "FAILED" : "PARTIAL");
+            HeartbeatTracker.RecordApCycleEnd(DateTime.UtcNow, cycleOverallResult, cycleSw.ElapsedMilliseconds, okCount, failCount, skipCount);
+
+            finalizationSw.Stop();
+            long finalizationMs = finalizationSw.ElapsedMilliseconds;
+            totalJobSw.Stop();
+            long totalJobMs = totalJobSw.ElapsedMilliseconds;
+
+            TenXLogger.Info("Hangfire", "-", "-", "-", "JOB_OVERHEAD",
+                $"pauseCheckMs={pauseCheckMs}, lockAcquireMs={lockAcquireMs}, lockReleaseMs={lockReleaseMs}, finalizationMs={finalizationMs}, totalJobMs={totalJobMs}");
+
+            if (!hasSuccess && allFailed)
+            {
+                int totalFailures = activeSummaries.Count(s => 
+                    s.Status == "ERROR" || 
+                    s.Status == "FAILED" || 
+                    s.Status == "TIMEOUT" || 
+                    s.Status == "BACKOFF" || 
+                    s.Status == "NOT CONFIGURED");
+                throw new InvalidOperationException($"AP sync cycle failed: Every enabled tenant failed in this cycle (total failed: {totalFailures}).");
+            }
+        }
+
+        internal static string FormatSummaryTable(string title, List<TenantExecutionSummary> summaries, long totalMs)
+        {
+            var sb = new StringBuilder();
+            sb.AppendLine($"{title} Summary (Total Elapsed: {totalMs} ms):");
+            sb.AppendLine("Tenant ID   | Company DB          | Status   | Duration (ms) | Message");
+            sb.AppendLine("------------|---------------------|----------|---------------|-----------------------------");
+            foreach (var s in summaries)
+            {
+                string tId = (s.TenantId ?? "-").PadRight(11);
+                string cDb = (s.CompanyDb ?? "-").PadRight(19);
+                string st = (s.Status ?? "-").PadRight(8);
+                string dur = s.DurationMs.ToString().PadRight(13);
+                string msg = s.Message ?? string.Empty;
+                if (msg.Length > 80) msg = msg.Substring(0, 77) + "...";
+                sb.AppendLine($"{tId} | {cDb} | {st} | {dur} | {msg}");
+            }
+            return sb.ToString();
+        }
+    }
+}

@@ -1,0 +1,380 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  ========================================================================================
+  20-TENANT CONFIGURATION TEMPLATE (Docs\tenants.config.EXAMPLE_20.txt)
+  ========================================================================================
+  PURPOSE:
+    This file provides a complete, 20-tenant reference template for the multi-tenant
+    Hangfire invoice synchronization engine. The core engine dynamically supports up to
+    20 concurrent tenants without recompilation.
+
+  OPERATOR INSTRUCTIONS:
+    1. Do NOT rename this example file directly to tenants.config.
+    2. Open your live 'tenants.config' in the application root.
+    3. Copy the desired tenant elements below into the <tenants> section of 'tenants.config'.
+    4. Replace all placeholder values (example.invalid, CHANGE_ME, 000000) with real credentials.
+    5. Set enabled="true" when connectivity to HANA and Service Layer is verified.
+    6. Save 'tenants.config'. The running application detects the file save and dynamically
+       reloads tenants at the start of the next 10-minute sync cycle (zero IIS downtime).
+
+  ATTRIBUTE SPECIFICATION & RULES:
+    - id               [REQUIRED]: Unique alphanumeric identifier (letters and digits only, ^[A-Za-z0-9]+$). Max 30 chars.
+    - enabled          [REQUIRED]: 'true' to participate in sync cycles; 'false' to skip without validation errors.
+    - companyDb        [REQUIRED]: Exact SAP Business One company database name. Must match schema in hanaConnection.
+    - hanaConnection   [REQUIRED]: Full SAP HANA ODBC or Native connection string.
+                                   ODBC:   Driver={HDBODBC32};UID=SYSTEM;PWD=CHANGE_ME;SERVERNODE=hana.example.invalid:30015;CS={companyDb}
+                                   Native: Server=hana.example.invalid:30015;UserName=SYSTEM;Password=CHANGE_ME;CurrentSchema=companyDb;
+    - serviceLayerUrl  [REQUIRED]: Base URL of SAP Service Layer. MUST end with '/b1s/v1/'. Must not use example host.
+    - sapUser          [REQUIRED]: Service Layer login username (e.g. manager).
+    - sapPassword      [REQUIRED]: Service Layer login password. Must not be CHANGE_ME or [REDACTED].
+    - docTypeCode      [REQUIRED]: Inbound classification. Must be 'AP' (or 'AR'). Default: 'AP'.
+    - arSyncEnabled    [OPTIONAL]: 'true' enables outbound AR invoice/credit memo sync; 'false' disables. Default: false.
+    - lookbackDays     [OPTIONAL]: Sync query lookback window in days. Default: 30.
+    - batchSize        [OPTIONAL]: Maximum documents processed per cycle. Default: 50.
+    - timeoutMinutes   [OPTIONAL]: Tenant execution timeout in minutes. Default: 4 (overridden by TenantTimeoutSeconds in Web.config).
+    - udoEndpoint      [OPTIONAL]: Target User-Defined Object endpoint in Service Layer. Default: 'TNX_INV_UDO'.
+    - childCollection  [OPTIONAL]: Child collection name in UDO payload. Default: 'TNX_INV_DTLCollection'.
+    - setProcStatus    [OPTIONAL]: 'true' writes U_PROCSTS='N' upon save. Default: false.
+  ========================================================================================
+-->
+<tenants>
+  <!-- ======================== TENANT 01 ======================== -->
+  <tenant id="TENANT01"
+          enabled="true"
+          companyDb="COMPANY_DB_01"
+          hanaConnection="Driver={HDBODBC32};UID=SYSTEM;PWD=CHANGE_ME;SERVERNODE=sapdb01.example.invalid:30015;CS={COMPANY_DB_01}"
+          serviceLayerUrl="https://sapb1sl01.example.invalid:50000/b1s/v1/"
+          sapUser="manager"
+          sapPassword="CHANGE_ME"
+          docTypeCode="AP"
+          arSyncEnabled="true"
+          lookbackDays="30"
+          batchSize="50"
+          timeoutMinutes="4"
+          udoEndpoint="TNX_INV_UDO"
+          childCollection="TNX_INV_DTLCollection"
+          setProcStatus="false" />
+
+  <!-- ======================== TENANT 02 ======================== -->
+  <tenant id="TENANT02"
+          enabled="false"
+          companyDb="COMPANY_DB_02"
+          hanaConnection="Driver={HDBODBC32};UID=SYSTEM;PWD=CHANGE_ME;SERVERNODE=sapdb01.example.invalid:30015;CS={COMPANY_DB_02}"
+          serviceLayerUrl="https://sapb1sl01.example.invalid:50000/b1s/v1/"
+          sapUser="manager"
+          sapPassword="CHANGE_ME"
+          docTypeCode="AP"
+          arSyncEnabled="false"
+          lookbackDays="30"
+          batchSize="50"
+          timeoutMinutes="4"
+          udoEndpoint="TNX_INV_UDO"
+          childCollection="TNX_INV_DTLCollection"
+          setProcStatus="false" />
+
+  <!-- ======================== TENANT 03 ======================== -->
+  <tenant id="TENANT03"
+          enabled="false"
+          companyDb="COMPANY_DB_03"
+          hanaConnection="Driver={HDBODBC32};UID=SYSTEM;PWD=CHANGE_ME;SERVERNODE=sapdb01.example.invalid:30015;CS={COMPANY_DB_03}"
+          serviceLayerUrl="https://sapb1sl01.example.invalid:50000/b1s/v1/"
+          sapUser="manager"
+          sapPassword="CHANGE_ME"
+          docTypeCode="AP"
+          arSyncEnabled="false"
+          lookbackDays="30"
+          batchSize="50"
+          timeoutMinutes="4"
+          udoEndpoint="TNX_INV_UDO"
+          childCollection="TNX_INV_DTLCollection"
+          setProcStatus="false" />
+
+  <!-- ======================== TENANT 04 ======================== -->
+  <tenant id="TENANT04"
+          enabled="false"
+          companyDb="COMPANY_DB_04"
+          hanaConnection="Driver={HDBODBC32};UID=SYSTEM;PWD=CHANGE_ME;SERVERNODE=sapdb01.example.invalid:30015;CS={COMPANY_DB_04}"
+          serviceLayerUrl="https://sapb1sl01.example.invalid:50000/b1s/v1/"
+          sapUser="manager"
+          sapPassword="CHANGE_ME"
+          docTypeCode="AP"
+          arSyncEnabled="false"
+          lookbackDays="30"
+          batchSize="50"
+          timeoutMinutes="4"
+          udoEndpoint="TNX_INV_UDO"
+          childCollection="TNX_INV_DTLCollection"
+          setProcStatus="false" />
+
+  <!-- ======================== TENANT 05 ======================== -->
+  <tenant id="TENANT05"
+          enabled="false"
+          companyDb="COMPANY_DB_05"
+          hanaConnection="Driver={HDBODBC32};UID=SYSTEM;PWD=CHANGE_ME;SERVERNODE=sapdb01.example.invalid:30015;CS={COMPANY_DB_05}"
+          serviceLayerUrl="https://sapb1sl01.example.invalid:50000/b1s/v1/"
+          sapUser="manager"
+          sapPassword="CHANGE_ME"
+          docTypeCode="AP"
+          arSyncEnabled="false"
+          lookbackDays="30"
+          batchSize="50"
+          timeoutMinutes="4"
+          udoEndpoint="TNX_INV_UDO"
+          childCollection="TNX_INV_DTLCollection"
+          setProcStatus="false" />
+
+  <!-- ======================== TENANT 06 ======================== -->
+  <tenant id="TENANT06"
+          enabled="false"
+          companyDb="COMPANY_DB_06"
+          hanaConnection="Driver={HDBODBC32};UID=SYSTEM;PWD=CHANGE_ME;SERVERNODE=sapdb02.example.invalid:30015;CS={COMPANY_DB_06}"
+          serviceLayerUrl="https://sapb1sl02.example.invalid:50000/b1s/v1/"
+          sapUser="manager"
+          sapPassword="CHANGE_ME"
+          docTypeCode="AP"
+          arSyncEnabled="false"
+          lookbackDays="30"
+          batchSize="50"
+          timeoutMinutes="4"
+          udoEndpoint="TNX_INV_UDO"
+          childCollection="TNX_INV_DTLCollection"
+          setProcStatus="false" />
+
+  <!-- ======================== TENANT 07 ======================== -->
+  <tenant id="TENANT07"
+          enabled="false"
+          companyDb="COMPANY_DB_07"
+          hanaConnection="Driver={HDBODBC32};UID=SYSTEM;PWD=CHANGE_ME;SERVERNODE=sapdb02.example.invalid:30015;CS={COMPANY_DB_07}"
+          serviceLayerUrl="https://sapb1sl02.example.invalid:50000/b1s/v1/"
+          sapUser="manager"
+          sapPassword="CHANGE_ME"
+          docTypeCode="AP"
+          arSyncEnabled="false"
+          lookbackDays="30"
+          batchSize="50"
+          timeoutMinutes="4"
+          udoEndpoint="TNX_INV_UDO"
+          childCollection="TNX_INV_DTLCollection"
+          setProcStatus="false" />
+
+  <!-- ======================== TENANT 08 ======================== -->
+  <tenant id="TENANT08"
+          enabled="false"
+          companyDb="COMPANY_DB_08"
+          hanaConnection="Driver={HDBODBC32};UID=SYSTEM;PWD=CHANGE_ME;SERVERNODE=sapdb02.example.invalid:30015;CS={COMPANY_DB_08}"
+          serviceLayerUrl="https://sapb1sl02.example.invalid:50000/b1s/v1/"
+          sapUser="manager"
+          sapPassword="CHANGE_ME"
+          docTypeCode="AP"
+          arSyncEnabled="false"
+          lookbackDays="30"
+          batchSize="50"
+          timeoutMinutes="4"
+          udoEndpoint="TNX_INV_UDO"
+          childCollection="TNX_INV_DTLCollection"
+          setProcStatus="false" />
+
+  <!-- ======================== TENANT 09 ======================== -->
+  <tenant id="TENANT09"
+          enabled="false"
+          companyDb="COMPANY_DB_09"
+          hanaConnection="Driver={HDBODBC32};UID=SYSTEM;PWD=CHANGE_ME;SERVERNODE=sapdb02.example.invalid:30015;CS={COMPANY_DB_09}"
+          serviceLayerUrl="https://sapb1sl02.example.invalid:50000/b1s/v1/"
+          sapUser="manager"
+          sapPassword="CHANGE_ME"
+          docTypeCode="AP"
+          arSyncEnabled="false"
+          lookbackDays="30"
+          batchSize="50"
+          timeoutMinutes="4"
+          udoEndpoint="TNX_INV_UDO"
+          childCollection="TNX_INV_DTLCollection"
+          setProcStatus="false" />
+
+  <!-- ======================== TENANT 10 ======================== -->
+  <tenant id="TENANT10"
+          enabled="false"
+          companyDb="COMPANY_DB_10"
+          hanaConnection="Driver={HDBODBC32};UID=SYSTEM;PWD=CHANGE_ME;SERVERNODE=sapdb02.example.invalid:30015;CS={COMPANY_DB_10}"
+          serviceLayerUrl="https://sapb1sl02.example.invalid:50000/b1s/v1/"
+          sapUser="manager"
+          sapPassword="CHANGE_ME"
+          docTypeCode="AP"
+          arSyncEnabled="false"
+          lookbackDays="30"
+          batchSize="50"
+          timeoutMinutes="4"
+          udoEndpoint="TNX_INV_UDO"
+          childCollection="TNX_INV_DTLCollection"
+          setProcStatus="false" />
+
+  <!-- ======================== TENANT 11 ======================== -->
+  <tenant id="TENANT11"
+          enabled="false"
+          companyDb="COMPANY_DB_11"
+          hanaConnection="Driver={HDBODBC32};UID=SYSTEM;PWD=CHANGE_ME;SERVERNODE=sapdb03.example.invalid:30015;CS={COMPANY_DB_11}"
+          serviceLayerUrl="https://sapb1sl03.example.invalid:50000/b1s/v1/"
+          sapUser="manager"
+          sapPassword="CHANGE_ME"
+          docTypeCode="AP"
+          arSyncEnabled="false"
+          lookbackDays="30"
+          batchSize="50"
+          timeoutMinutes="4"
+          udoEndpoint="TNX_INV_UDO"
+          childCollection="TNX_INV_DTLCollection"
+          setProcStatus="false" />
+
+  <!-- ======================== TENANT 12 ======================== -->
+  <tenant id="TENANT12"
+          enabled="false"
+          companyDb="COMPANY_DB_12"
+          hanaConnection="Driver={HDBODBC32};UID=SYSTEM;PWD=CHANGE_ME;SERVERNODE=sapdb03.example.invalid:30015;CS={COMPANY_DB_12}"
+          serviceLayerUrl="https://sapb1sl03.example.invalid:50000/b1s/v1/"
+          sapUser="manager"
+          sapPassword="CHANGE_ME"
+          docTypeCode="AP"
+          arSyncEnabled="false"
+          lookbackDays="30"
+          batchSize="50"
+          timeoutMinutes="4"
+          udoEndpoint="TNX_INV_UDO"
+          childCollection="TNX_INV_DTLCollection"
+          setProcStatus="false" />
+
+  <!-- ======================== TENANT 13 ======================== -->
+  <tenant id="TENANT13"
+          enabled="false"
+          companyDb="COMPANY_DB_13"
+          hanaConnection="Driver={HDBODBC32};UID=SYSTEM;PWD=CHANGE_ME;SERVERNODE=sapdb03.example.invalid:30015;CS={COMPANY_DB_13}"
+          serviceLayerUrl="https://sapb1sl03.example.invalid:50000/b1s/v1/"
+          sapUser="manager"
+          sapPassword="CHANGE_ME"
+          docTypeCode="AP"
+          arSyncEnabled="false"
+          lookbackDays="30"
+          batchSize="50"
+          timeoutMinutes="4"
+          udoEndpoint="TNX_INV_UDO"
+          childCollection="TNX_INV_DTLCollection"
+          setProcStatus="false" />
+
+  <!-- ======================== TENANT 14 ======================== -->
+  <tenant id="TENANT14"
+          enabled="false"
+          companyDb="COMPANY_DB_14"
+          hanaConnection="Driver={HDBODBC32};UID=SYSTEM;PWD=CHANGE_ME;SERVERNODE=sapdb03.example.invalid:30015;CS={COMPANY_DB_14}"
+          serviceLayerUrl="https://sapb1sl03.example.invalid:50000/b1s/v1/"
+          sapUser="manager"
+          sapPassword="CHANGE_ME"
+          docTypeCode="AP"
+          arSyncEnabled="false"
+          lookbackDays="30"
+          batchSize="50"
+          timeoutMinutes="4"
+          udoEndpoint="TNX_INV_UDO"
+          childCollection="TNX_INV_DTLCollection"
+          setProcStatus="false" />
+
+  <!-- ======================== TENANT 15 ======================== -->
+  <tenant id="TENANT15"
+          enabled="false"
+          companyDb="COMPANY_DB_15"
+          hanaConnection="Driver={HDBODBC32};UID=SYSTEM;PWD=CHANGE_ME;SERVERNODE=sapdb03.example.invalid:30015;CS={COMPANY_DB_15}"
+          serviceLayerUrl="https://sapb1sl03.example.invalid:50000/b1s/v1/"
+          sapUser="manager"
+          sapPassword="CHANGE_ME"
+          docTypeCode="AP"
+          arSyncEnabled="false"
+          lookbackDays="30"
+          batchSize="50"
+          timeoutMinutes="4"
+          udoEndpoint="TNX_INV_UDO"
+          childCollection="TNX_INV_DTLCollection"
+          setProcStatus="false" />
+
+  <!-- ======================== TENANT 16 ======================== -->
+  <tenant id="TENANT16"
+          enabled="false"
+          companyDb="COMPANY_DB_16"
+          hanaConnection="Driver={HDBODBC32};UID=SYSTEM;PWD=CHANGE_ME;SERVERNODE=sapdb04.example.invalid:30015;CS={COMPANY_DB_16}"
+          serviceLayerUrl="https://sapb1sl04.example.invalid:50000/b1s/v1/"
+          sapUser="manager"
+          sapPassword="CHANGE_ME"
+          docTypeCode="AP"
+          arSyncEnabled="false"
+          lookbackDays="30"
+          batchSize="50"
+          timeoutMinutes="4"
+          udoEndpoint="TNX_INV_UDO"
+          childCollection="TNX_INV_DTLCollection"
+          setProcStatus="false" />
+
+  <!-- ======================== TENANT 17 ======================== -->
+  <tenant id="TENANT17"
+          enabled="false"
+          companyDb="COMPANY_DB_17"
+          hanaConnection="Driver={HDBODBC32};UID=SYSTEM;PWD=CHANGE_ME;SERVERNODE=sapdb04.example.invalid:30015;CS={COMPANY_DB_17}"
+          serviceLayerUrl="https://sapb1sl04.example.invalid:50000/b1s/v1/"
+          sapUser="manager"
+          sapPassword="CHANGE_ME"
+          docTypeCode="AP"
+          arSyncEnabled="false"
+          lookbackDays="30"
+          batchSize="50"
+          timeoutMinutes="4"
+          udoEndpoint="TNX_INV_UDO"
+          childCollection="TNX_INV_DTLCollection"
+          setProcStatus="false" />
+
+  <!-- ======================== TENANT 18 ======================== -->
+  <tenant id="TENANT18"
+          enabled="false"
+          companyDb="COMPANY_DB_18"
+          hanaConnection="Driver={HDBODBC32};UID=SYSTEM;PWD=CHANGE_ME;SERVERNODE=sapdb04.example.invalid:30015;CS={COMPANY_DB_18}"
+          serviceLayerUrl="https://sapb1sl04.example.invalid:50000/b1s/v1/"
+          sapUser="manager"
+          sapPassword="CHANGE_ME"
+          docTypeCode="AP"
+          arSyncEnabled="false"
+          lookbackDays="30"
+          batchSize="50"
+          timeoutMinutes="4"
+          udoEndpoint="TNX_INV_UDO"
+          childCollection="TNX_INV_DTLCollection"
+          setProcStatus="false" />
+
+  <!-- ======================== TENANT 19 ======================== -->
+  <tenant id="TENANT19"
+          enabled="false"
+          companyDb="COMPANY_DB_19"
+          hanaConnection="Driver={HDBODBC32};UID=SYSTEM;PWD=CHANGE_ME;SERVERNODE=sapdb04.example.invalid:30015;CS={COMPANY_DB_19}"
+          serviceLayerUrl="https://sapb1sl04.example.invalid:50000/b1s/v1/"
+          sapUser="manager"
+          sapPassword="CHANGE_ME"
+          docTypeCode="AP"
+          arSyncEnabled="false"
+          lookbackDays="30"
+          batchSize="50"
+          timeoutMinutes="4"
+          udoEndpoint="TNX_INV_UDO"
+          childCollection="TNX_INV_DTLCollection"
+          setProcStatus="false" />
+
+  <!-- ======================== TENANT 20 ======================== -->
+  <tenant id="TENANT20"
+          enabled="false"
+          companyDb="COMPANY_DB_20"
+          hanaConnection="Driver={HDBODBC32};UID=SYSTEM;PWD=CHANGE_ME;SERVERNODE=sapdb04.example.invalid:30015;CS={COMPANY_DB_20}"
+          serviceLayerUrl="https://sapb1sl04.example.invalid:50000/b1s/v1/"
+          sapUser="manager"
+          sapPassword="CHANGE_ME"
+          docTypeCode="AP"
+          arSyncEnabled="false"
+          lookbackDays="30"
+          batchSize="50"
+          timeoutMinutes="4"
+          udoEndpoint="TNX_INV_UDO"
+          childCollection="TNX_INV_DTLCollection"
+          setProcStatus="false" />
+</tenants>

@@ -1,0 +1,120 @@
+@model HangfireTemplate.Models.APInvoiceDashboardViewModel
+@{
+    ViewBag.Title = "AP Invoice Synchronization & Hangfire Manager";
+}
+
+<div class="container my-4">
+
+    <!-- Flash Messages -->
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
+            <i class="fa-solid fa-circle-check me-2"></i> @TempData["SuccessMessage"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    @if (TempData["ErrorMessage"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
+            <i class="fa-solid fa-triangle-exclamation me-2"></i> @TempData["ErrorMessage"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <!-- Header Banner -->
+    <div class="card shadow-sm border-0 mb-4 bg-light">
+        <div class="card-body p-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div>
+                    <h3 class="fw-bold mb-1 text-dark">
+                        <i class="fa-solid fa-file-invoice-dollar text-primary me-2"></i> Taxilla AP Invoice Synchronization
+                    </h3>
+                    <p class="text-muted mb-0">
+                        Automated background synchronization of incoming Peppol e-Invoices from <strong>Taxilla</strong> into <strong>SAP Business One Service Layer UDO</strong> (<code>@@TNX_INV_HDR</code> &amp; <code>@@TNX_INV_DTL</code>).
+                    </p>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    @using (Html.BeginForm("TriggerAPSyncNow", "Home", FormMethod.Post, new { @class = "d-inline" }))
+                    {
+                        <button type="submit" class="btn btn-success fw-semibold">
+                            <i class="fa-solid fa-cloud-arrow-down me-1"></i> Sync AP Invoices Now
+                        </button>
+                    }
+                    <a href="/hangfire" target="_blank" class="btn btn-outline-dark fw-semibold">
+                        <i class="fa-solid fa-gauge me-1"></i> Hangfire Dashboard &raquo;
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Overview Status Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body p-3 text-center">
+                    <div class="text-muted small text-uppercase fw-bold mb-1">Source System</div>
+                    <div class="fw-bold text-dark fs-5"><i class="fa-solid fa-cloud text-primary me-1"></i> Taxilla API</div>
+                    <small class="text-muted">Inbound Peppol UBL XML</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body p-3 text-center">
+                    <div class="text-muted small text-uppercase fw-bold mb-1">Target ERP</div>
+                    <div class="fw-bold text-dark fs-5"><i class="fa-solid fa-server text-success me-1"></i> SAP Business One</div>
+                    <small class="text-muted">Service Layer (UDO)</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body p-3 text-center">
+                    <div class="text-muted small text-uppercase fw-bold mb-1">UDO Tables</div>
+                    <div class="fw-bold text-dark fs-6"><i class="fa-solid fa-table text-info me-1"></i> @@TNX_INV_HDR / DTL</div>
+                    <small class="text-muted">Header &amp; Child Lines</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body p-3 text-center">
+                    <div class="text-muted small text-uppercase fw-bold mb-1">Hangfire Job</div>
+                    <div class="fw-bold text-success fs-6"><i class="fa-solid fa-clock text-warning me-1"></i> Active (Recurring)</div>
+                    <small class="text-muted"><code>sync-all-incoming-ap-documents</code></small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Live AP Invoice Sync Log Console -->
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-dark text-white d-flex flex-wrap justify-content-between align-items-center py-3 gap-2">
+            <div>
+                <i class="fa-solid fa-terminal text-info me-2"></i>
+                <span class="fw-bold">AP Invoice Live Synchronization Log</span>
+                <small class="text-light opacity-75 ms-1 d-block d-sm-inline">(<code>App_Data/APInvoiceSyncLogs.txt</code>)</small>
+            </div>
+            <div class="d-flex gap-2">
+                @using (Html.BeginForm("ClearAPSyncLogs", "Home", FormMethod.Post, new { @class = "d-inline" }))
+                {
+                    <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('Clear the AP Invoice sync log file?');">
+                        <i class="fa-solid fa-trash-can me-1"></i> Clear Log
+                    </button>
+                }
+                <a href="@Url.Action("Index", "Home")" class="btn btn-sm btn-outline-light">
+                    <i class="fa-solid fa-arrows-rotate me-1"></i> Refresh
+                </a>
+            </div>
+        </div>
+        <div class="card-body p-0">
+            <pre class="bg-dark text-light p-3 mb-0" style="min-height: 380px; max-height: 520px; overflow-y: auto; font-family: 'Consolas', 'Courier New', monospace; font-size: 0.88rem; line-height: 1.5; border-radius: 0 0 6px 6px;">@Model.APSyncLogFileContent</pre>
+        </div>
+        <div class="card-footer bg-light text-muted small py-2 d-flex justify-content-between align-items-center">
+            <span><i class="fa-solid fa-info-circle me-1"></i> Dual log destination: <code>App_Data/APInvoiceSyncLogs.txt</code> &amp; <code>Logs/SyncLog_yyyyMMdd.txt</code></span>
+            <span><i class="fa-solid fa-clock me-1"></i> Auto-updated on each Hangfire execution</span>
+        </div>
+    </div>
+
+</div>

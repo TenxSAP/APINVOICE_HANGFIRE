@@ -25,9 +25,11 @@ namespace HangfireTemplate.Config
         public bool SetProcStatus { get; }
         public bool IsLegacy { get; }
         public string HanaConnectionSource { get; }
+        public bool IsReady { get; set; }
+        public string NotReadyReason { get; set; }
         public bool HasPlaceholderCredentials =>
-            (!string.IsNullOrEmpty(HanaConnection) && HanaConnection.IndexOf("CHANGE_ME", StringComparison.OrdinalIgnoreCase) >= 0) ||
-            (!string.IsNullOrEmpty(SapPassword) && SapPassword.IndexOf("CHANGE_ME", StringComparison.OrdinalIgnoreCase) >= 0);
+            (!string.IsNullOrEmpty(HanaConnection) && (HanaConnection.IndexOf("CHANGE_ME", StringComparison.OrdinalIgnoreCase) >= 0 || HanaConnection.IndexOf("[REDACTED]", StringComparison.OrdinalIgnoreCase) >= 0)) ||
+            (!string.IsNullOrEmpty(SapPassword) && (SapPassword.IndexOf("CHANGE_ME", StringComparison.OrdinalIgnoreCase) >= 0 || SapPassword.IndexOf("[REDACTED]", StringComparison.OrdinalIgnoreCase) >= 0));
 
         private static readonly System.Threading.AsyncLocal<TenantContext> _current = new System.Threading.AsyncLocal<TenantContext>();
 
@@ -56,7 +58,9 @@ namespace HangfireTemplate.Config
             string childCollection = "TNX_INV_DTLCollection",
             bool setProcStatus = false,
             bool isLegacy = false,
-            string hanaConnectionSource = "tenants.config")
+            string hanaConnectionSource = "tenants.config",
+            bool isReady = true,
+            string notReadyReason = null)
         {
             Id = id ?? string.Empty;
             Enabled = enabled;
@@ -75,6 +79,8 @@ namespace HangfireTemplate.Config
             SetProcStatus = setProcStatus;
             IsLegacy = isLegacy;
             HanaConnectionSource = string.IsNullOrWhiteSpace(hanaConnectionSource) ? "tenants.config" : hanaConnectionSource.Trim();
+            IsReady = isReady;
+            NotReadyReason = notReadyReason;
         }
 
         public string SafeDb => SanitizeDatabaseName(CompanyDb);

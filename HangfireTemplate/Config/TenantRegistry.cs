@@ -11,15 +11,37 @@ namespace HangfireTemplate.Config
 {
     public static class TenantRegistry
     {
+        public const int MaxTenants = 20;
+
         private static readonly object _syncLock = new object();
         private static DateTime _lastLoggedParseErrorWriteTime = DateTime.MinValue;
         private static DateTime _lastLoadedFileWriteTime = DateTime.MinValue;
         private static IReadOnlyList<TenantContext> _lastKnownGoodTenants = null;
+        private static IReadOnlyList<TenantContext> _lastLoadedAllTenants = null;
         private static string _lastConfigErrorBanner = null;
+        private static bool _tenantLimitExceeded = false;
+        private static int _configuredEnabledTenantCount = 0;
+
+        public static bool TenantLimitExceeded
+        {
+            get { lock (_syncLock) { return _tenantLimitExceeded; } }
+            internal set { lock (_syncLock) { _tenantLimitExceeded = value; } }
+        }
+
+        public static int ConfiguredEnabledTenantCount
+        {
+            get { lock (_syncLock) { return _configuredEnabledTenantCount; } }
+            internal set { lock (_syncLock) { _configuredEnabledTenantCount = value; } }
+        }
 
         public static IReadOnlyList<TenantContext> LastKnownGoodTenants
         {
             get { lock (_syncLock) { return _lastKnownGoodTenants; } }
+        }
+
+        public static IReadOnlyList<TenantContext> LastLoadedAllTenants
+        {
+            get { lock (_syncLock) { return _lastLoadedAllTenants; } }
         }
 
         public static string LastConfigErrorBanner
@@ -34,8 +56,222 @@ namespace HangfireTemplate.Config
                 _lastLoadedFileWriteTime = DateTime.MinValue;
                 _lastLoggedParseErrorWriteTime = DateTime.MinValue;
                 _lastKnownGoodTenants = null;
+                _lastLoadedAllTenants = null;
                 _lastConfigErrorBanner = null;
+                _tenantLimitExceeded = false;
+                _configuredEnabledTenantCount = 0;
             }
+        }
+
+        public static int GetSyncIntervalMinutes(Func<string, string> readSetting = null)
+        {
+            readSetting = readSetting ?? (k => ConfigurationManager.AppSettings[k]);
+            string raw = readSetting("SyncIntervalMinutes");
+            if (string.IsNullOrWhiteSpace(raw)) return 10;
+            if (int.TryParse(raw, out int val) && val > 0) return val;
+            TenXLogger.Warn("Hangfire", "-", "-", "-", "CONFIG_DEFAULT_USED", "WARN CONFIG_DEFAULT_USED key=SyncIntervalMinutes");
+            return 10;
+        }
+
+        public static int GetTenantParallelism(Func<string, string> readSetting = null)
+        {
+            readSetting = readSetting ?? (k => ConfigurationManager.AppSettings[k]);
+            string raw = readSetting("TenantParallelism");
+            if (string.IsNullOrWhiteSpace(raw)) return 1;
+            if (int.TryParse(raw, out int val) && val > 0)
+            {
+                return Math.Min(val, 3);
+            }
+            TenXLogger.Warn("Hangfire", "-", "-", "-", "CONFIG_DEFAULT_USED", "WARN CONFIG_DEFAULT_USED key=TenantParallelism");
+            return 1;
+        }
+
+        public static int GetTenantTimeoutSeconds(Func<string, string> readSetting = null)
+        {
+            readSetting = readSetting ?? (k => ConfigurationManager.AppSettings[k]);
+            string raw = readSetting("TenantTimeoutSeconds");
+            if (string.IsNullOrWhiteSpace(raw)) return 240;
+            if (int.TryParse(raw, out int val) && val > 0) return val;
+            TenXLogger.Warn("Hangfire", "-", "-", "-", "CONFIG_DEFAULT_USED", "WARN CONFIG_DEFAULT_USED key=TenantTimeoutSeconds");
+            return 240;
+        }
+
+        public static int GetCycleBudgetSeconds(Func<string, string> readSetting = null)
+        {
+            readSetting = readSetting ?? (k => ConfigurationManager.AppSettings[k]);
+            string raw = readSetting("CycleBudgetSeconds");
+            if (string.IsNullOrWhiteSpace(raw)) return 540;
+            if (int.TryParse(raw, out int val) && val > 0) return val;
+            TenXLogger.Warn("Hangfire", "-", "-", "-", "CONFIG_DEFAULT_USED", "WARN CONFIG_DEFAULT_USED key=CycleBudgetSeconds");
+            return 540;
+        }
+
+        public static bool IsPlaceholder(string val)
+        {
+            if (string.IsNullOrWhiteSpace(val)) return true;
+            string trimmed = val.Trim();
+            if (trimmed.IndexOf("CHANGE_ME", StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            if (trimmed.IndexOf("[REDACTED]", StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            return false;
+        }
+
+        public static bool IsExampleHost(string host)
+        {
+            if (string.IsNullOrWhiteSpace(host)) return true;
+            string trimmed = host.Trim();
+            return string.Equals(trimmed, "example.com", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(trimmed, "your-host", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(trimmed, "your-server", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(trimmed, "sample-host", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(trimmed, "example", StringComparison.OrdinalIgnoreCase);
+        }
+
+        public static bool ValidateTenantConfig(TenantElement el, out string notReadyReason)
+        {
+            return ValidateTenantConfig(el, new HashSet<string>(StringComparer.OrdinalIgnoreCase), new HashSet<string>(StringComparer.OrdinalIgnoreCase), out notReadyReason);
+        }
+
+        public static bool ValidateTenantConfig(
+            TenantElement el,
+            HashSet<string> seenIds,
+            HashSet<string> seenDbSchemas,
+            out string notReadyReason)
+        {
+            notReadyReason = null;
+            if (el == null)
+            {
+                notReadyReason = "id_missing";
+                return false;
+            }
+
+            // 1. id
+            string id = el.Id?.Trim();
+            if (string.IsNullOrWhiteSpace(id) || IsPlaceholder(id))
+            {
+                notReadyReason = "id_missing";
+                return false;
+            }
+            if (!Regex.IsMatch(id, "^[A-Za-z0-9]+$"))
+            {
+                notReadyReason = "id_invalid";
+                return false;
+            }
+            if (seenIds != null && seenIds.Contains(id))
+            {
+                notReadyReason = "duplicate_tenant";
+                return false;
+            }
+
+            // 2. companyDb
+            string companyDb = el.CompanyDb?.Trim();
+            if (string.IsNullOrWhiteSpace(companyDb) || IsPlaceholder(companyDb))
+            {
+                notReadyReason = "companyDb_missing";
+                return false;
+            }
+            if (companyDb.Any(c => char.IsWhiteSpace(c) || Path.GetInvalidFileNameChars().Contains(c)))
+            {
+                notReadyReason = "companyDb_invalid";
+                return false;
+            }
+
+            // 3. hanaConnection
+            string rawHanaConn = el.HanaConnection?.Trim();
+            if (string.IsNullOrWhiteSpace(rawHanaConn) || IsPlaceholder(rawHanaConn))
+            {
+                notReadyReason = "hanaConnection_missing";
+                return false;
+            }
+
+            string hanaConn = rawHanaConn;
+            if (!HanaConnectionFactory.IsOdbc(hanaConn))
+            {
+                hanaConn = NormalizeHanaConnectionString(hanaConn);
+            }
+
+            HanaConnectionFactory.ParseServerHost(hanaConn, out string host, out int port);
+            string schema = HanaConnectionFactory.ParseSchema(hanaConn);
+
+            if (string.IsNullOrWhiteSpace(host) || IsExampleHost(host))
+            {
+                notReadyReason = "hanaConnection_missing";
+                return false;
+            }
+            if (string.IsNullOrWhiteSpace(schema) || IsPlaceholder(schema))
+            {
+                notReadyReason = "hanaConnection_missing";
+                return false;
+            }
+            if (!string.Equals(schema.Trim(), companyDb, StringComparison.OrdinalIgnoreCase))
+            {
+                notReadyReason = "hanaConnection_invalid";
+                return false;
+            }
+
+            // Check duplicate database and schema
+            string dbKey = (host ?? "").Trim().ToLowerInvariant() + ":" + (schema ?? "").Trim().ToLowerInvariant();
+            if (seenDbSchemas != null && seenDbSchemas.Contains(dbKey))
+            {
+                notReadyReason = "duplicate_tenant";
+                return false;
+            }
+
+            // 4. serviceLayerUrl
+            string slUrl = el.ServiceLayerUrl?.Trim();
+            if (string.IsNullOrWhiteSpace(slUrl) || IsPlaceholder(slUrl))
+            {
+                notReadyReason = "serviceLayerUrl_missing";
+                return false;
+            }
+            if (!Uri.TryCreate(slUrl, UriKind.Absolute, out Uri parsedUri) ||
+                (parsedUri.Scheme != Uri.UriSchemeHttp && parsedUri.Scheme != Uri.UriSchemeHttps))
+            {
+                notReadyReason = "serviceLayerUrl_invalid";
+                return false;
+            }
+            if (IsExampleHost(parsedUri.Host))
+            {
+                notReadyReason = "serviceLayerUrl_missing";
+                return false;
+            }
+            string normalizedSlUrl = slUrl.TrimEnd('/') + "/";
+            if (!normalizedSlUrl.EndsWith("/b1s/v1/", StringComparison.OrdinalIgnoreCase))
+            {
+                notReadyReason = "serviceLayerUrl_invalid";
+                return false;
+            }
+
+            // 5. sapUser
+            string sapUser = el.SapUser?.Trim();
+            if (string.IsNullOrWhiteSpace(sapUser) || IsPlaceholder(sapUser))
+            {
+                notReadyReason = "sapUser_missing";
+                return false;
+            }
+
+            // 6. sapPassword
+            string sapPassword = el.SapPassword?.Trim();
+            if (string.IsNullOrWhiteSpace(sapPassword) || IsPlaceholder(sapPassword))
+            {
+                notReadyReason = "sapPassword_missing";
+                return false;
+            }
+
+            // 7. docTypeCode
+            string docType = el.DocTypeCode?.Trim();
+            if (string.IsNullOrWhiteSpace(docType) || IsPlaceholder(docType))
+            {
+                notReadyReason = "docTypeCode_missing";
+                return false;
+            }
+            string upperDocType = docType.ToUpperInvariant();
+            if (upperDocType != "AP" && upperDocType != "AR")
+            {
+                notReadyReason = "docTypeCode_invalid";
+                return false;
+            }
+
+            return true;
         }
 
         public static bool IsTenantLoopEnabled
@@ -49,13 +285,28 @@ namespace HangfireTemplate.Config
             }
         }
 
-        public static IReadOnlyList<TenantContext> LoadTenants(
+        public static IReadOnlyList<TenantContext> LoadAllTenants(
             Func<TenantsSection> sectionProvider = null,
             Func<string, string> appSettingReader = null,
             Func<string, string> connectionStringReader = null)
         {
+            return LoadTenants(sectionProvider, appSettingReader, connectionStringReader, includeNotReady: true);
+        }
+
+        public static IReadOnlyList<TenantContext> LoadTenants(
+            Func<TenantsSection> sectionProvider = null,
+            Func<string, string> appSettingReader = null,
+            Func<string, string> connectionStringReader = null,
+            bool includeNotReady = false)
+        {
             Func<string, string> readSetting = appSettingReader ?? (key => ConfigurationManager.AppSettings[key]);
             Func<string, string> readConn = connectionStringReader ?? (key => ConfigurationManager.ConnectionStrings[key]?.ConnectionString);
+
+            // Validate global settings once
+            GetSyncIntervalMinutes(readSetting);
+            GetTenantParallelism(readSetting);
+            GetTenantTimeoutSeconds(readSetting);
+            GetCycleBudgetSeconds(readSetting);
 
             string loopEnabledRaw = readSetting("TenantLoopEnabled");
             bool loopEnabled = string.IsNullOrWhiteSpace(loopEnabledRaw)
@@ -133,8 +384,9 @@ namespace HangfireTemplate.Config
             }
 
             var validTenants = new List<TenantContext>();
+            var allConfiguredTenants = new List<TenantContext>();
             var seenIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var seenCompanyDbs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var seenDbSchemas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             int defaultTimeout = GetIntSetting(readSetting, "TenantDefaultTimeoutMin", 4);
             int defaultLookback = GetIntSetting(readSetting, "TaxillaSyncLookbackDays", 30);
@@ -143,42 +395,15 @@ namespace HangfireTemplate.Config
             for (int i = 0; i < section.Tenants.Count; i++)
             {
                 TenantElement el = section.Tenants[i];
-                string tenantId = el.Id?.Trim();
-                if (string.IsNullOrWhiteSpace(tenantId))
-                {
-                    TenXLogger.Error("TenantRegistry", "-", "-", "-", "TENANT_VALIDATE",
-                        $"Skipping tenant at index {i}: Missing required id attribute.");
-                    continue;
-                }
-
-                if (!Regex.IsMatch(tenantId, "^[A-Za-z0-9]+$"))
-                {
-                    TenXLogger.Error("TenantRegistry", tenantId, "-", "-", "TENANT_VALIDATE",
-                        $"Skipping tenant '{tenantId}': ID must contain letters and digits only.");
-                    continue;
-                }
-
-                if (seenIds.Contains(tenantId))
-                {
-                    TenXLogger.Error("TenantRegistry", tenantId, "-", "-", "TENANT_VALIDATE",
-                        $"Skipping tenant '{tenantId}': Duplicate tenant ID.");
-                    continue;
-                }
-
-                string companyDb = el.CompanyDb?.Trim();
+                string rawId = el.Id?.Trim();
 
                 if (!el.Enabled)
                 {
-                    seenIds.Add(tenantId);
-                    if (!string.IsNullOrWhiteSpace(companyDb))
-                    {
-                        seenCompanyDbs.Add(companyDb);
-                    }
-
+                    if (!string.IsNullOrWhiteSpace(rawId)) seenIds.Add(rawId);
                     var disabledTenant = new TenantContext(
-                        id: tenantId,
+                        id: rawId ?? string.Empty,
                         enabled: false,
-                        companyDb: companyDb ?? string.Empty,
+                        companyDb: el.CompanyDb?.Trim() ?? string.Empty,
                         hanaConnection: el.HanaConnection ?? string.Empty,
                         serviceLayerUrl: el.ServiceLayerUrl ?? string.Empty,
                         sapUser: el.SapUser ?? string.Empty,
@@ -192,140 +417,87 @@ namespace HangfireTemplate.Config
                         childCollection: !string.IsNullOrWhiteSpace(el.ChildCollection) ? el.ChildCollection.Trim() : "TNX_INV_DTLCollection",
                         setProcStatus: el.SetProcStatus,
                         isLegacy: false,
-                        hanaConnectionSource: "disabled"
+                        hanaConnectionSource: "disabled",
+                        isReady: false,
+                        notReadyReason: null
                     );
 
                     validTenants.Add(disabledTenant);
+                    allConfiguredTenants.Add(disabledTenant);
                     continue;
                 }
 
-                if (string.IsNullOrWhiteSpace(companyDb))
+                // Enabled tenant validation
+                bool isValid = ValidateTenantConfig(el, seenIds, seenDbSchemas, out string notReadyReason);
+                if (!isValid)
                 {
-                    TenXLogger.Error("TenantRegistry", tenantId, "-", "-", "TENANT_VALIDATE",
-                        $"Skipping tenant '{tenantId}': Missing required companyDb attribute.");
+                    string tenantIdForLog = !string.IsNullOrWhiteSpace(rawId) ? rawId : $"TENANT_{i + 1}";
+                    TenXLogger.Error("TenantGuard", tenantIdForLog, "-", "-", "TENANT_NOT_READY",
+                        $"TENANT_NOT_READY tenant={tenantIdForLog} reason={notReadyReason}");
+
+                    var notReadyTenant = new TenantContext(
+                        id: tenantIdForLog,
+                        enabled: true,
+                        companyDb: el.CompanyDb?.Trim() ?? string.Empty,
+                        hanaConnection: el.HanaConnection ?? string.Empty,
+                        serviceLayerUrl: el.ServiceLayerUrl ?? string.Empty,
+                        sapUser: el.SapUser ?? string.Empty,
+                        sapPassword: el.SapPassword ?? string.Empty,
+                        docTypeCode: !string.IsNullOrWhiteSpace(el.DocTypeCode) ? el.DocTypeCode.Trim().ToUpperInvariant() : "AP",
+                        arSyncEnabled: el.ArSyncEnabled,
+                        lookbackDays: el.LookbackDays ?? defaultLookback,
+                        batchSize: el.BatchSize ?? defaultBatchSize,
+                        timeoutMinutes: el.TimeoutMinutes ?? defaultTimeout,
+                        udoEndpoint: !string.IsNullOrWhiteSpace(el.UdoEndpoint) ? el.UdoEndpoint.Trim() : "TNX_INV_UDO",
+                        childCollection: !string.IsNullOrWhiteSpace(el.ChildCollection) ? el.ChildCollection.Trim() : "TNX_INV_DTLCollection",
+                        setProcStatus: el.SetProcStatus,
+                        isLegacy: false,
+                        hanaConnectionSource: "tenants.config",
+                        isReady: false,
+                        notReadyReason: notReadyReason
+                    );
+
+                    allConfiguredTenants.Add(notReadyTenant);
+                    if (includeNotReady || notReadyTenant.HasPlaceholderCredentials)
+                    {
+                        validTenants.Add(notReadyTenant);
+                    }
                     continue;
                 }
 
-                if (seenCompanyDbs.Contains(companyDb))
-                {
-                    TenXLogger.Error("TenantRegistry", tenantId, "-", "-", "TENANT_VALIDATE",
-                        $"Skipping tenant '{tenantId}': Duplicate companyDb '{companyDb}'.");
-                    continue;
-                }
+                // Valid enabled tenant
+                string tenantId = rawId;
+                seenIds.Add(tenantId);
 
-                string rawHanaConn = el.HanaConnection?.Trim();
-                if (string.IsNullOrWhiteSpace(rawHanaConn))
-                {
-                    TenXLogger.Error("TenantRegistry", tenantId, "-", "-", "TENANT_VALIDATE",
-                        $"Skipping tenant '{tenantId}': Missing required 'hanaConnection' attribute.");
-                    continue;
-                }
-
-                string hanaConn = rawHanaConn;
+                string hanaConn = el.HanaConnection?.Trim();
                 if (!HanaConnectionFactory.IsOdbc(hanaConn))
                 {
                     hanaConn = NormalizeHanaConnectionString(hanaConn);
                 }
 
-                string connSource = "tenants.config";
+                HanaConnectionFactory.ParseServerHost(hanaConn, out string vHost, out int vPort);
+                string vSchema = HanaConnectionFactory.ParseSchema(hanaConn);
+                string dbKey = (vHost ?? "").Trim().ToLowerInvariant() + ":" + (vSchema ?? "").Trim().ToLowerInvariant();
+                seenDbSchemas.Add(dbKey);
 
-                // Support both ODBC (DRIVER= or SERVERNODE=) and native (Sap.Data.Hana) connection strings
-                string schema = HanaConnectionFactory.ParseSchema(hanaConn);
-                HanaConnectionFactory.ParseServerHost(hanaConn, out string host, out int port);
+                string normSlUrl = el.ServiceLayerUrl.Trim().TrimEnd('/') + "/";
+                string upperDoc = el.DocTypeCode.Trim().ToUpperInvariant();
 
-                if (string.IsNullOrWhiteSpace(host))
-                {
-                    TenXLogger.Error("TenantRegistry", tenantId, "-", "-", "TENANT_VALIDATE",
-                        $"Skipping tenant '{tenantId}': hanaConnection must specify Server or SERVERNODE (format: Server=host:30015;... or SERVERNODE=host:30015;...).");
-                    continue;
-                }
-                if (string.IsNullOrWhiteSpace(schema))
-                {
-                    TenXLogger.Error("TenantRegistry", tenantId, "-", "-", "TENANT_VALIDATE",
-                        $"Skipping tenant '{tenantId}': hanaConnection must specify CurrentSchema or CS (format: ...CurrentSchema=... or ...CS={{...}}...).");
-                    continue;
-                }
-                if (!string.Equals(schema.Trim(), companyDb, StringComparison.OrdinalIgnoreCase))
-                {
-                    TenXLogger.Error("TenantRegistry", tenantId, "-", "-", "TENANT_VALIDATE",
-                        $"Skipping tenant '{tenantId}': hanaConnection schema '{schema}' does not match companyDb '{companyDb}'.");
-                    continue;
-                }
-
-                string slUrl = el.ServiceLayerUrl?.Trim();
-                if (string.IsNullOrWhiteSpace(slUrl))
-                {
-                    TenXLogger.Error("TenantRegistry", tenantId, "-", "-", "TENANT_VALIDATE",
-                        $"Skipping tenant '{tenantId}': Missing required serviceLayerUrl attribute.");
-                    continue;
-                }
-
-                if (!Uri.TryCreate(slUrl, UriKind.Absolute, out Uri parsedUri) ||
-                    (parsedUri.Scheme != Uri.UriSchemeHttp && parsedUri.Scheme != Uri.UriSchemeHttps))
-                {
-                    TenXLogger.Error("TenantRegistry", tenantId, "-", "-", "TENANT_VALIDATE",
-                        $"Skipping tenant '{tenantId}': Invalid absolute serviceLayerUrl '{slUrl}'.");
-                    continue;
-                }
-
-                string normalizedSlUrl = slUrl.TrimEnd('/') + "/";
-                if (!normalizedSlUrl.EndsWith("/b1s/v1/", StringComparison.OrdinalIgnoreCase))
-                {
-                    TenXLogger.Error("TenantRegistry", tenantId, "-", "-", "TENANT_VALIDATE",
-                        $"Skipping tenant '{tenantId}': serviceLayerUrl must end with '/b1s/v1/' (received '{slUrl}').");
-                    continue;
-                }
-
-                string sapUser = el.SapUser?.Trim();
-                if (string.IsNullOrWhiteSpace(sapUser))
-                {
-                    TenXLogger.Error("TenantRegistry", tenantId, "-", "-", "TENANT_VALIDATE",
-                        $"Skipping tenant '{tenantId}': Missing required sapUser attribute.");
-                    continue;
-                }
-
-                string sapPassword = el.SapPassword?.Trim();
-                if (string.IsNullOrWhiteSpace(sapPassword))
-                {
-                    TenXLogger.Error("TenantRegistry", tenantId, "-", "-", "TENANT_VALIDATE",
-                        $"Skipping tenant '{tenantId}': Missing required sapPassword attribute.");
-                    continue;
-                }
-
-                string docType = el.DocTypeCode?.Trim();
-                if (string.IsNullOrWhiteSpace(docType))
-                {
-                    TenXLogger.Error("TenantRegistry", tenantId, "-", "-", "TENANT_VALIDATE",
-                        $"Skipping tenant '{tenantId}': Missing required docTypeCode attribute (must be 'AP' or 'AR').");
-                    continue;
-                }
-
-                string upperDocType = docType.ToUpperInvariant();
-                if (upperDocType != "AP" && upperDocType != "AR")
-                {
-                    TenXLogger.Error("TenantRegistry", tenantId, "-", "-", "TENANT_VALIDATE",
-                        $"Skipping tenant '{tenantId}': Invalid docTypeCode '{docType}'. Must be exactly 'AP' or 'AR' (composite values like 'AP,AR' are invalid; use docTypeCode=\"AP\" with arSyncEnabled=\"true\" to run both AP inbound and AR outbound).");
-                    continue;
-                }
-
-                if (upperDocType == "AR")
+                if (upperDoc == "AR")
                 {
                     TenXLogger.Warn("TenantRegistry", tenantId, "-", "-", "TENANT_CONFIG_WARN",
                         $"Tenant '{tenantId}' has docTypeCode='AR'. Inbound Taxilla rows will be saved with U_TYPE='AR' and may mix with OINV/ORIN outbound rows.");
                 }
 
-                seenIds.Add(tenantId);
-                seenCompanyDbs.Add(companyDb);
-
-                var tenant = new TenantContext(
+                var readyTenant = new TenantContext(
                     id: tenantId,
-                    enabled: el.Enabled,
-                    companyDb: companyDb,
+                    enabled: true,
+                    companyDb: el.CompanyDb.Trim(),
                     hanaConnection: hanaConn,
-                    serviceLayerUrl: normalizedSlUrl,
-                    sapUser: sapUser,
-                    sapPassword: sapPassword,
-                    docTypeCode: upperDocType,
+                    serviceLayerUrl: normSlUrl,
+                    sapUser: el.SapUser.Trim(),
+                    sapPassword: el.SapPassword.Trim(),
+                    docTypeCode: upperDoc,
                     arSyncEnabled: el.ArSyncEnabled,
                     lookbackDays: el.LookbackDays ?? defaultLookback,
                     batchSize: el.BatchSize ?? defaultBatchSize,
@@ -334,10 +506,36 @@ namespace HangfireTemplate.Config
                     childCollection: !string.IsNullOrWhiteSpace(el.ChildCollection) ? el.ChildCollection.Trim() : "TNX_INV_DTLCollection",
                     setProcStatus: el.SetProcStatus,
                     isLegacy: false,
-                    hanaConnectionSource: connSource
+                    hanaConnectionSource: "tenants.config",
+                    isReady: true,
+                    notReadyReason: null
                 );
 
-                validTenants.Add(tenant);
+                validTenants.Add(readyTenant);
+                allConfiguredTenants.Add(readyTenant);
+            }
+
+            // 20-tenant limit enforcement: load first 20 enabled tenants
+            var enabledTenants = validTenants.Where(t => t.Enabled).ToList();
+            int totalConfiguredEnabled = allConfiguredTenants.Count(t => t.Enabled);
+
+            lock (_syncLock)
+            {
+                _configuredEnabledTenantCount = totalConfiguredEnabled;
+                if (totalConfiguredEnabled > MaxTenants)
+                {
+                    _tenantLimitExceeded = true;
+                    TenXLogger.Warn("TenantRegistry", "-", "-", "-", "TENANT_LIMIT_EXCEEDED",
+                        $"WARN TENANT_LIMIT_EXCEEDED count={totalConfiguredEnabled} max={MaxTenants}");
+
+                    var first20Enabled = enabledTenants.Take(MaxTenants).ToList();
+                    var disabledTenants = validTenants.Where(t => !t.Enabled).ToList();
+                    validTenants = first20Enabled.Concat(disabledTenants).ToList();
+                }
+                else
+                {
+                    _tenantLimitExceeded = false;
+                }
             }
 
             if (validTenants.Count == 0)
@@ -373,6 +571,7 @@ namespace HangfireTemplate.Config
                 }
 
                 _lastKnownGoodTenants = validTenants;
+                _lastLoadedAllTenants = allConfiguredTenants;
                 _lastLoadedFileWriteTime = currentWriteTime;
                 _lastConfigErrorBanner = null;
             }

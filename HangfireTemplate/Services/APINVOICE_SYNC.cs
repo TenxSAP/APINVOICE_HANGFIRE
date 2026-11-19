@@ -863,6 +863,7 @@ namespace HangfireTemplate.Services
 
                 string activeDb = ResolveDatabaseName(config);
                 tenantScope = TenXLogger.BeginTenantScope(tenantKey, activeDb);
+                TenXLogger.Info("TaxillaSync", runId, "-", "-", "AP_PARTY_MODE", $"AP_PARTY_MODE tenant={tenantKey} mode=no_swap");
                 dbScope = TenXLogger.BeginDatabaseScope(activeDb);
 
                 // Run TenantGuard validation if tenant context is available
@@ -2413,6 +2414,37 @@ namespace HangfireTemplate.Services
             return (sup, cst);
         }
 
+        /// <summary>
+        /// AP No-swap party resolution: supplier stays supplier (U_Sup*), customer stays customer (U_Cst*),
+        /// exactly as in the XML. Delegates directly to ResolveParties_Direct.
+        /// </summary>
+        internal static void ResolveParties_NoSwap(
+            XElement xmlSupplierPartyNode,
+            XElement xmlCustomerPartyNode,
+            bool isOutbound,
+            out XElement supPartyNode,
+            out XElement cstPartyNode)
+        {
+            ResolveParties_Direct(xmlSupplierPartyNode, xmlCustomerPartyNode, isOutbound, out supPartyNode, out cstPartyNode);
+        }
+
+        internal static void ResolveParties_NoSwap(
+            XElement xmlSupplierPartyNode,
+            XElement xmlCustomerPartyNode,
+            out XElement supPartyNode,
+            out XElement cstPartyNode)
+        {
+            ResolveParties_NoSwap(xmlSupplierPartyNode, xmlCustomerPartyNode, false, out supPartyNode, out cstPartyNode);
+        }
+
+        internal static (XElement supPartyNode, XElement cstPartyNode) ResolveParties_NoSwap(
+            XElement xmlSupplierPartyNode,
+            XElement xmlCustomerPartyNode,
+            bool isOutbound = false)
+        {
+            return ResolveParties_Direct(xmlSupplierPartyNode, xmlCustomerPartyNode, isOutbound);
+        }
+
         // LEGACY BACKUP – DO NOT USE.
         // Original behavior before 2026-11-19: for inbound AP (isOutbound == false),
         // the Supplier node was mapped to U_Cst* and the Customer node to U_Sup* (swapped).
@@ -2518,8 +2550,9 @@ namespace HangfireTemplate.Services
             var xmlSupplierPartyNode = docEl.Element(cacNs + "AccountingSupplierParty")?.Element(cacNs + "Party");
             var xmlCustomerPartyNode = docEl.Element(cacNs + "AccountingCustomerParty")?.Element(cacNs + "Party");
 
-            // Direct party mapping: Supplier -> U_Sup* and Customer -> U_Cst* for both AP and AR.
-            ResolveParties_Direct(xmlSupplierPartyNode, xmlCustomerPartyNode, isOutbound, out var supPartyNode, out var cstPartyNode);
+            // Direct party mapping (no-swap): Supplier -> U_Sup* and Customer -> U_Cst* for both AP and AR.
+            // Switch point: replace ResolveParties_NoSwap with ResolveParties_Swapped_Legacy to restore legacy swapped behavior.
+            ResolveParties_NoSwap(xmlSupplierPartyNode, xmlCustomerPartyNode, isOutbound, out var supPartyNode, out var cstPartyNode);
 
             string supEndpt = supPartyNode?.Element(cbcNs + "EndpointID")?.Value;
             string supEndSch = supPartyNode?.Element(cbcNs + "EndpointID")?.Attribute("schemeID")?.Value;

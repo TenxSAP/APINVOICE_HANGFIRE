@@ -49,8 +49,8 @@ if (-not [string]::IsNullOrWhiteSpace($CsvPath) -and (Test-Path $CsvPath)) {
         $sb.AppendLine($xml) | Out-Null
     }
 } else {
-    Write-Host "No CSV supplied or file not found. Generating sample 15-tenant template snippet..." -ForegroundColor Cyan
-    for ($i = 1; $i -le 15; $i++) {
+    Write-Host "No CSV supplied or file not found. Generating sample 20-tenant template snippet..." -ForegroundColor Cyan
+    for ($i = 1; $i -le 20; $i++) {
         $tId = "TENANT$("{0:D2}" -f $i)"
         $cDb = "COMPANY_DB_$("{0:D2}" -f $i)"
         $hanaConn = "Driver={HDBODBC32};UID=SYSTEM;PWD=CHANGE_ME;SERVERNODE=sapdb:30015;CS={$cDb}"

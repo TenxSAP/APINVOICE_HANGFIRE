@@ -186,6 +186,7 @@
     <Compile Include="Services\TenantRotationManager.cs" />
     <Compile Include="Services\IAPInvoiceService.cs" />
     <Compile Include="Services\SyncControlService.cs" />
+    <Compile Include="Services\ServiceStateManager.cs" />
     <Compile Include="Services\TenantCycleLock.cs" />
     <Compile Include="Services\TenantFailureTracker.cs" />
     <Compile Include="Services\TenantGuard.cs" />

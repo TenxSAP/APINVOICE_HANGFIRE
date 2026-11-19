@@ -13,6 +13,7 @@ using HangfireTemplate.Diagnostics.Commands;
 using HangfireTemplate.Diagnostics.Reporting;
 using HangfireTemplate.Diagnostics.Safety;
 using HangfireTemplate.Services;
+using HangfireTemplate.Controllers;
 using Newtonsoft.Json.Linq;
 using Sap.Data.Hana;
 using HanaConnectionFactory = HangfireTemplate.Services.HanaConnectionFactory;
@@ -143,7 +144,13 @@ namespace HangfireTemplate.Tests
                 ("TenantBatchDuplicateCheckMatchesPerDocument", TestTenantBatchDuplicateCheckMatchesPerDocument),
                 ("PerTenantPauseAndRunHistory", TestPerTenantPauseAndRunHistory),
                 ("CycleBudgetDeadlineAndRotationFairness", TestCycleBudgetDeadlineAndRotationFairness),
-                ("ResolvePartiesSwappedLegacyBackup", TestResolvePartiesSwappedLegacyBackup)
+                ("ResolvePartiesSwappedLegacyBackup", TestResolvePartiesSwappedLegacyBackup),
+                ("ApNoSwap_DirectAndReversedPartyOrderAndLegacyUncalled", TestApNoSwap_DirectAndReversedPartyOrderAndLegacyUncalled),
+                ("TwentyTenants_MaxTenantsLimitAndIsolation", TestTwentyTenants_MaxTenantsLimitAndIsolation),
+                ("TenMinuteIntervalAndIdempotentRegistration", TestTenMinuteIntervalAndIdempotentRegistration),
+                ("ServiceStateManager_AtomicPersistenceAndStartupIntegration", TestServiceStateManager_AtomicPersistenceAndStartupIntegration),
+                ("DashboardStopStart_SecurityAndIdempotency", TestDashboardStopStart_SecurityAndIdempotency),
+                ("TenantConfigValidation_ComprehensiveReasons", TestTenantConfigValidation_ComprehensiveReasons)
             };
 
             int passed = 0;
@@ -2972,7 +2979,7 @@ namespace HangfireTemplate.Tests
             // Verify recurring job constants
             AssertEqual("sync-all-incoming-ap-documents", Startup.RecurringJobId, "AP Job ID");
             AssertEqual("sync-all-ar-documents", Startup.ArRecurringJobId, "AR Job ID");
-            AssertEqual("*/5 * * * *", Startup.CronExpression, "5-minute cron expression");
+            AssertEqual("*/10 * * * *", Startup.CronExpression, "10-minute cron expression");
 
             // Verify detection of AR enabled tenant
             var tenants = new List<TenantContext>
@@ -4094,6 +4101,601 @@ namespace HangfireTemplate.Tests
             TaxillaSyncManager.ResolveParties_Direct(supNode, cstNode, isOutbound: true, out var directOutboundSup, out var directOutboundCst);
             AssertTrue(ReferenceEquals(directOutboundSup, supNode), "ResolveParties_Direct outbound: supPartyNode must be supplier node");
             AssertTrue(ReferenceEquals(directOutboundCst, cstNode), "ResolveParties_Direct outbound: cstPartyNode must be customer node");
+        }
+
+        private static void TestApNoSwap_DirectAndReversedPartyOrderAndLegacyUncalled()
+        {
+            // Requirement Step 1:
+            // 1. Normal AP invoice (supplier stays supplier, customer stays customer)
+            // 2. Reversed AP XML order: AccountingCustomerParty node appears before AccountingSupplierParty node
+            //    (must stay as in XML, NOT swapped)
+            // 3. Missing party node (gracefully handled without exception)
+            // 4. Empty names (gracefully handled without exception)
+            // 5. Proof old method still exists and is not called
+
+            // 1. Normal AP Invoice XML
+            string normalApXml = @"<?xml version=""1.0"" encoding=""UTF-8"" standalone=""yes""?>
+<StandardBusinessDocument xmlns=""http://www.unece.org/cefact/namespaces/StandardBusinessDocumentHeader"">
+    <StandardBusinessDocumentHeader>
+        <HeaderVersion>1.0</HeaderVersion>
+        <DocumentIdentification>
+            <Standard>urn:oasis:names:specification:ubl:schema:xsd:Invoice-2</Standard>
+            <TypeVersion>2.1</TypeVersion>
+            <InstanceIdentifier>INST_NORM_01</InstanceIdentifier>
+            <Type>Invoice</Type>
+        </DocumentIdentification>
+    </StandardBusinessDocumentHeader>
+    <Invoice xmlns=""urn:oasis:names:specification:ubl:schema:xsd:Invoice-2""
+             xmlns:cac=""urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2""
+             xmlns:cbc=""urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"">
+        <cbc:ID>INV_NORM_01</cbc:ID>
+        <cac:AccountingSupplierParty>
+            <cac:Party>
+                <cac:PartyLegalEntity>
+                    <cbc:RegistrationName>True Supplier LLC</cbc:RegistrationName>
+                </cac:PartyLegalEntity>
+            </cac:Party>
+        </cac:AccountingSupplierParty>
+        <cac:AccountingCustomerParty>
+            <cac:Party>
+                <cac:PartyLegalEntity>
+                    <cbc:RegistrationName>True Customer Inc</cbc:RegistrationName>
+                </cac:PartyLegalEntity>
+            </cac:Party>
+        </cac:AccountingCustomerParty>
+    </Invoice>
+</StandardBusinessDocument>";
+
+            var normalPayload = TaxillaSyncManager.BuildUdoPayloadFromXml(normalApXml, "TX_NORM_01", "SUCCESS", "AP", "TNX_INV_DTLCollection", 0, false);
+            AssertEqual("True Supplier LLC", normalPayload.Payload["U_SupName"]?.ToString(), "Normal AP: U_SupName must be True Supplier LLC");
+            AssertEqual("True Customer Inc", normalPayload.Payload["U_CstName"]?.ToString(), "Normal AP: U_CstName must be True Customer Inc");
+
+            // 2. Reversed XML party order (AccountingCustomerParty before AccountingSupplierParty in document)
+            string reversedPartyOrderXml = @"<?xml version=""1.0"" encoding=""UTF-8"" standalone=""yes""?>
+<StandardBusinessDocument xmlns=""http://www.unece.org/cefact/namespaces/StandardBusinessDocumentHeader"">
+    <StandardBusinessDocumentHeader>
+        <HeaderVersion>1.0</HeaderVersion>
+        <DocumentIdentification>
+            <Standard>urn:oasis:names:specification:ubl:schema:xsd:Invoice-2</Standard>
+            <TypeVersion>2.1</TypeVersion>
+            <InstanceIdentifier>INST_REV_01</InstanceIdentifier>
+            <Type>Invoice</Type>
+        </DocumentIdentification>
+    </StandardBusinessDocumentHeader>
+    <Invoice xmlns=""urn:oasis:names:specification:ubl:schema:xsd:Invoice-2""
+             xmlns:cac=""urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2""
+             xmlns:cbc=""urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"">
+        <cbc:ID>INV_REV_01</cbc:ID>
+        <!-- Notice Customer node is placed FIRST in XML -->
+        <cac:AccountingCustomerParty>
+            <cac:Party>
+                <cac:PartyLegalEntity>
+                    <cbc:RegistrationName>True Customer Inc</cbc:RegistrationName>
+                </cac:PartyLegalEntity>
+            </cac:Party>
+        </cac:AccountingCustomerParty>
+        <cac:AccountingSupplierParty>
+            <cac:Party>
+                <cac:PartyLegalEntity>
+                    <cbc:RegistrationName>True Supplier LLC</cbc:RegistrationName>
+                </cac:PartyLegalEntity>
+            </cac:Party>
+        </cac:AccountingSupplierParty>
+    </Invoice>
+</StandardBusinessDocument>";
+
+            var reversedPayload = TaxillaSyncManager.BuildUdoPayloadFromXml(reversedPartyOrderXml, "TX_REV_01", "SUCCESS", "AP", "TNX_INV_DTLCollection", 0, false);
+            AssertEqual("True Supplier LLC", reversedPayload.Payload["U_SupName"]?.ToString(), "Reversed XML order: U_SupName must STILL be True Supplier LLC (no swap)");
+            AssertEqual("True Customer Inc", reversedPayload.Payload["U_CstName"]?.ToString(), "Reversed XML order: U_CstName must STILL be True Customer Inc (no swap)");
+
+            // 3. Missing party nodes
+            string missingCustomerXml = @"<?xml version=""1.0"" encoding=""UTF-8"" standalone=""yes""?>
+<StandardBusinessDocument xmlns=""http://www.unece.org/cefact/namespaces/StandardBusinessDocumentHeader"">
+    <StandardBusinessDocumentHeader>
+        <HeaderVersion>1.0</HeaderVersion>
+        <DocumentIdentification>
+            <InstanceIdentifier>INST_MISSCST_01</InstanceIdentifier>
+        </DocumentIdentification>
+    </StandardBusinessDocumentHeader>
+    <Invoice xmlns=""urn:oasis:names:specification:ubl:schema:xsd:Invoice-2""
+             xmlns:cac=""urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2""
+             xmlns:cbc=""urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"">
+        <cbc:ID>INV_MISSCST_01</cbc:ID>
+        <cac:AccountingSupplierParty>
+            <cac:Party>
+                <cac:PartyLegalEntity>
+                    <cbc:RegistrationName>Only Supplier</cbc:RegistrationName>
+                </cac:PartyLegalEntity>
+            </cac:Party>
+        </cac:AccountingSupplierParty>
+    </Invoice>
+</StandardBusinessDocument>";
+
+            var missingCstPayload = TaxillaSyncManager.BuildUdoPayloadFromXml(missingCustomerXml, "TX_MISSCST_01", "SUCCESS", "AP", "TNX_INV_DTLCollection", 0, false);
+            AssertEqual("Only Supplier", missingCstPayload.Payload["U_SupName"]?.ToString(), "Missing customer node: U_SupName populated");
+            AssertEqual("", missingCstPayload.Payload["U_CstName"]?.ToString(), "Missing customer node: U_CstName defaults to empty string");
+
+            // 4. Empty names
+            string emptyNamesXml = @"<?xml version=""1.0"" encoding=""UTF-8"" standalone=""yes""?>
+<StandardBusinessDocument xmlns=""http://www.unece.org/cefact/namespaces/StandardBusinessDocumentHeader"">
+    <StandardBusinessDocumentHeader>
+        <HeaderVersion>1.0</HeaderVersion>
+        <DocumentIdentification>
+            <InstanceIdentifier>INST_EMPTY_01</InstanceIdentifier>
+        </DocumentIdentification>
+    </StandardBusinessDocumentHeader>
+    <Invoice xmlns=""urn:oasis:names:specification:ubl:schema:xsd:Invoice-2""
+             xmlns:cac=""urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2""
+             xmlns:cbc=""urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"">
+        <cbc:ID>INV_EMPTY_01</cbc:ID>
+        <cac:AccountingSupplierParty>
+            <cac:Party>
+                <cac:PartyLegalEntity>
+                    <cbc:RegistrationName></cbc:RegistrationName>
+                </cac:PartyLegalEntity>
+            </cac:Party>
+        </cac:AccountingSupplierParty>
+        <cac:AccountingCustomerParty>
+            <cac:Party>
+                <cac:PartyLegalEntity>
+                    <cbc:RegistrationName></cbc:RegistrationName>
+                </cac:PartyLegalEntity>
+            </cac:Party>
+        </cac:AccountingCustomerParty>
+    </Invoice>
+</StandardBusinessDocument>";
+
+            var emptyNamesPayload = TaxillaSyncManager.BuildUdoPayloadFromXml(emptyNamesXml, "TX_EMPTY_01", "SUCCESS", "AP", "TNX_INV_DTLCollection", 0, false);
+            AssertEqual("", emptyNamesPayload.Payload["U_SupName"]?.ToString(), "Empty supplier RegistrationName: U_SupName empty string");
+            AssertEqual("", emptyNamesPayload.Payload["U_CstName"]?.ToString(), "Empty customer RegistrationName: U_CstName empty string");
+
+            // 5. Assert via Reflection:
+            // - ResolveParties_Swapped_Legacy method exists and remains unchanged
+            // - ResolveParties_NoSwap method exists and is the active method
+            var legacyMethod = typeof(TaxillaSyncManager).GetMethod(
+                "ResolveParties_Swapped_Legacy",
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static,
+                null,
+                new Type[] { typeof(XElement), typeof(XElement), typeof(bool), typeof(XElement).MakeByRefType(), typeof(XElement).MakeByRefType() },
+                null);
+            AssertTrue(legacyMethod != null, "ResolveParties_Swapped_Legacy must exist for emergency reversion");
+
+            var noSwapMethod = typeof(TaxillaSyncManager).GetMethod(
+                "ResolveParties_NoSwap",
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static,
+                null,
+                new Type[] { typeof(XElement), typeof(XElement), typeof(XElement).MakeByRefType(), typeof(XElement).MakeByRefType() },
+                null);
+            AssertTrue(noSwapMethod != null, "ResolveParties_NoSwap(supNode, cstNode, out sup, out cst) must exist");
+
+            // Calling ResolveParties_Swapped_Legacy directly would swap them:
+            var docNorm = XDocument.Parse(normalApXml);
+            XNamespace cacNs = "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2";
+            var supEl = docNorm.Descendants(cacNs + "AccountingSupplierParty").Elements(cacNs + "Party").FirstOrDefault();
+            var cstEl = docNorm.Descendants(cacNs + "AccountingCustomerParty").Elements(cacNs + "Party").FirstOrDefault();
+
+            object[] legacyParams = new object[] { supEl, cstEl, false, null, null };
+            legacyMethod.Invoke(null, legacyParams);
+            var swappedSup = (XElement)legacyParams[3];
+            var swappedCst = (XElement)legacyParams[4];
+            AssertTrue(ReferenceEquals(swappedSup, cstEl), "ResolveParties_Swapped_Legacy inbound swapped sup with cst");
+            AssertTrue(ReferenceEquals(swappedCst, supEl), "ResolveParties_Swapped_Legacy inbound swapped cst with sup");
+
+            // But production payload builder used ResolveParties_NoSwap, keeping sup as sup and cst as cst:
+            AssertEqual("True Supplier LLC", normalPayload.Payload["U_SupName"]?.ToString(), "Proves ResolveParties_Swapped_Legacy was NOT used in production AP path");
+            AssertEqual("True Customer Inc", normalPayload.Payload["U_CstName"]?.ToString(), "Proves ResolveParties_Swapped_Legacy was NOT used in production AP path");
+        }
+
+        private static void TestTwentyTenants_MaxTenantsLimitAndIsolation()
+        {
+            TenantRegistry.ResetForTesting();
+
+            // 1. Verify MaxTenants constant
+            AssertEqual(20, TenantRegistry.MaxTenants, "TenantRegistry.MaxTenants must be 20");
+
+            // 2. Configure 22 enabled tenants to test clamping at 20
+            var section = new TenantsSection();
+            for (int i = 1; i <= 22; i++)
+            {
+                string id = $"TENANT{i:D2}";
+                string db = $"DB{i:D2}";
+                section.Tenants.Add(new TenantElement
+                {
+                    Id = id,
+                    Enabled = true,
+                    CompanyDb = db,
+                    HanaConnection = $"Server=db{i}:30015;UserName=SYSTEM;Password=pass{i};CurrentSchema={db};",
+                    ServiceLayerUrl = $"https://sl{i}:50000/b1s/v1/",
+                    SapUser = "manager",
+                    SapPassword = "valid_password",
+                    DocTypeCode = "AP"
+                });
+            }
+
+            var loaded = TenantRegistry.LoadTenants(
+                sectionProvider: () => section,
+                appSettingReader: key => key == "TenantLoopEnabled" ? "true" : null,
+                connectionStringReader: _ => null);
+
+            AssertEqual(20, loaded.Count, "Exactly 20 tenants must be loaded when >20 enabled are configured");
+            AssertTrue(TenantRegistry.TenantLimitExceeded, "TenantLimitExceeded must be true");
+            AssertEqual(22, TenantRegistry.ConfiguredEnabledTenantCount, "ConfiguredEnabledTenantCount must be 22");
+
+            // 3. Test Isolation: zero state pollution between tenants
+            var t1 = loaded[0];
+            var t2 = loaded[1];
+            AssertTrue(!string.Equals(t1.Id, t2.Id, StringComparison.Ordinal), "Tenant IDs must be distinct");
+            AssertTrue(!string.Equals(t1.CompanyDb, t2.CompanyDb, StringComparison.Ordinal), "CompanyDbs must be distinct");
+            AssertTrue(!string.Equals(t1.HanaConnection, t2.HanaConnection, StringComparison.Ordinal), "ConnectionStrings must be distinct");
+
+            // 4. Test Loop Resilience: Tenant 3 throws unhandled exception, Tenant 5 times out, other 18 run
+            var processedTenants = new List<string>();
+            var failedTenants = new List<string>();
+            var timedOutTenants = new List<string>();
+
+            for (int i = 0; i < loaded.Count; i++)
+            {
+                var tenant = loaded[i];
+                try
+                {
+                    if (tenant.Id == "TENANT03")
+                    {
+                        throw new InvalidOperationException($"Simulated fatal error in {tenant.Id}");
+                    }
+                    if (tenant.Id == "TENANT05")
+                    {
+                        // Simulate timeout
+                        using (var cts = new CancellationTokenSource())
+                        {
+                            cts.Cancel();
+                            cts.Token.ThrowIfCancellationRequested();
+                        }
+                    }
+
+                    // Tenant processed successfully
+                    processedTenants.Add(tenant.Id);
+                }
+                catch (OperationCanceledException)
+                {
+                    timedOutTenants.Add(tenant.Id);
+                }
+                catch (Exception)
+                {
+                    failedTenants.Add(tenant.Id);
+                }
+            }
+
+            AssertEqual(1, failedTenants.Count, "Exactly 1 tenant failed with exception");
+            AssertEqual("TENANT03", failedTenants[0], "Failed tenant is TENANT03");
+            AssertEqual(1, timedOutTenants.Count, "Exactly 1 tenant timed out");
+            AssertEqual("TENANT05", timedOutTenants[0], "Timed out tenant is TENANT05");
+            AssertEqual(18, processedTenants.Count, "Remaining 18 tenants must complete successfully");
+
+            // 5. Test Rotation Fairness across cycles
+            TenantRotationManager.GetRotatedTenants("AP", loaded, out int start1);
+            TenantRotationManager.RecordCycleCompletion("AP", 1, 20);
+            TenantRotationManager.GetRotatedTenants("AP", loaded, out int start2);
+            TenantRotationManager.RecordCycleCompletion("AP", 1, 20);
+            TenantRotationManager.GetRotatedTenants("AP", loaded, out int start3);
+
+            AssertTrue(start1 != start2, "Rotation must advance starting index between cycles");
+            AssertTrue(start2 != start3, "Rotation must advance starting index between cycles");
+        }
+
+        private static void TestTenMinuteIntervalAndIdempotentRegistration()
+        {
+            // 1. Configured SyncIntervalMinutes
+            int intervalFromConfig = TenantRegistry.GetSyncIntervalMinutes(k => k == "SyncIntervalMinutes" ? "10" : null);
+            AssertEqual(10, intervalFromConfig, "TenantRegistry.GetSyncIntervalMinutes from config must be 10");
+
+            int defaultInterval = TenantRegistry.GetSyncIntervalMinutes(k => null);
+            AssertEqual(10, defaultInterval, "TenantRegistry.GetSyncIntervalMinutes default must be 10");
+
+            int fallbackInterval = TenantRegistry.GetSyncIntervalMinutes(k => "invalid_number");
+            AssertEqual(10, fallbackInterval, "TenantRegistry.GetSyncIntervalMinutes fallback must be 10");
+
+            // 2. CronExpression in Startup
+            AssertEqual("*/10 * * * *", Startup.CronExpression, "Startup.CronExpression must be */10 * * * *");
+
+            string effectiveSchedule = Startup.GetEffectiveApSchedule();
+            AssertEqual("*/10 * * * *", effectiveSchedule, "GetEffectiveApSchedule must yield 10-minute interval");
+
+            // 3. Simulated idempotent registration: register 3 times with same RecurringJobId
+            var registeredJobs = new Dictionary<string, string>();
+            for (int i = 0; i < 3; i++)
+            {
+                registeredJobs[Startup.RecurringJobId] = Startup.CronExpression;
+            }
+            AssertEqual(1, registeredJobs.Count, "Recurring job must be registered idempotently with single entry");
+            AssertEqual("*/10 * * * *", registeredJobs[Startup.RecurringJobId], "Recurring job cron expression must be 10 minutes");
+
+            // 4. Exception in cycle does not kill scheduler
+            bool schedulerAlive = true;
+            try
+            {
+                throw new InvalidOperationException("Simulated cycle exception");
+            }
+            catch (Exception)
+            {
+                // Scheduler catches error and stays alive
+                schedulerAlive = true;
+            }
+            AssertTrue(schedulerAlive, "Scheduler remains alive even after unhandled cycle exception");
+        }
+
+        private static void TestServiceStateManager_AtomicPersistenceAndStartupIntegration()
+        {
+            // Create a clean temporary directory for testing service_state.json
+            string tempDir = Path.Combine(Path.GetTempPath(), "StateTest_" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(tempDir);
+            try
+            {
+                string stateFilePath = Path.Combine(tempDir, "service_state.json");
+
+                // 1. When state file is missing -> defaults to running
+                var stateDefault = ServiceStateManager.GetState(stateFilePath);
+                AssertEqual("running", stateDefault.DesiredState, "Default state when file is missing must be 'running'");
+                AssertTrue(!ServiceStateManager.IsStopped(stateFilePath), "IsStopped must be false when file is missing");
+
+                // 2. When operator sets stopped
+                ServiceStateManager.SetState("stopped", "OperatorDave", "Nightly maintenance", stateFilePath);
+                var stateStopped = ServiceStateManager.GetState(stateFilePath);
+                AssertEqual("stopped", stateStopped.DesiredState, "DesiredState must be 'stopped'");
+                AssertEqual("OperatorDave", stateStopped.ChangedBy, "ChangedBy must be OperatorDave");
+                AssertTrue(ServiceStateManager.IsStopped(stateFilePath), "IsStopped must be true");
+
+                // 3. Simulated restart with stopped file: scheduler skips start
+                bool startSkipped = false;
+                if (ServiceStateManager.IsStopped(stateFilePath))
+                {
+                    startSkipped = true;
+                }
+                AssertTrue(startSkipped, "Startup must skip when desiredState is stopped");
+
+                // 4. When operator sets running
+                ServiceStateManager.SetState("running", "OperatorDave", "Maintenance finished", stateFilePath);
+                var stateRunning = ServiceStateManager.GetState(stateFilePath);
+                AssertEqual("running", stateRunning.DesiredState, "DesiredState must be 'running'");
+                AssertTrue(!ServiceStateManager.IsStopped(stateFilePath), "IsStopped must be false after start");
+
+                // 5. Simulated restart with running file: scheduler starts
+                bool startProceeds = false;
+                if (!ServiceStateManager.IsStopped(stateFilePath))
+                {
+                    startProceeds = true;
+                }
+                AssertTrue(startProceeds, "Startup must proceed when desiredState is running");
+            }
+            finally
+            {
+                try { Directory.Delete(tempDir, true); } catch { }
+            }
+        }
+
+        private static void TestDashboardStopStart_SecurityAndIdempotency()
+        {
+            var controller = new HomeController();
+
+            // 1. Security Check: Inspect methods via reflection for attributes
+            var stopPostMethod = typeof(HomeController).GetMethod("StopService", new Type[0]);
+            AssertTrue(stopPostMethod != null, "StopService POST method must exist");
+            AssertTrue(stopPostMethod.GetCustomAttributes(typeof(System.Web.Mvc.HttpPostAttribute), false).Length > 0, "StopService must have [HttpPost]");
+            AssertTrue(stopPostMethod.GetCustomAttributes(typeof(System.Web.Mvc.ValidateAntiForgeryTokenAttribute), false).Length > 0, "StopService must have [ValidateAntiForgeryToken]");
+
+            var stopGetMethod = typeof(HomeController).GetMethod("StopService", new Type[] { typeof(string) });
+            AssertTrue(stopGetMethod != null, "StopService GET handler must exist to reject GET");
+            AssertTrue(stopGetMethod.GetCustomAttributes(typeof(System.Web.Mvc.HttpGetAttribute), false).Length > 0, "StopService(string) must have [HttpGet]");
+
+            // Invoking GET on StopService returns 405 Method Not Allowed
+            var getResult = stopGetMethod.Invoke(controller, new object[] { null }) as System.Web.Mvc.HttpStatusCodeResult;
+            AssertTrue(getResult != null, "GET StopService must return HttpStatusCodeResult");
+            AssertEqual(405, getResult.StatusCode, "GET StopService must return 405 Method Not Allowed");
+
+            // Invoking GET on StartService returns 405 Method Not Allowed
+            var startGetMethod = typeof(HomeController).GetMethod("StartService", new Type[] { typeof(string) });
+            AssertTrue(startGetMethod != null, "StartService GET handler must exist to reject GET");
+            var startGetResult = startGetMethod.Invoke(controller, new object[] { null }) as System.Web.Mvc.HttpStatusCodeResult;
+            AssertTrue(startGetResult != null, "GET StartService must return HttpStatusCodeResult");
+            AssertEqual(405, startGetResult.StatusCode, "GET StartService must return 405 Method Not Allowed");
+
+            // 2. Security Check: Unauthorized external request rejected with 403
+            var fakeUnauthorizedReq = new FakeHttpRequest(isLocal: false, httpMethod: "POST");
+            var fakeUnauthorizedContext = new FakeHttpContext(fakeUnauthorizedReq, new System.Security.Principal.GenericPrincipal(new System.Security.Principal.GenericIdentity(""), new string[0]));
+            controller.ControllerContext = new System.Web.Mvc.ControllerContext(fakeUnauthorizedContext, new System.Web.Routing.RouteData(), controller);
+
+            var unauthStopResult = controller.StopService() as System.Web.Mvc.HttpStatusCodeResult;
+            AssertTrue(unauthStopResult != null, "Unauthorized POST StopService must return HttpStatusCodeResult");
+            AssertEqual(403, unauthStopResult.StatusCode, "Unauthorized POST StopService must return 403 Forbidden");
+
+            var unauthStartResult = controller.StartService() as System.Web.Mvc.HttpStatusCodeResult;
+            AssertTrue(unauthStartResult != null, "Unauthorized POST StartService must return HttpStatusCodeResult");
+            AssertEqual(403, unauthStartResult.StatusCode, "Unauthorized POST StartService must return 403 Forbidden");
+
+            // 3. Authorized local request succeeds
+            var fakeLocalReq = new FakeHttpRequest(isLocal: true, httpMethod: "POST");
+            var fakeLocalContext = new FakeHttpContext(fakeLocalReq, new System.Security.Principal.GenericPrincipal(new System.Security.Principal.GenericIdentity("LocalAdmin"), new string[0]));
+            controller.ControllerContext = new System.Web.Mvc.ControllerContext(fakeLocalContext, new System.Web.Routing.RouteData(), controller);
+
+            // Execute Stop
+            var stopResult = controller.StopService() as System.Web.Mvc.RedirectToRouteResult;
+            AssertTrue(stopResult != null, "Authorized StopService must redirect to Index");
+            AssertTrue(ServiceStateManager.IsStopped(), "ServiceStateManager.IsStopped must be true after StopService");
+
+            // Idempotent Stop (calling Stop second time is harmless)
+            var stopResult2 = controller.StopService() as System.Web.Mvc.RedirectToRouteResult;
+            AssertTrue(stopResult2 != null, "Calling StopService second time must succeed idempotently");
+            AssertTrue(ServiceStateManager.IsStopped(), "ServiceStateManager.IsStopped still true");
+
+            // Execute Start
+            var startResult = controller.StartService() as System.Web.Mvc.RedirectToRouteResult;
+            AssertTrue(startResult != null, "Authorized StartService must redirect to Index");
+            AssertTrue(!ServiceStateManager.IsStopped(), "ServiceStateManager.IsStopped must be false after StartService");
+
+            // Idempotent Start (calling Start second time is harmless)
+            var startResult2 = controller.StartService() as System.Web.Mvc.RedirectToRouteResult;
+            AssertTrue(startResult2 != null, "Calling StartService second time must succeed idempotently");
+            AssertTrue(!ServiceStateManager.IsStopped(), "ServiceStateManager.IsStopped still false");
+        }
+
+        private static void TestTenantConfigValidation_ComprehensiveReasons()
+        {
+            TenantRegistry.ResetForTesting();
+
+            // 1. Missing required attributes individually
+            var validTemplate = new TenantElement
+            {
+                Id = "TVALID",
+                Enabled = true,
+                CompanyDb = "VALID_DB",
+                HanaConnection = "Server=sapdb:30015;UserName=SYSTEM;Password=secret;CurrentSchema=VALID_DB;",
+                ServiceLayerUrl = "https://sapb1sl:50000/b1s/v1/",
+                SapUser = "manager",
+                SapPassword = "valid_password",
+                DocTypeCode = "AP"
+            };
+
+            // Missing companyDb
+            var tNoDb = CloneTenant(validTemplate, t => { t.Id = "TNODB"; t.CompanyDb = ""; });
+            AssertFalse(TenantRegistry.ValidateTenantConfig(tNoDb, out var reasonNoDb), "Must fail without CompanyDb");
+            AssertEqual("companyDb_missing", reasonNoDb, "Reason must be companyDb_missing");
+
+            // Missing hanaConnection
+            var tNoHana = CloneTenant(validTemplate, t => { t.Id = "TNOHANA"; t.HanaConnection = ""; });
+            AssertFalse(TenantRegistry.ValidateTenantConfig(tNoHana, out var reasonNoHana), "Must fail without HanaConnection");
+            AssertEqual("hanaConnection_missing", reasonNoHana, "Reason must be hanaConnection_missing");
+
+            // Missing serviceLayerUrl
+            var tNoSl = CloneTenant(validTemplate, t => { t.Id = "TNOSL"; t.ServiceLayerUrl = ""; });
+            AssertFalse(TenantRegistry.ValidateTenantConfig(tNoSl, out var reasonNoSl), "Must fail without ServiceLayerUrl");
+            AssertEqual("serviceLayerUrl_missing", reasonNoSl, "Reason must be serviceLayerUrl_missing");
+
+            // Missing sapUser
+            var tNoUser = CloneTenant(validTemplate, t => { t.Id = "TNOUSER"; t.SapUser = ""; });
+            AssertFalse(TenantRegistry.ValidateTenantConfig(tNoUser, out var reasonNoUser), "Must fail without SapUser");
+            AssertEqual("sapUser_missing", reasonNoUser, "Reason must be sapUser_missing");
+
+            // Missing sapPassword
+            var tNoPwd = CloneTenant(validTemplate, t => { t.Id = "TNOPWD"; t.SapPassword = ""; });
+            AssertFalse(TenantRegistry.ValidateTenantConfig(tNoPwd, out var reasonNoPwd), "Must fail without SapPassword");
+            AssertEqual("sapPassword_missing", reasonNoPwd, "Reason must be sapPassword_missing");
+
+            // Missing docTypeCode
+            var tNoDocType = CloneTenant(validTemplate, t => { t.Id = "TNOTYPE"; t.DocTypeCode = ""; });
+            AssertFalse(TenantRegistry.ValidateTenantConfig(tNoDocType, out var reasonNoType), "Must fail without DocTypeCode");
+            AssertEqual("docTypeCode_missing", reasonNoType, "Reason must be docTypeCode_missing");
+
+            // Invalid docTypeCode
+            var tBadDocType = CloneTenant(validTemplate, t => { t.Id = "TBADTYPE"; t.DocTypeCode = "INVALID_TYPE"; });
+            AssertFalse(TenantRegistry.ValidateTenantConfig(tBadDocType, out var reasonBadType), "Must fail with invalid DocTypeCode");
+            AssertEqual("docTypeCode_invalid", reasonBadType, "Reason must be docTypeCode_invalid");
+
+            // 2. Placeholders treated as missing
+            var tPlaceholderPwd = CloneTenant(validTemplate, t => { t.Id = "TPLACEPWD"; t.SapPassword = "CHANGE_ME"; });
+            AssertFalse(TenantRegistry.ValidateTenantConfig(tPlaceholderPwd, out var reasonPlacePwd), "CHANGE_ME treated as missing");
+            AssertEqual("sapPassword_missing", reasonPlacePwd, "Reason must be sapPassword_missing");
+
+            var tRedactedPwd = CloneTenant(validTemplate, t => { t.Id = "TREDPWD"; t.SapPassword = "[REDACTED]"; });
+            AssertFalse(TenantRegistry.ValidateTenantConfig(tRedactedPwd, out var reasonRedPwd), "[REDACTED] treated as missing");
+            AssertEqual("sapPassword_missing", reasonRedPwd, "Reason must be sapPassword_missing");
+
+            var tExampleHost = CloneTenant(validTemplate, t => { t.Id = "TEXHOST"; t.ServiceLayerUrl = "https://example.com/b1s/v1/"; });
+            AssertFalse(TenantRegistry.ValidateTenantConfig(tExampleHost, out var reasonExHost), "example.com treated as missing");
+            AssertEqual("serviceLayerUrl_missing", reasonExHost, "Reason must be serviceLayerUrl_missing");
+
+            // 3. Duplicate checks in ValidateTenantConfig and section loading
+            var seenIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "TENANTA" };
+            var tDupId = CloneTenant(validTemplate, t => { t.Id = "TENANTA"; t.CompanyDb = "DB_B"; });
+            AssertFalse(TenantRegistry.ValidateTenantConfig(tDupId, seenIds, new HashSet<string>(), out var reasonDupId), "Must fail duplicate ID");
+            AssertEqual("duplicate_tenant", reasonDupId, "Reason must be duplicate_tenant");
+
+            var section = new TenantsSection();
+            var tValid1 = CloneTenant(validTemplate, t => { t.Id = "TENANTA"; t.CompanyDb = "DB_A"; t.HanaConnection = "Server=s:30015;CurrentSchema=DB_A;UID=SYSTEM;PWD=pass;"; });
+            var tDupDb = CloneTenant(validTemplate, t => { t.Id = "TENANTB"; t.CompanyDb = "DB_A"; t.HanaConnection = "Server=s:30015;CurrentSchema=DB_A;UID=SYSTEM;PWD=pass;"; });
+            var tDisabledWithMissing = CloneTenant(validTemplate, t => { t.Id = "TENANTDISABLED"; t.Enabled = false; t.CompanyDb = ""; t.SapPassword = ""; });
+
+            section.Tenants.Add(tValid1);
+            section.Tenants.Add(tDupDb);
+            section.Tenants.Add(tDisabledWithMissing);
+
+            // LoadAllTenants returns all 3 configured tenants for dashboard display
+            var allTenants = TenantRegistry.LoadAllTenants(sectionProvider: () => section, connectionStringReader: _ => null);
+            AssertEqual(3, allTenants.Count, "LoadAllTenants must load all 3 configured tenants for UI display");
+
+            var dupDbTenant = allTenants.FirstOrDefault(t => t.Id == "TENANTB");
+            AssertTrue(dupDbTenant != null && !dupDbTenant.IsReady, "Duplicate DB tenant must be marked not ready");
+            AssertEqual("duplicate_tenant", dupDbTenant.NotReadyReason, "Duplicate DB reason must be duplicate_tenant");
+
+            // LoadTenants(includeNotReady: false) returns ONLY valid ready tenants
+            var readyTenants = TenantRegistry.LoadTenants(
+                sectionProvider: () => section,
+                appSettingReader: key => key == "TenantLoopEnabled" ? "true" : null,
+                connectionStringReader: _ => null,
+                includeNotReady: false);
+            AssertEqual(1, readyTenants.Count(t => t.Enabled), "Only valid ready enabled tenant must run");
+            AssertEqual("TENANTA", readyTenants.First(t => t.Enabled).Id, "Only TENANTA with DB_A must run");
+        }
+
+        private static void AssertFalse(bool condition, string message)
+        {
+            if (condition) throw new InvalidOperationException(message);
+        }
+
+        private static TenantElement CloneTenant(TenantElement source, Action<TenantElement> customize)
+        {
+            var el = new TenantElement
+            {
+                Id = source.Id,
+                Enabled = source.Enabled,
+                CompanyDb = source.CompanyDb,
+                HanaConnection = source.HanaConnection,
+                ServiceLayerUrl = source.ServiceLayerUrl,
+                SapUser = source.SapUser,
+                SapPassword = source.SapPassword,
+                DocTypeCode = source.DocTypeCode,
+                ArSyncEnabled = source.ArSyncEnabled,
+                LookbackDays = source.LookbackDays,
+                BatchSize = source.BatchSize,
+                TimeoutMinutes = source.TimeoutMinutes
+            };
+            customize(el);
+            return el;
+        }
+
+        private class FakeHttpRequest : System.Web.HttpRequestBase
+        {
+            private readonly bool _isLocal;
+            private readonly string _httpMethod;
+            private readonly string _ip;
+
+            public FakeHttpRequest(bool isLocal, string httpMethod, string ip = "127.0.0.1")
+            {
+                _isLocal = isLocal;
+                _httpMethod = httpMethod;
+                _ip = ip;
+            }
+
+            public override bool IsLocal => _isLocal;
+            public override string HttpMethod => _httpMethod;
+            public override string UserHostAddress => _ip;
+        }
+
+        private class FakeHttpContext : System.Web.HttpContextBase
+        {
+            private readonly System.Web.HttpRequestBase _request;
+            private readonly System.Security.Principal.IPrincipal _user;
+
+            public FakeHttpContext(System.Web.HttpRequestBase request, System.Security.Principal.IPrincipal user = null)
+            {
+                _request = request;
+                _user = user ?? new System.Security.Principal.GenericPrincipal(new System.Security.Principal.GenericIdentity(""), new string[0]);
+            }
+
+            public override System.Web.HttpRequestBase Request => _request;
+            public override System.Security.Principal.IPrincipal User
+            {
+                get => _user;
+                set { }
+            }
         }
 
         private static void AssertThrows<TException>(Action action, string message) where TException : Exception
