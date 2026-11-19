@@ -1,0 +1,9 @@
+<Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+  </Configurations>
+  <Project Path="HangfireTemplate/HangfireTemplate.csproj" Id="6a000f22-c186-4545-ae73-43fc4cd9ce52" DefaultStartup="true" />
+  <Project Path="HangfireTemplate.Tests/HangfireTemplate.Tests.csproj" Id="b7f9e12c-4d2b-4e91-9a55-1234567890ab" />
+  <Project Path="HangfireTemplate.Diagnostics/HangfireTemplate.Diagnostics.csproj" Id="c8a0f23d-5e3c-4f92-8b66-2345678901cd" />
+</Solution>

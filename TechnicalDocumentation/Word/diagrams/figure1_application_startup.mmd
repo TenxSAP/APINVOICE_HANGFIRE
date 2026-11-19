@@ -1,0 +1,30 @@
+sequenceDiagram
+    autonumber
+    participant IIS as IIS Worker (w3wp.exe)
+    participant OWIN as OWIN Startup (Startup.cs)
+    participant SyncCtrl as SyncControlService
+    participant SQL as SQL Server (Hangfire DB)
+    participant Engine as Hangfire BackgroundJobServer
+    participant Recurring as RecurringJobManager
+    participant KeepAlive as HangfireAppLifecycleManager
+
+    IIS->>OWIN: Initialize Application Domain
+    OWIN->>OWIN: Read DBEntities & Derive DatabaseTag
+    OWIN->>SyncCtrl: EnsureSchema(connectionString)
+    SyncCtrl->>SQL: Create [Hangfire].[TNX_SyncControl] if missing
+    SyncCtrl-->>OWIN: Schema Verified
+    OWIN->>SyncCtrl: IsPaused(connectionString)
+    SyncCtrl-->>OWIN: Returns pause state (bool)
+    OWIN->>Engine: Start BackgroundJobServer (Workers: Default, ServerName: {Machine}:{DbTag}:{PID})
+    alt Not Paused
+        OWIN->>Recurring: Register 'sync-all-incoming-ap-documents' (Cron: */5 * * * *)
+        alt AR Enabled on Any Tenant
+            OWIN->>Recurring: Register 'sync-all-ar-documents' (Cron: */5 * * * *)
+        end
+    else Is Paused
+        OWIN->>Recurring: RemoveIfExists(sync-all-incoming-ap-documents)
+        OWIN->>Recurring: RemoveIfExists(sync-all-ar-documents)
+    end
+    OWIN->>KeepAlive: Register(bgServer) & Start 4-Min Ping Timer
+    KeepAlive-->>IIS: Ping GET /Home/Health (Prevents idle shutdown)
+    OWIN-->>IIS: AppDomain Startup Complete (HTTP 200)

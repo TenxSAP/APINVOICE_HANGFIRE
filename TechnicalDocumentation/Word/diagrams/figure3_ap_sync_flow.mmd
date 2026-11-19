@@ -1,0 +1,43 @@
+sequenceDiagram
+    autonumber
+    participant Job as APInvoiceSyncJob
+    participant Mgr as TaxillaSyncManager
+    participant Taxilla as Taxilla Cloud API
+    participant HANA as SAP HANA (@TNX_INV_HDR)
+    participant SL as SAP Service Layer (TNX_INV_UDO)
+    participant State as Retry State (JSON)
+
+    Job->>Mgr: SyncAllIncomingDocuments(cancellationToken)
+    Mgr->>Mgr: Acquire Tenant Sync Semaphore
+    Mgr->>Taxilla: POST /oauth/token (Authenticate)
+    Taxilla-->>Mgr: Bearer Access Token
+    Mgr->>Taxilla: GET /api/v1/inbound/invoices (List Lookback Items)
+    Taxilla-->>Mgr: Inbound Invoices List
+
+    loop For Each Inbound Document
+        Mgr->>HANA: IsDocumentDuplicate(transId) -> Check U_InstId / U_TransID
+        alt Duplicate Exists (true)
+            Mgr->>State: ClearRetryState(transId)
+            Mgr->>Mgr: Skip Document (Already Synced)
+        else Duplicate Check Error (error-failsafe)
+            Mgr->>Mgr: Skip Document (Preserve Retry State, Do Not Post)
+        else Not Duplicate (false)
+            Mgr->>State: CheckRetryEligibility(transId, max=5)
+            alt In Backoff Window
+                Mgr->>Mgr: Skip Document for Current Cycle
+            else Ready to Process
+                Mgr->>Taxilla: GET /status & GET /stream (Download XML)
+                Taxilla-->>Mgr: XML Document Payload
+                Mgr->>Mgr: Build UDO Payload (Swap Buyer & Seller Party Info)
+                Mgr->>SL: POST /b1s/v1/TNX_INV_UDO
+                alt Post Success (HTTP 201)
+                    Mgr->>State: ClearRetryState(transId)
+                    Mgr->>Mgr: Increment totalProcessed
+                else Post Failure (HTTP 4xx/5xx)
+                    Mgr->>State: RecordRetryFailure(transId, backoff=true)
+                    Mgr->>Mgr: Increment totalFailed
+                end
+            end
+        end
+    end
+    Mgr->>Job: Return Sync Summary String

@@ -1,0 +1,46 @@
+sequenceDiagram
+    autonumber
+    participant Job as ARInvoiceSyncJob
+    participant Mgr as ARInvoiceSyncManager
+    participant HANA as SAP HANA (OINV / ORIN)
+    participant SL as SAP Service Layer (TNX_INV_UDO)
+    participant State as Retry State (JSON)
+
+    Job->>Mgr: ProcessTenant(tenant, cancellationToken)
+    Mgr->>HANA: Query OINV & ORIN (U_ARSYNC IN ('N','F'), U_STATUS='SUCCESS', DocDate >= fromDate)
+    HANA-->>Mgr: Return Pending AR Documents (Clamped Limit)
+
+    loop For Each Pending Document
+        Mgr->>State: CheckRetryEligibility('AR:{ObjType}:{DocEntry}')
+        alt In Backoff Window or Permanently Failed
+            Mgr->>Mgr: Skip Document for Current Run
+        else Eligible for Processing
+            Mgr->>HANA: IsArDocumentDuplicate(sapKey, instId, transId) [U_TYPE='AR']
+            alt Duplicate Detected (true)
+                Mgr->>SL: Try PATCH Service Layer (U_ARSYNC='D')
+                alt SL Patch Fails
+                    Mgr->>HANA: Fallback Direct SQL UPDATE (U_ARSYNC='D')
+                end
+                Mgr->>State: ClearRetryState('AR:{ObjType}:{DocEntry}')
+            else DB Check Error (error-failsafe)
+                Mgr->>State: RecordRetryFailure('AR:{ObjType}:{DocEntry}', msg='duplicate check unavailable')
+                Note over Mgr: Flag left unchanged ('N'/'F')!
+            else Not Duplicate (false)
+                Mgr->>Mgr: Build UDO Payload (U_TYPE='AR', NO Party Swapping)
+                Mgr->>SL: POST /b1s/v1/TNX_INV_UDO
+                alt Post Success (HTTP 201)
+                    Mgr->>SL: Try PATCH Service Layer (U_ARSYNC='Y')
+                    alt SL Patch Fails
+                        Mgr->>HANA: Fallback Direct SQL UPDATE (U_ARSYNC='Y')
+                    end
+                    Mgr->>State: ClearRetryState('AR:{ObjType}:{DocEntry}')
+                else Post Failed (HTTP Error)
+                    Mgr->>SL: Try PATCH Service Layer (U_ARSYNC='F')
+                    alt SL Patch Fails
+                        Mgr->>HANA: Fallback Direct SQL UPDATE (U_ARSYNC='F')
+                    end
+                    Mgr->>State: RecordRetryFailure('AR:{ObjType}:{DocEntry}', ex.Message)
+                end
+            end
+        end
+    end

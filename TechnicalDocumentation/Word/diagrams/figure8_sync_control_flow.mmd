@@ -1,0 +1,28 @@
+sequenceDiagram
+    autonumber
+    participant Admin as Operator / Administrator
+    participant UI as Browser (/Home/SyncControl)
+    participant Ctrl as HomeController.ToggleSyncState(pause)
+    participant Svc as SyncControlService
+    participant SQL as SQL Server [Hangfire].[TNX_SyncControl]
+    participant HF as Hangfire RecurringJobManager
+
+    Admin->>UI: Click 'Pause Sync' or 'Resume Sync'
+    UI->>Ctrl: POST /Home/ToggleSyncState (ValidateAntiForgeryToken)
+    Ctrl->>Svc: SetState(connStr, pause, user, note)
+    Svc->>SQL: UPDATE [Hangfire].[TNX_SyncControl] SET IsPaused=@pause, ChangedBy=@user, ChangedAtUtc=SYSUTCDATETIME()
+    SQL-->>Svc: Success (Rows affected = 1)
+    
+    alt Paused == true
+        Ctrl->>HF: RemoveIfExists('sync-all-incoming-ap-documents')
+        Ctrl->>HF: RemoveIfExists('sync-all-ar-documents')
+        Ctrl-->>UI: Redirect with TempData['SuccessMessage'] = 'AP Invoice sync has been PAUSED'
+    else Paused == false (Resume)
+        Ctrl->>HF: AddOrUpdate('sync-all-incoming-ap-documents', Cron: */5 * * * *)
+        alt Any Tenant has AR Enabled
+            Ctrl->>HF: AddOrUpdate('sync-all-ar-documents', Cron: */5 * * * *)
+        end
+        Ctrl-->>UI: Redirect with TempData['SuccessMessage'] = 'AP Invoice sync has been RESUMED'
+    end
+
+    Note over UI,HF: Subsequent Hangfire triggers check SyncControlService.IsPaused() as a runtime guard!

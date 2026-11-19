@@ -1,0 +1,38 @@
+flowchart TD
+    subgraph LogSources['Application Log Callers']
+        HF_Job['Hangfire Jobs & Lifecycle']
+        AP_Sync['AP TaxillaSyncManager']
+        AR_Sync['AR ARInvoiceSyncManager']
+        Ctrl['SyncControl / HomeController']
+    end
+
+    subgraph Scopes['Contextual Scopes (AsyncLocal)']
+        DbScope['BeginDatabaseScope(databaseName)']
+        TenantScope['BeginTenantScope(tenantId, databaseName)']
+    end
+
+    subgraph Formatter['TenXLogger Formatting Engine']
+        Redact['Secret Redactor<br/>(Bearer, Basic, PWD, U_XML)']
+        Format['FormatLine()<br/>Timestamp | Level | Area | RunId | DocRef | TxId | Step | Msg']
+        InjectTags['Inject [TENANT: ...] & [DATABASE: ...]']
+    end
+
+    subgraph Storage['Log Directory Structure (C:\10XLogs)']
+        HangfireFolder['C:\10XLogs\Hangfire\<br/>{DatabaseTag}_Hangfire_{yyyyMMdd}.log']
+        TaxillaFolder['C:\10XLogs\TaxillaSync\<br/>{DatabaseTag}_TaxillaSync_{yyyyMMdd}.log']
+        ErrorsFolder['C:\10XLogs\Errors\<br/>{DatabaseTag}_Errors_{yyyyMMdd}.log']
+        FallbackFolder['Fallback: {AppBase}\Logs\10XLogs\']
+    end
+
+    LogSources --> Scopes
+    Scopes --> Formatter
+    Formatter --> Redact
+    Redact --> InjectTags
+    InjectTags --> Format
+    
+    Format --> WriteLock{'Acquire Lock & Named Global Mutex'}
+    WriteLock --> AreaCheck{'Log Area?'}
+    AreaCheck -- 'Hangfire' --> HangfireFolder
+    AreaCheck -- 'TaxillaSync / ARSync' --> TaxillaFolder
+    Format -- 'Level in (WARN, ERROR, FATAL)' --> ErrorsFolder
+    WriteLock -. 'If Primary Path Unwritable' .-> FallbackFolder

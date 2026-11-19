@@ -1,0 +1,35 @@
+graph LR
+    subgraph AppServer['IIS Application Server (w3wp.exe)']
+        HF_Core['Hangfire Core & Startup']
+        AP_Service['TaxillaSyncManager (AP Inbound)']
+        AR_Service['ARInvoiceSyncManager (AR Outbound)']
+        Sync_Ctrl['SyncControlService']
+    end
+
+    subgraph SQL_DB['Microsoft SQL Server (Hangfire Storage)']
+        HF_Tables[('[Hangfire].[*]<br/>Jobs, States, Locks, Servers')]
+        Ctrl_Table[('[Hangfire].[TNX_SyncControl]<br/>Id=1, IsPaused, ChangedBy')]
+    end
+
+    subgraph SAP_HANA['SAP HANA Multitenant Databases']
+        HANA_1[('Tenant 1: SAMPLE_DB1<br/>OINV, ORIN, @TNX_INV_HDR')]
+        HANA_N[('Tenant N: SAMPLE_DBN<br/>OINV, ORIN, @TNX_INV_HDR')]
+    end
+
+    subgraph B1_SL['SAP Business One Service Layer (HTTPS Port 50000)']
+        SL_1['Tenant 1 Service Layer Node<br/>/b1s/v1/Login, /TNX_INV_UDO']
+        SL_N['Tenant N Service Layer Node<br/>/b1s/v1/Login, /TNX_INV_UDO']
+    end
+
+    HF_Core -->|ADO.NET System.Data.SqlClient| HF_Tables
+    Sync_Ctrl -->|ADO.NET System.Data.SqlClient| Ctrl_Table
+
+    AP_Service -->|HTTPS REST| SL_1
+    AP_Service -->|HTTPS REST| SL_N
+    AP_Service -->|Sap.Data.Hana ADO.NET (Dup Check)| HANA_1
+    AP_Service -->|Sap.Data.Hana ADO.NET (Dup Check)| HANA_N
+
+    AR_Service -->|Sap.Data.Hana ADO.NET (Read/Update)| HANA_1
+    AR_Service -->|Sap.Data.Hana ADO.NET (Read/Update)| HANA_N
+    AR_Service -->|HTTPS REST| SL_1
+    AR_Service -->|HTTPS REST| SL_N

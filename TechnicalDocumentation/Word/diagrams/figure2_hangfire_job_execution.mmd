@@ -1,0 +1,30 @@
+flowchart TD
+    Trigger['Recurring Trigger (Every 5 minutes)'] --> PauseCheck{'Is Sync Paused?<br/>([Hangfire].[TNX_SyncControl])'}
+    PauseCheck -- 'Yes (Paused)' --> SkipJob['Log JOB_PAUSED Notice & Exit']
+    PauseCheck -- 'No (Active)' --> HangfireLock{'Hangfire Distributed Lock<br/>[DisableConcurrentExecution(1800)]'}
+    HangfireLock -- 'Already Locked' --> ExitHangfire['Exit (Previous execution in progress)']
+    HangfireLock -- 'Lock Acquired' --> CycleLock{'TenantCycleLock.TryAcquire()<br/>(In-Memory SemaphoreSlim)'}
+    CycleLock -- 'Busy (false)' --> ExitCycle['Log RUN_LOCK_BUSY & Exit']
+    CycleLock -- 'Acquired (true)' --> LoadTenants['TenantRegistry.LoadTenants()']
+    
+    LoadTenants --> TenantLoop['Loop Through Configured Tenants']
+    TenantLoop --> CheckEnabled{'Tenant Enabled?'}
+    CheckEnabled -- 'No' --> SkipTenant['Log DISABLED & Next Tenant']
+    CheckEnabled -- 'Yes' --> CheckPlaceholders{'Placeholder Credentials?<br/>(CHANGE_ME)'}
+    CheckPlaceholders -- 'Yes' --> ErrPlaceholder['Log TENANT_CONFIG_ERROR & Skip']
+    CheckPlaceholders -- 'No' --> GuardCheck{'TenantGuard.EnsureReady()'}
+    GuardCheck -- 'Failed' --> SkipGuard['Log TENANT_GUARD_FAIL & Skip']
+    GuardCheck -- 'Passed' --> ExecSync['Execute Tenant Sync (AP or AR)<br/>Within Tenant Timeout Token']
+    
+    ExecSync --> CheckCancel{'Cancellation Requested?'}
+    CheckCancel -- 'Yes' --> BreakLoop['Complete Current Doc & Break Loop']
+    CheckCancel -- 'No' --> CheckErrStop{'TenantStopOnFirstError<br/>& Status == ERROR?'}
+    CheckErrStop -- 'Yes' --> BreakLoop
+    CheckErrStop -- 'No' --> MoreTenants{'More Tenants?'}
+    MoreTenants -- 'Yes' --> TenantLoop
+    MoreTenants -- 'No' --> ReleaseLocks['Release TenantCycleLock & Hangfire Lock']
+    SkipTenant --> MoreTenants
+    ErrPlaceholder --> MoreTenants
+    SkipGuard --> MoreTenants
+    BreakLoop --> ReleaseLocks
+    ReleaseLocks --> LogSummary['Log Formatted Cycle Summary Table & Finish']

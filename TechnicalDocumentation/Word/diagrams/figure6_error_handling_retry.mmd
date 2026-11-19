@@ -1,0 +1,22 @@
+flowchart TD
+    ErrorOccurs['Document Synchronization Error Occurs'] --> CheckSource{'Error Origin?'}
+    
+    CheckSource -- 'HANA Duplicate Check Failed' --> FailsafeBranch['Failsafe Triggered (error-failsafe)']
+    FailsafeBranch --> DoNotFlag['DO NOT mark document as duplicate (Preserve N / F)']
+    FailsafeBranch --> RecFailsafeRetry['Record Retry Failure (msg: duplicate check unavailable)']
+    RecFailsafeRetry --> ExitDoc['Halt Processing for Document']
+
+    CheckSource -- 'Service Layer or HTTP Error' --> ParseSapError['Parse WebException / HTTP Response']
+    ParseSapError --> ExtractDetails['Extract HTTP Status, SAP Error Code & Message']
+    ExtractDetails --> RedactSensitive['Redact Bearer Tokens, Passwords & XML Payloads']
+    RedactSensitive --> RecordState['TaxillaSyncManager.RecordRetryFailure(...)']
+    
+    RecordState --> CalcBackoff['Compute Exponential Backoff:<br/>delay = min(maxMinutes, baseMinutes * 2^(attempt-1))']
+    CalcBackoff --> CheckMaxAttempts{'Attempt >= Max (5)?'}
+    CheckMaxAttempts -- 'Yes' --> MarkPermFailed['Set PermanentlyFailed = true']
+    CheckMaxAttempts -- 'No' --> SetNextRetry['Set NextRetryUtc = UtcNow + delay']
+    
+    MarkPermFailed --> PersistJson['Persist to Tenant-Specific Retry JSON File']
+    SetNextRetry --> PersistJson
+    PersistJson --> UpdateFlag['Update Source Document (U_ARSYNC='F' / Error Log)']
+    UpdateFlag --> WriteLogs['Write to TenXLogger & Areas/Errors Log']

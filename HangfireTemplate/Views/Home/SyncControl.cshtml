@@ -1,0 +1,238 @@
+@model HangfireTemplate.Models.SyncControlViewModel
+@{
+    ViewBag.Title = "AP & AR Invoice Sync Control";
+}
+
+<div class="container" style="margin-top: 30px;">
+    <div class="row">
+        <div class="col-md-12">
+            @if (!string.IsNullOrEmpty(Model.ConfigErrorBanner))
+            {
+                <div class="alert alert-danger" style="font-size: 16px; border-left: 6px solid #d9534f; margin-bottom: 25px;">
+                    <i class="glyphicon glyphicon-exclamation-sign"></i>
+                    <strong>Configuration Warning:</strong> @Model.ConfigErrorBanner
+                    <div style="font-size: 13px; margin-top: 5px;">
+                        The system is actively running with the <strong>last known good tenant configuration</strong>. Fix errors in <code>tenants.config</code> and save the file; the system will reload it automatically on the next cycle without restarting IIS.
+                    </div>
+                </div>
+            }
+
+            <div class="panel @(Model.IsPaused ? "panel-warning" : "panel-success")">
+                <div class="panel-heading" style="display: flex; justify-content: space-between; align-items: center;">
+                    <h3 class="panel-title" style="font-weight: bold; font-size: 20px;">
+                        Sync Control &mdash; Database: <code>@Model.DatabaseTag</code>
+                    </h3>
+                    <span class="label @(Model.IsPaused ? "label-danger" : "label-success")" style="font-size: 14px; padding: 6px 12px;">
+                        GLOBAL: @(Model.IsPaused ? "PAUSED" : "RUNNING")
+                    </span>
+                </div>
+                <div class="panel-body">
+                    @if (TempData["SuccessMessage"] != null)
+                    {
+                        <div class="alert alert-success">@TempData["SuccessMessage"]</div>
+                    }
+                    @if (TempData["ErrorMessage"] != null)
+                    {
+                        <div class="alert alert-danger">@TempData["ErrorMessage"]</div>
+                    }
+
+                    <p class="lead">
+                        This control panel governs multi-tenant AP/AR invoice synchronization for Hangfire database <strong>@Model.DatabaseTag</strong>.
+                    </p>
+
+                    <table class="table table-bordered table-striped" style="margin-top: 20px;">
+                        <tbody>
+                            <tr>
+                                <th style="width: 250px;">Hangfire Database Tag</th>
+                                <td><span class="label label-primary">@Model.DatabaseTag</span></td>
+                            </tr>
+                            <tr>
+                                <th>Hangfire Server Identity</th>
+                                <td><code>@Model.ServerName</code></td>
+                            </tr>
+                            <tr>
+                                <th>Effective Cron Schedules</th>
+                                <td>
+                                    <strong>AP Inbound:</strong> <code>@(string.IsNullOrEmpty(Model.ApCronSchedule) ? "*/10 * * * *" : Model.ApCronSchedule)</code>
+                                    &nbsp;|&nbsp;
+                                    <strong>AR Outbound:</strong> <code>@(string.IsNullOrEmpty(Model.ArCronSchedule) ? "5-59/10 * * * *" : Model.ArCronSchedule)</code>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th>Cycle Budget</th>
+                                <td><code>@(Model.CycleBudgetSeconds > 0 ? Model.CycleBudgetSeconds : 540) seconds</code> (Cooperative deadline stops loop before overrun)</td>
+                            </tr>
+                            <tr>
+                                <th>Live Synchronization State</th>
+                                <td>
+                                    @if (Model.IsPaused)
+                                    {
+                                        <strong class="text-danger"><i class="glyphicon glyphicon-pause"></i> PAUSED &mdash; Recurring jobs are removed from scheduler and suppressed in worker.</strong>
+                                    }
+                                    else
+                                    {
+                                        <strong class="text-success"><i class="glyphicon glyphicon-play"></i> RUNNING &mdash; Recurring jobs actively execute per configured schedules.</strong>
+                                    }
+                                </td>
+                            </tr>
+                            <tr>
+                                <th>Last State Change By</th>
+                                <td>@(string.IsNullOrWhiteSpace(Model.ChangedBy) ? "System" : Model.ChangedBy)</td>
+                            </tr>
+                            <tr>
+                                <th>Last State Change Timestamp</th>
+                                <td>@(Model.ChangedAtUtc.HasValue ? Model.ChangedAtUtc.Value.ToString("yyyy-MM-dd HH:mm:ss") + " UTC" : "N/A")</td>
+                            </tr>
+                            <tr>
+                                <th>State Change Note</th>
+                                <td>@(string.IsNullOrWhiteSpace(Model.Note) ? "-" : Model.Note)</td>
+                            </tr>
+                            <tr>
+                                <th>Last Job Run</th>
+                                <td>@Model.LastRunTime &mdash; @Model.LastRunResult</td>
+                            </tr>
+                            <tr>
+                                <th>Next Scheduled Execution</th>
+                                <td>@Model.NextRunTime</td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <!-- Global Pause/Resume Form -->
+                    <div style="margin-top: 20px; padding: 15px; background-color: #f8f9fa; border: 1px solid #e9ecef; border-radius: 4px;">
+                        @using (Html.BeginForm("ToggleSyncState", "Home", FormMethod.Post, new { id = "syncControlForm" }))
+                        {
+                            @Html.AntiForgeryToken()
+                            @Html.Hidden("pause", (!Model.IsPaused).ToString())
+
+                            if (Model.IsPaused)
+                            {
+                                <button type="submit" class="btn btn-success" onclick="return confirm('Are you sure you want to RESUME global AP/AR sync for @Model.DatabaseTag?');">
+                                    <i class="glyphicon glyphicon-play"></i> Resume Global Sync
+                                </button>
+                                <span class="help-block" style="display: inline-block; margin-left: 15px;">Resumes the recurring schedules in Hangfire and removes execution suppression.</span>
+                            }
+                            else
+                            {
+                                <button type="submit" class="btn btn-danger" onclick="return confirm('Are you sure you want to STOP/PAUSE global AP/AR sync for @Model.DatabaseTag?');">
+                                    <i class="glyphicon glyphicon-stop"></i> Pause Global Sync
+                                </button>
+                                <span class="help-block" style="display: inline-block; margin-left: 15px;">Pauses recurring schedules, deletes jobs from Hangfire, and immediately suppresses active runs.</span>
+                            }
+                        }
+                    </div>
+
+                    <!-- Per-Tenant Status & Control Table -->
+                    <h3 style="margin-top: 35px; margin-bottom: 15px; font-weight: bold;">
+                        Configured Tenants (@Model.Tenants.Count)
+                    </h3>
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-hover table-striped">
+                            <thead style="background-color: #f1f3f5;">
+                                <tr>
+                                    <th>Tenant ID</th>
+                                    <th>Company DB</th>
+                                    <th>Config Enabled</th>
+                                    <th>AR Sync</th>
+                                    <th>Sync State</th>
+                                    <th>Last Run Time</th>
+                                    <th>Last Status</th>
+                                    <th>Duration</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (Model.Tenants != null && Model.Tenants.Count > 0)
+                                {
+                                    foreach (var tenant in Model.Tenants)
+                                    {
+                                        <tr>
+                                            <td><strong>@tenant.TenantId</strong></td>
+                                            <td><code>@tenant.CompanyDb</code></td>
+                                            <td>
+                                                <span class="label @(tenant.Enabled ? "label-success" : "label-default")">
+                                                    @(tenant.Enabled ? "Enabled" : "Disabled")
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <span class="label @(tenant.ArSyncEnabled ? "label-info" : "label-default")">
+                                                    @(tenant.ArSyncEnabled ? "Yes" : "No")
+                                                </span>
+                                            </td>
+                                            <td>
+                                                @if (tenant.IsPaused)
+                                                {
+                                                    <span class="label label-danger">PAUSED</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="label label-success">ACTIVE</span>
+                                                }
+                                            </td>
+                                            <td>@tenant.LastRunTime</td>
+                                            <td>
+                                                @if (tenant.LastRunStatus == "SUCCESS")
+                                                {
+                                                    <span class="label label-success">SUCCESS</span>
+                                                }
+                                                else if (tenant.LastRunStatus == "ERROR" || tenant.LastRunStatus == "FAILED")
+                                                {
+                                                    <span class="label label-danger">@tenant.LastRunStatus</span>
+                                                }
+                                                else if (tenant.LastRunStatus == "TIMEOUT" || tenant.LastRunStatus == "BACKOFF")
+                                                {
+                                                    <span class="label label-warning">@tenant.LastRunStatus</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="label label-default">@tenant.LastRunStatus</span>
+                                                }
+                                            </td>
+                                            <td>@(tenant.LastRunDurationMs > 0 ? $"{tenant.LastRunDurationMs} ms" : "-")</td>
+                                            <td>
+                                                @using (Html.BeginForm("ToggleTenantSyncState", "Home", FormMethod.Post, new { style = "display: inline;" }))
+                                                {
+                                                    @Html.AntiForgeryToken()
+                                                    @Html.Hidden("tenantId", tenant.TenantId)
+                                                    @Html.Hidden("pause", (!tenant.IsPaused).ToString())
+
+                                                    if (tenant.IsPaused)
+                                                    {
+                                                        <button type="submit" class="btn btn-xs btn-success" title="Resume sync for this tenant">
+                                                            <i class="glyphicon glyphicon-play"></i> Resume
+                                                        </button>
+                                                    }
+                                                    else
+                                                    {
+                                                        <button type="submit" class="btn btn-xs btn-warning" title="Pause sync for this tenant">
+                                                            <i class="glyphicon glyphicon-pause"></i> Pause
+                                                        </button>
+                                                    }
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                }
+                                else
+                                {
+                                    <tr>
+                                        <td colspan="9" class="text-center text-muted">No tenants loaded.</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div style="margin-top: 25px;">
+                        <a href="@Url.Action("Index", "Home")" class="btn btn-default">
+                            <i class="glyphicon glyphicon-arrow-left"></i> Back to Dashboard
+                        </a>
+                        <a href="~/hangfire" class="btn btn-info">
+                            <i class="glyphicon glyphicon-tasks"></i> Open Hangfire Dashboard
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>@ViewBag.Title - Hangfire Real-World Task Manager</title>
+    @Styles.Render("~/Content/css")
+    @Scripts.Render("~/bundles/modernizr")
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <style>
+        :root {
+            --hf-primary: #0d6efd;
+            --hf-success: #198754;
+            --hf-warning: #ffc107;
+            --hf-info: #0dcaf0;
+            --hf-danger: #dc3545;
+            --hf-dark: #212529;
+            --hf-light-bg: #f8f9fa;
+        }
+
+        body {
+            background-color: #f4f6f9;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            color: #333;
+        }
+
+        .navbar-brand {
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .hero-banner {
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            color: #fff;
+            padding: 2.5rem 2rem;
+            border-radius: 12px;
+            margin-bottom: 2rem;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+        }
+
+        .card-job {
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            background: #ffffff;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .card-job:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 12px 20px -5px rgba(0, 0, 0, 0.08);
+        }
+
+        .card-job .card-header {
+            background-color: #ffffff;
+            border-bottom: 1px solid #edf2f7;
+            padding: 1rem 1.25rem;
+            font-weight: 600;
+            font-size: 1.05rem;
+        }
+
+        .card-job .card-body {
+            flex-grow: 1;
+            padding: 1.25rem;
+        }
+
+        .badge-type {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            padding: 4px 8px;
+            border-radius: 6px;
+        }
+
+        .log-console {
+            background: #1e1e24;
+            color: #e2e8f0;
+            border-radius: 8px;
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-size: 0.85rem;
+            max-height: 380px;
+            overflow-y: auto;
+        }
+
+        .log-console table {
+            margin-bottom: 0;
+            color: #d1d5db;
+        }
+
+        .log-console th {
+            background-color: #121217;
+            color: #9ca3af;
+            font-weight: 600;
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            border-color: #374151;
+        }
+
+        .log-console td {
+            border-color: #2e3440;
+            vertical-align: middle;
+        }
+
+        .stat-card {
+            background: #ffffff;
+            border-radius: 10px;
+            border: 1px solid #e2e8f0;
+            padding: 1.25rem;
+            text-align: center;
+        }
+
+        .stat-card .stat-val {
+            font-size: 1.75rem;
+            font-weight: 700;
+        }
+
+        .stat-card .stat-label {
+            font-size: 0.85rem;
+            color: #64748b;
+            text-transform: uppercase;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top shadow-sm">
+        <div class="container">
+            <a class="navbar-brand" href="@Url.Action("Index", "Home")">
+                <i class="fa-solid fa-fire-flame-curved text-danger"></i> Hangfire Dashboard & Task Manager
+            </a>
+            <button type="button" class="navbar-toggler" data-bs-toggle="collapse" data-bs-target="#navbarMain" aria-controls="navbarMain" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarMain">
+                <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                    <li class="nav-item">
+                        <a class="nav-link active" href="@Url.Action("Index", "Home")"><i class="fa-solid fa-house"></i> Home</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="@Url.Action("SyncControl", "Home")"><i class="fa-solid fa-sliders"></i> Sync Control</a>
+                    </li>
+                </ul>
+                <div class="d-flex align-items-center gap-2">
+                    <a href="/hangfire" target="_blank" class="btn btn-warning btn-sm fw-bold">
+                        <i class="fa-solid fa-gauge-high"></i> Open Hangfire Dashboard <i class="fa-solid fa-arrow-up-right-from-square ms-1"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container my-4 body-content">
+        @RenderBody()
+        <hr class="mt-5 mb-4" />
+        <footer class="text-muted text-center pb-4">
+            <p class="mb-1">&copy; @DateTime.Now.Year - Hangfire Real-World Production Template with SQL Server Storage (Web.config)</p>
+            <small>Integrated with Hangfire 1.8 &middot; ASP.NET MVC 5 &middot; OWIN &middot; Microsoft SQL Server</small>
+        </footer>
+    </div>
+
+    @Scripts.Render("~/bundles/jquery")
+    @Scripts.Render("~/bundles/bootstrap")
+    @RenderSection("scripts", required: false)
+</body>
+</html>

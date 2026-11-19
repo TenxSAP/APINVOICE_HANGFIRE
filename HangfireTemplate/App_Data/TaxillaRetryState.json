@@ -1,0 +1,22 @@
+{
+  "1000010551_ARINV_2609066": {
+    "DocumentId": "1000010551_ARINV_2609066",
+    "FlowTransactionId": null,
+    "AttemptCount": 2,
+    "FirstAttemptUtc": "2026-11-12T09:54:37.2396875Z",
+    "LastAttemptUtc": "2026-11-12T10:56:06.4436569Z",
+    "NextRetryUtc": "2026-11-12T11:06:06.4436569Z",
+    "PermanentlyFailed": false,
+    "LastError": "Error mapping comprehensive XML data and posting to SAP Business One Service Layer: Service Layer Login Failed (url=https://sapdb:50000/b1s/v1/Login, companyDb=ECCF_TESTLIVENEW, sapUser=eccf05, passwordLength=4, configFile=C:\\MANOHAR\\HangfireTemplate duplicate fix\\HangfireTemplate -MOBH\\HangfireTemplate\\web.config): The remote server returned an error: (400) Bad Request. | Response: {\n   \"error\" : {\n      \"code\" : 206,\n      \"message\" : {\n         \"lang\" : \"en-us\",\n         \"value\" : \"Invalid lo"
+  },
+  "1000010551_ARINV_2609054": {
+    "DocumentId": "1000010551_ARINV_2609054",
+    "FlowTransactionId": null,
+    "AttemptCount": 1,
+    "FirstAttemptUtc": "2026-11-12T09:55:46.5016501Z",
+    "LastAttemptUtc": "2026-11-12T09:55:46.5016501Z",
+    "NextRetryUtc": "2026-11-12T10:00:46.5016501Z",
+    "PermanentlyFailed": false,
+    "LastError": "Error mapping comprehensive XML data and posting to SAP Business One Service Layer: Service Layer Login Failed: The remote server returned an error: (400) Bad Request. | Response: {\n   \"error\" : {\n      \"code\" : 206,\n      \"message\" : {\n         \"lang\" : \"en-us\",\n         \"value\" : \"Invalid login credential.\"\n      }\n   }\n}\n"
+  }
+}
