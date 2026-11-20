@@ -575,8 +575,12 @@ namespace HangfireTemplate.Services
         Task<string> PostUdoAsync(TaxillaSyncManager.MappedUdoPayload mapped, string instId, string transactionId, int attemptNumber, TaxillaConfig config, string runId);
     }
 
-    public class TaxillaSyncManager : IAPInvoiceService
+    public class TaxillaSyncManager : IDiagnosticAPInvoiceService
     {
+        public Exception LastException { get; private set; }
+        public string LastFailureStage { get; private set; }
+        private Exception _lastAuthException = null;
+
         internal const string DefaultUdoEndpoint = "TNX_INV_UDO";
         internal const string DefaultUdoChildCollection = "TNX_INV_DTLCollection";
         private const int DefaultMaxRetryAttempts = 5;
@@ -584,6 +588,11 @@ namespace HangfireTemplate.Services
         private const int DefaultRetryMaxBackoffMinutes = 60;
         private const int DefaultMaxXmlLength = 0;
         internal const string DefaultTaxillaDocTypeCode = "AP";
+        public const string DefaultAPPartyMode = "NoSwap";
+        public static string APPartyMode => GetConfigString("APPartyMode", DefaultAPPartyMode);
+        private static readonly System.Text.RegularExpressions.Regex Rfc4122UuidRegex = new System.Text.RegularExpressions.Regex(
+            @"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            System.Text.RegularExpressions.RegexOptions.Compiled);
 
         private static readonly ConcurrentDictionary<string, SemaphoreSlim> _tenantSyncSemaphores = new ConcurrentDictionary<string, SemaphoreSlim>(StringComparer.OrdinalIgnoreCase);
         private static readonly ConcurrentDictionary<string, SemaphoreSlim> _tenantArSyncSemaphores = new ConcurrentDictionary<string, SemaphoreSlim>(StringComparer.OrdinalIgnoreCase);
@@ -823,6 +832,10 @@ namespace HangfireTemplate.Services
 
         public string SyncAllIncomingDocuments(string startDate, string endDate, CancellationToken cancellationToken)
         {
+            LastException = null;
+            LastFailureStage = null;
+            _lastAuthException = null;
+
             string runId = Guid.NewGuid().ToString("N").Substring(0, 8);
             var runSw = System.Diagnostics.Stopwatch.StartNew();
 
@@ -846,6 +859,7 @@ namespace HangfireTemplate.Services
             int totalFailed = 0;
             int totalDeferred = 0;
             int totalExhausted = 0;
+            string activeDb = _tenant?.CompanyDb ?? "UNKNOWN";
             try
             {
                 int lookbackDays = _tenant != null && _tenant.LookbackDays > 0 ? _tenant.LookbackDays : GetConfigInt("TaxillaSyncLookbackDays", 30);
@@ -856,12 +870,14 @@ namespace HangfireTemplate.Services
                 }
                 catch (Exception cfgEx)
                 {
+                    LastFailureStage = "Configuration";
+                    LastException = cfgEx;
                     TenXLogger.Error("TaxillaSync", runId, "-", "-", "CONFIG_LOAD", "Failed to load Taxilla/SAP configuration.", cfgEx);
                     WriteLogToFileAsync("CONFIG", "ERROR", "Failed to load Taxilla/SAP configuration: " + cfgEx.Message, runId, "-", "CONFIG_LOAD", alreadyLoggedToTenX: true, databaseName: "UNKNOWN").GetAwaiter().GetResult();
                     throw;
                 }
 
-                string activeDb = ResolveDatabaseName(config);
+                activeDb = ResolveDatabaseName(config);
                 tenantScope = TenXLogger.BeginTenantScope(tenantKey, activeDb);
                 TenXLogger.Info("TaxillaSync", runId, "-", "-", "AP_PARTY_MODE", $"AP_PARTY_MODE tenant={tenantKey} mode=no_swap");
                 dbScope = TenXLogger.BeginDatabaseScope(activeDb);
@@ -877,12 +893,26 @@ namespace HangfireTemplate.Services
                     {
                         using (var testConn = HanaConnectionFactory.CreateConnection(hConn))
                         {
-                            TenantGuard.ValidateHanaConnection(_tenant, testConn);
+                            try
+                            {
+                                TenantGuard.ValidateHanaConnection(_tenant, testConn);
+                            }
+                            catch (Exception connEx)
+                            {
+                                LastFailureStage = "Connection";
+                                LastException = connEx;
+                                TenXLogger.Error("TaxillaSync", runId, "-", "-", "CONNECTION_FAIL",
+                                    $"HANA connection/validation failed for tenant '{tenantKey}' (DB: {activeDb}): {connEx.Message}", connEx);
+                                throw;
+                            }
+
                             string notReadyMsg;
                             if (!TenantGuard.CheckTenantReadiness(_tenant, testConn, false, out notReadyMsg))
                             {
                                 runSw.Stop();
                                 string skipMsg = $"Tenant '{_tenant.Id}' not ready: {notReadyMsg}";
+                                LastFailureStage = "Readiness";
+                                LastException = new InvalidOperationException(skipMsg);
                                 TenXLogger.Warn("TaxillaSync", runId, "-", "-", "TENANT_NOT_READY", skipMsg);
                                 return $"[SKIPPED] {skipMsg}";
                             }
@@ -899,9 +929,12 @@ namespace HangfireTemplate.Services
                 string accessToken = _transport.GetAuthToken(config, runId);
                 if (string.IsNullOrEmpty(accessToken))
                 {
-                    string errorMsg = "Taxilla Auth Failed.";
-                    TenXLogger.Error("TaxillaSync", runId, "-", "-", "TAXILLA_AUTH_FAIL", errorMsg);
-                    WriteLogToFileAsync("GENERAL", "ERROR", errorMsg, runId, "-", "TAXILLA_AUTH_FAIL", alreadyLoggedToTenX: true).GetAwaiter().GetResult();
+                    LastFailureStage = "Authentication";
+                    LastException = _lastAuthException ?? new InvalidOperationException("Taxilla Auth Failed: No access token returned.");
+                    string authDetail = _lastAuthException != null ? $" ({_lastAuthException.GetType().Name}: {_lastAuthException.Message})" : "";
+                    string errorMsg = "Taxilla Auth Failed." + authDetail;
+                    TenXLogger.Error("TaxillaSync", runId, "-", "-", "TAXILLA_AUTH_FAIL", errorMsg, _lastAuthException);
+                    WriteLogToFileAsync("GENERAL", "ERROR", errorMsg, runId, "-", "TAXILLA_AUTH_FAIL", alreadyLoggedToTenX: true, databaseName: activeDb).GetAwaiter().GetResult();
                     runSw.Stop();
                     TenXLogger.Error("TaxillaSync", runId, "-", "-", "RUN_END", $"Processed=0, Failed=0, Skipped=0, Deferred=0, PermanentlyFailed=0, elapsedMs={runSw.ElapsedMilliseconds}, finalLevel=ERROR");
                     return $"[ERROR] {errorMsg}";
@@ -1175,9 +1208,12 @@ namespace HangfireTemplate.Services
             catch (Exception ex)
             {
                 runSw.Stop();
-                string globalErrMsg = "Sync Error: " + ex.Message;
-                TenXLogger.Error("TaxillaSync", runId, "-", "-", "RUN_END", $"Sync failed with unhandled error (elapsedMs={runSw.ElapsedMilliseconds})", ex);
-                WriteLogToFileAsync("GENERAL", "ERROR", globalErrMsg, runId, "-", "RUN_END", alreadyLoggedToTenX: true).GetAwaiter().GetResult();
+                LastException = LastException ?? ex;
+                LastFailureStage = LastFailureStage ?? "SyncExecution";
+                string stage = LastFailureStage;
+                string globalErrMsg = $"[{stage}] Sync Error: {ex.Message}";
+                TenXLogger.Error("TaxillaSync", runId, "-", "-", stage.ToUpperInvariant(), $"Sync failed at stage '{stage}' (elapsedMs={runSw.ElapsedMilliseconds})", ex);
+                WriteLogToFileAsync("GENERAL", "ERROR", globalErrMsg, runId, "-", stage.ToUpperInvariant(), alreadyLoggedToTenX: true, databaseName: activeDb).GetAwaiter().GetResult();
                 return $"[ERROR] {globalErrMsg}";
             }
             finally
@@ -1677,6 +1713,40 @@ namespace HangfireTemplate.Services
                 string jsonText = mapped.Payload.ToString(Formatting.None);
                 TenXLogger.Step("TaxillaSync", runId, docRef, transactionId, "DOC_MAP",
                     $"U_TYPE={mapped.Payload["U_TYPE"]}, U_DocType={mapped.Payload["U_DocType"]}, U_InvType={mapped.Payload["U_InvType"]}, U_PROCSTS={(mapped.IncludedProcStatus ? "N" : "omitted")}, lines={mapped.LineCount}, clamped=[{string.Join(", ", mapped.TruncatedFields)}], payloadChars={jsonText.Length}");
+
+                // Pre-POST Safety Assertion: Ensure U_SupName and U_CstName match the XML party blocks
+                if (!string.Equals(mapped.Payload["U_TYPE"]?.ToString(), "AR", StringComparison.OrdinalIgnoreCase))
+                {
+                    XDocument parsedXmlForAssert = XDocument.Parse(xmlContent);
+                    var assertRoot = parsedXmlForAssert.Root;
+                    XNamespace cacNs = "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2";
+                    XNamespace cbcNs = "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2";
+                    XNamespace invDocNs = "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2";
+                    XNamespace crnDocNs = "urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2";
+
+                    var assertDocEl = mapped.IsCreditNote
+                        ? (assertRoot.Element(crnDocNs + "CreditNote") ?? assertRoot)
+                        : (assertRoot.Element(invDocNs + "Invoice") ?? assertRoot);
+
+                    string xmlExpectedSupName = assertDocEl.Element(cacNs + "AccountingSupplierParty")?.Element(cacNs + "Party")?.Element(cacNs + "PartyLegalEntity")?.Element(cbcNs + "RegistrationName")?.Value
+                        ?? assertDocEl.Element(cacNs + "AccountingSupplierParty")?.Element(cacNs + "Party")?.Element(cacNs + "PartyName")?.Element(cbcNs + "Name")?.Value ?? "";
+                    string xmlExpectedCstName = assertDocEl.Element(cacNs + "AccountingCustomerParty")?.Element(cacNs + "Party")?.Element(cacNs + "PartyLegalEntity")?.Element(cbcNs + "RegistrationName")?.Value
+                        ?? assertDocEl.Element(cacNs + "AccountingCustomerParty")?.Element(cacNs + "Party")?.Element(cacNs + "PartyName")?.Element(cbcNs + "Name")?.Value ?? "";
+
+                    string actualSupName = mapped.Payload["U_SupName"]?.ToString() ?? "";
+                    string actualCstName = mapped.Payload["U_CstName"]?.ToString() ?? "";
+
+                    bool supMatches = string.IsNullOrEmpty(xmlExpectedSupName) || string.Equals(actualSupName, xmlExpectedSupName, StringComparison.OrdinalIgnoreCase);
+                    bool cstMatches = string.IsNullOrEmpty(xmlExpectedCstName) || string.Equals(actualCstName, xmlExpectedCstName, StringComparison.OrdinalIgnoreCase);
+
+                    if (!supMatches || !cstMatches)
+                    {
+                        string assertErr = $"PARTY_ASSERT_FAILED: U_SupName ('{actualSupName}') != XML Supplier ('{xmlExpectedSupName}') or U_CstName ('{actualCstName}') != XML Customer ('{xmlExpectedCstName}') for docRef '{docRef}'. Skipping post.";
+                        TenXLogger.Error("TaxillaSync", runId, docRef, transactionId, "PARTY_ASSERT_FAILED", assertErr);
+                        await WriteLogToFileAsync(transactionId, "ERROR", assertErr, runId, docRef, "PARTY_ASSERT_FAILED", alreadyLoggedToTenX: true);
+                        return false;
+                    }
+                }
 
                 string instId = mapped.InstanceId;
                 string createdCode = await _transport.PostUdoAsync(mapped, instId, transactionId, attemptNumber, config, runId);
@@ -2521,6 +2591,18 @@ namespace HangfireTemplate.Services
             string profExec = docEl.Element(cbcNs + "ProfileExecutionID")?.Value;
             string invNo = docEl.Element(cbcNs + "ID")?.Value;
             string uuid = docEl.Element(cbcNs + "UUID")?.Value;
+
+            string uuidDocRef = string.IsNullOrWhiteSpace(instId) ? (invNo ?? "-") : instId;
+            if (string.IsNullOrWhiteSpace(uuid))
+            {
+                TenXLogger.Warn("TaxillaSync", transactionId, uuidDocRef, transactionId, "UUID_MISSING", $"UUID_MISSING docRef={uuidDocRef}");
+            }
+            else if (!Rfc4122UuidRegex.IsMatch(uuid.Trim()))
+            {
+                string truncatedVal = uuid.Length > 40 ? uuid.Substring(0, 40) : uuid;
+                TenXLogger.Warn("TaxillaSync", transactionId, uuidDocRef, transactionId, "UUID_INVALID_FORMAT", $"UUID_INVALID_FORMAT docRef={uuidDocRef} value={truncatedVal}");
+            }
+
             string invDate = docEl.Element(cbcNs + "IssueDate")?.Value;
             string invTime = docEl.Element(cbcNs + "IssueTime")?.Value;
             string dueDate = docEl.Element(cbcNs + "DueDate")?.Value;
@@ -2550,7 +2632,19 @@ namespace HangfireTemplate.Services
             var xmlSupplierPartyNode = docEl.Element(cacNs + "AccountingSupplierParty")?.Element(cacNs + "Party");
             var xmlCustomerPartyNode = docEl.Element(cacNs + "AccountingCustomerParty")?.Element(cacNs + "Party");
 
+            if (xmlCustomerPartyNode == null)
+            {
+                TenXLogger.Warn("TaxillaSync", sbdh?.InstId ?? "-", "-", "-", "PARTY_CUSTOMER_MISSING",
+                    $"Customer party (AccountingCustomerParty) is missing in XML for docRef '{sbdh?.InstId}'. Customer UDF columns will be empty.");
+            }
+            if (xmlSupplierPartyNode == null)
+            {
+                TenXLogger.Warn("TaxillaSync", sbdh?.InstId ?? "-", "-", "-", "PARTY_SUPPLIER_MISSING",
+                    $"Supplier party (AccountingSupplierParty) is missing in XML for docRef '{sbdh?.InstId}'. Supplier UDF columns will be empty.");
+            }
+
             // Direct party mapping (no-swap): Supplier -> U_Sup* and Customer -> U_Cst* for both AP and AR.
+            // SBDH Sender/Receiver, TRNs, tenant identity, and party names NEVER alter the party sides.
             // Switch point: replace ResolveParties_NoSwap with ResolveParties_Swapped_Legacy to restore legacy swapped behavior.
             ResolveParties_NoSwap(xmlSupplierPartyNode, xmlCustomerPartyNode, isOutbound, out var supPartyNode, out var cstPartyNode);
 
@@ -2590,6 +2684,13 @@ namespace HangfireTemplate.Services
             var cstTaxSchElement = cstPartyNode?.Element(cacNs + "PartyTaxScheme");
             string cstVAT = cstTaxSchElement?.Element(cbcNs + "CompanyID")?.Value;
             string cstTaxSch = cstTaxSchElement?.Element(cacNs + "TaxScheme")?.Element(cbcNs + "ID")?.Value;
+
+            if (!string.IsNullOrWhiteSpace(supVAT) && !string.IsNullOrWhiteSpace(cstVAT) &&
+                string.Equals(supVAT.Trim(), cstVAT.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                TenXLogger.Warn("TaxillaSync", sbdh?.InstId ?? "-", "-", "-", "PARTY_SAME_TRN",
+                    $"Supplier TRN and Customer TRN are identical ({supVAT.Trim()}). Maintaining strict XML node sides without reassigning.");
+            }
             var cstLegal = cstPartyNode?.Element(cacNs + "PartyLegalEntity");
             string cstName = cstLegal?.Element(cbcNs + "RegistrationName")?.Value;
             string cstCmpId = cstLegal?.Element(cbcNs + "CompanyID")?.Value;
@@ -3505,6 +3606,7 @@ namespace HangfireTemplate.Services
             catch (WebException wex)
             {
                 sw.Stop();
+                _lastAuthException = wex;
                 string respBody = "";
                 string respHeaders = "";
                 int statusCode = 0;
@@ -3530,6 +3632,7 @@ namespace HangfireTemplate.Services
             catch (Exception ex)
             {
                 sw.Stop();
+                _lastAuthException = ex;
                 TenXLogger.Error("TaxillaSync", runId, "-", "AUTH", "TAXILLA_AUTH_FAIL",
                     $"Taxilla Token Acquisition Failed (elapsedMs={sw.ElapsedMilliseconds})", ex);
                 WriteLogToFileAsync("AUTH", "ERROR", "Taxilla Token Acquisition Failed: " + ex.Message, runId, "-", "TAXILLA_AUTH_FAIL", alreadyLoggedToTenX: true).GetAwaiter().GetResult();

@@ -1,0 +1,28 @@
+[
+  {
+    "U_LineID": "1",
+    "U_LineNote": "",
+    "U_Quantity": 1.0,
+    "U_UnitCode": "EA",
+    "U_LineTotal": 300.0,
+    "U_LineTax": 15.00,
+    "U_LineAcct": "4300000",
+    "U_ItemDesc": "GABRO Aggrates",
+    "U_ItemName": "ITM00005",
+    "U_BuyItemC": "",
+    "U_ItemCode": "ITM00005",
+    "U_StdItemC": "",
+    "U_SrvAcctC": "4300000",
+    "U_OriginCt": "",
+    "U_NatCode": "",
+    "U_ItemClass": "",
+    "U_TaxCode": "S",
+    "U_TaxPct": 5.0,
+    "U_ExemptCd": "",
+    "U_ExemptTxt": "",
+    "U_Price": 300.0,
+    "U_BaseQty": 1.0,
+    "U_DiscAmt": 0.0,
+    "U_GrossPr": 300.0
+  }
+]

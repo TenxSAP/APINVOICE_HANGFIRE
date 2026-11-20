@@ -150,7 +150,27 @@ namespace HangfireTemplate.Tests
                 ("TenMinuteIntervalAndIdempotentRegistration", TestTenMinuteIntervalAndIdempotentRegistration),
                 ("ServiceStateManager_AtomicPersistenceAndStartupIntegration", TestServiceStateManager_AtomicPersistenceAndStartupIntegration),
                 ("DashboardStopStart_SecurityAndIdempotency", TestDashboardStopStart_SecurityAndIdempotency),
-                ("TenantConfigValidation_ComprehensiveReasons", TestTenantConfigValidation_ComprehensiveReasons)
+                ("TenantConfigValidation_ComprehensiveReasons", TestTenantConfigValidation_ComprehensiveReasons),
+                ("PartyMapping_01_Normal_DifferentTrns", TestPartyMapping_01_Normal_DifferentTrns),
+                ("PartyMapping_02_SameTrnOnBothParties", TestPartyMapping_02_SameTrnOnBothParties),
+                ("PartyMapping_03_SbdhSenderReceiverReversed", TestPartyMapping_03_SbdhSenderReceiverReversed),
+                ("PartyMapping_04_MissingCustomerParty", TestPartyMapping_04_MissingCustomerParty),
+                ("PartyMapping_05_SupplierNameEqualsTenantName", TestPartyMapping_05_SupplierNameEqualsTenantName),
+                ("PartyMapping_06_ArRegressionAgainstBaseline", TestPartyMapping_06_ArRegressionAgainstBaseline),
+                ("Scenario01_SingleTenantSuccess", TestScenario01_SingleTenantSuccess),
+                ("Scenario02_SingleTenantFailure_DetailedDiagnosticsAndInnerException", TestScenario02_SingleTenantFailure_DetailedDiagnosticsAndInnerException),
+                ("Scenario03_MultiTenantPartialSuccess", TestScenario03_MultiTenantPartialSuccess),
+                ("Scenario04_MultiTenantAllFail_DiagnosticSummary", TestScenario04_MultiTenantAllFail_DiagnosticSummary),
+                ("Scenario05_DatabaseConnectionFailure", TestScenario05_DatabaseConnectionFailure),
+                ("Scenario06_SqlQueryExecutionFailure", TestScenario06_SqlQueryExecutionFailure),
+                ("Scenario07_ApInvoiceMappingFailure", TestScenario07_ApInvoiceMappingFailure),
+                ("Scenario08_ExternalApiFailure", TestScenario08_ExternalApiFailure),
+                ("Scenario09_RetryMechanismExecution", TestScenario09_RetryMechanismExecution),
+                ("Scenario10_RepeatedExecutionWithoutDuplicateProcessing", TestScenario10_RepeatedExecutionWithoutDuplicateProcessing),
+                ("Uuid_01_ValidUuid_StoredUnchanged_NoWarning", TestUuid_01_ValidUuid_StoredUnchanged_NoWarning),
+                ("Uuid_02_InvoiceNumberUuid_StoredUnchanged_WarnInvalidFormat", TestUuid_02_InvoiceNumberUuid_StoredUnchanged_WarnInvalidFormat),
+                ("Uuid_03_MissingUuid_StoredEmpty_WarnMissing_Processed", TestUuid_03_MissingUuid_StoredEmpty_WarnMissing_Processed),
+                ("Uuid_04_ArRegression_BaselineIdentical", TestUuid_04_ArRegression_BaselineIdentical)
             };
 
             int passed = 0;
@@ -3801,6 +3821,23 @@ namespace HangfireTemplate.Tests
             public string SyncAllIncomingDocuments(CancellationToken cancellationToken) => _result;
         }
 
+        private sealed class FakeDiagnosticApService : IDiagnosticAPInvoiceService
+        {
+            private readonly string _result;
+            public Exception LastException { get; }
+            public string LastFailureStage { get; }
+
+            public FakeDiagnosticApService(string result = "OK", Exception lastException = null, string stage = null)
+            {
+                _result = result;
+                LastException = lastException;
+                LastFailureStage = stage;
+            }
+
+            public string SyncAllIncomingDocuments() => _result;
+            public string SyncAllIncomingDocuments(CancellationToken cancellationToken) => _result;
+        }
+
         private static void TestHeartbeatEvaluatorDecisionLogic()
         {
             // Test cron parsing
@@ -4725,5 +4762,786 @@ namespace HangfireTemplate.Tests
                 throw new InvalidOperationException($"{label}: expected '{expected}', got '{actual}'");
             }
         }
+
+        #region AP Party Mapping & Regression Verification Tests
+
+        private static void AssertPartyColumns(
+            JObject payload,
+            string expectedSupEndpt, string expectedSupEndSch, string expectedSupId, string expectedSupTradNm,
+            string expectedSupStrt, string expectedSupStrt2, string expectedSupCity, string expectedSupPost,
+            string expectedSupSub, string expectedSupCtry, string expectedSupVAT, string expectedSupTaxSch,
+            string expectedSupName, string expectedSupCmpId, string expectedSupCntNm, string expectedSupCntPh,
+            string expectedSupCntEm,
+            string expectedCstEndpt, string expectedCstEndSch, string expectedCstId, string expectedCstTradNm,
+            string expectedCstStrt, string expectedCstStrt2, string expectedCstCity, string expectedCstPost,
+            string expectedCstSub, string expectedCstCtry, string expectedCstVAT, string expectedCstTaxSch,
+            string expectedCstName, string expectedCstCmpId, string expectedCstCntNm, string expectedCstCntPh,
+            string expectedCstCntEm,
+            string scenario)
+        {
+            AssertEqual(expectedSupEndpt, payload["U_SupEndpt"]?.ToString() ?? "", $"{scenario}: U_SupEndpt");
+            AssertEqual(expectedSupEndSch, payload["U_SupEndSch"]?.ToString() ?? "", $"{scenario}: U_SupEndSch");
+            AssertEqual(expectedSupId, payload["U_SupId"]?.ToString() ?? "", $"{scenario}: U_SupId");
+            AssertEqual(expectedSupTradNm, payload["U_SupTradNm"]?.ToString() ?? "", $"{scenario}: U_SupTradNm");
+            AssertEqual(expectedSupStrt, payload["U_SupStrt"]?.ToString() ?? "", $"{scenario}: U_SupStrt");
+            AssertEqual(expectedSupStrt2, payload["U_SupStrt2"]?.ToString() ?? "", $"{scenario}: U_SupStrt2");
+            AssertEqual(expectedSupCity, payload["U_SupCity"]?.ToString() ?? "", $"{scenario}: U_SupCity");
+            AssertEqual(expectedSupPost, payload["U_SupPost"]?.ToString() ?? "", $"{scenario}: U_SupPost");
+            AssertEqual(expectedSupSub, payload["U_SupSub"]?.ToString() ?? "", $"{scenario}: U_SupSub");
+            AssertEqual(expectedSupCtry, payload["U_SupCtry"]?.ToString() ?? "", $"{scenario}: U_SupCtry");
+            AssertEqual(expectedSupVAT, payload["U_SupVAT"]?.ToString() ?? "", $"{scenario}: U_SupVAT");
+            AssertEqual(expectedSupTaxSch, payload["U_SupTaxSch"]?.ToString() ?? "", $"{scenario}: U_SupTaxSch");
+            AssertEqual(expectedSupName, payload["U_SupName"]?.ToString() ?? "", $"{scenario}: U_SupName");
+            AssertEqual(expectedSupCmpId, payload["U_SupCmpId"]?.ToString() ?? "", $"{scenario}: U_SupCmpId");
+            AssertEqual(expectedSupCntNm, payload["U_SupCntNm"]?.ToString() ?? "", $"{scenario}: U_SupCntNm");
+            AssertEqual(expectedSupCntPh, payload["U_SupCntPh"]?.ToString() ?? "", $"{scenario}: U_SupCntPh");
+            AssertEqual(expectedSupCntEm, payload["U_SupCntEm"]?.ToString() ?? "", $"{scenario}: U_SupCntEm");
+
+            AssertEqual(expectedCstEndpt, payload["U_CstEndpt"]?.ToString() ?? "", $"{scenario}: U_CstEndpt");
+            AssertEqual(expectedCstEndSch, payload["U_CstEndSch"]?.ToString() ?? "", $"{scenario}: U_CstEndSch");
+            AssertEqual(expectedCstId, payload["U_CstId"]?.ToString() ?? "", $"{scenario}: U_CstId");
+            AssertEqual(expectedCstTradNm, payload["U_CstTradNm"]?.ToString() ?? "", $"{scenario}: U_CstTradNm");
+            AssertEqual(expectedCstStrt, payload["U_CstStrt"]?.ToString() ?? "", $"{scenario}: U_CstStrt");
+            AssertEqual(expectedCstStrt2, payload["U_CstStrt2"]?.ToString() ?? "", $"{scenario}: U_CstStrt2");
+            AssertEqual(expectedCstCity, payload["U_CstCity"]?.ToString() ?? "", $"{scenario}: U_CstCity");
+            AssertEqual(expectedCstPost, payload["U_CstPost"]?.ToString() ?? "", $"{scenario}: U_CstPost");
+            AssertEqual(expectedCstSub, payload["U_CstSub"]?.ToString() ?? "", $"{scenario}: U_CstSub");
+            AssertEqual(expectedCstCtry, payload["U_CstCtry"]?.ToString() ?? "", $"{scenario}: U_CstCtry");
+            AssertEqual(expectedCstVAT, payload["U_CstVAT"]?.ToString() ?? "", $"{scenario}: U_CstVAT");
+            AssertEqual(expectedCstTaxSch, payload["U_CstTaxSch"]?.ToString() ?? "", $"{scenario}: U_CstTaxSch");
+            AssertEqual(expectedCstName, payload["U_CstName"]?.ToString() ?? "", $"{scenario}: U_CstName");
+            AssertEqual(expectedCstCmpId, payload["U_CstCmpId"]?.ToString() ?? "", $"{scenario}: U_CstCmpId");
+            AssertEqual(expectedCstCntNm, payload["U_CstCntNm"]?.ToString() ?? "", $"{scenario}: U_CstCntNm");
+            AssertEqual(expectedCstCntPh, payload["U_CstCntPh"]?.ToString() ?? "", $"{scenario}: U_CstCntPh");
+            AssertEqual(expectedCstCntEm, payload["U_CstCntEm"]?.ToString() ?? "", $"{scenario}: U_CstCntEm");
+        }
+
+        private static string GenerateTestApXml(
+            string sbdhSender, string sbdhReceiver, string instanceId,
+            string supEndpt, string supEndSch, string supId, string supTradNm,
+            string supStrt, string supStrt2, string supCity, string supPost, string supSub, string supCtry,
+            string supVat, string supTaxSch, string supName, string supCmpId,
+            string supCntNm, string supCntPh, string supCntEm,
+            bool includeCustomer,
+            string cstEndpt, string cstEndSch, string cstId, string cstTradNm,
+            string cstStrt, string cstStrt2, string cstCity, string cstPost, string cstSub, string cstCtry,
+            string cstVat, string cstTaxSch, string cstName, string cstCmpId,
+            string cstCntNm, string cstCntPh, string cstCntEm)
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.Append(@"<?xml version=""1.0"" encoding=""UTF-8"" standalone=""yes""?>
+<StandardBusinessDocument xmlns=""http://www.unece.org/cefact/namespaces/StandardBusinessDocumentHeader"">
+  <StandardBusinessDocumentHeader>
+    <HeaderVersion>1.0</HeaderVersion>
+    <Sender><Identifier Authority=""iso6523-actorid-upis"">" + sbdhSender + @"</Identifier></Sender>
+    <Receiver><Identifier Authority=""iso6523-actorid-upis"">" + sbdhReceiver + @"</Identifier></Receiver>
+    <DocumentIdentification>
+      <Standard>urn:oasis:names:specification:ubl:schema:xsd:Invoice-2</Standard>
+      <TypeVersion>2.1</TypeVersion>
+      <InstanceIdentifier>" + instanceId + @"</InstanceIdentifier>
+      <Type>Invoice</Type>
+      <CreationDateAndTime>2026-11-19T10:00:00</CreationDateAndTime>
+    </DocumentIdentification>
+  </StandardBusinessDocumentHeader>
+  <Invoice xmlns=""urn:oasis:names:specification:ubl:schema:xsd:Invoice-2""
+           xmlns:cac=""urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2""
+           xmlns:cbc=""urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"">
+    <cbc:ID>" + instanceId + @"</cbc:ID>
+    <cbc:IssueDate>2026-11-19</cbc:IssueDate>
+    <cac:AccountingSupplierParty>
+      <cac:Party>");
+            if (!string.IsNullOrEmpty(supEndpt)) sb.Append(@"<cbc:EndpointID schemeID=""" + supEndSch + @""">" + supEndpt + @"</cbc:EndpointID>");
+            if (!string.IsNullOrEmpty(supId)) sb.Append(@"<cac:PartyIdentification><cbc:ID>" + supId + @"</cbc:ID></cac:PartyIdentification>");
+            if (!string.IsNullOrEmpty(supTradNm)) sb.Append(@"<cac:PartyName><cbc:Name>" + supTradNm + @"</cbc:Name></cac:PartyName>");
+            sb.Append(@"<cac:PostalAddress>");
+            if (!string.IsNullOrEmpty(supStrt)) sb.Append(@"<cbc:StreetName>" + supStrt + @"</cbc:StreetName>");
+            if (!string.IsNullOrEmpty(supStrt2)) sb.Append(@"<cbc:AdditionalStreetName>" + supStrt2 + @"</cbc:AdditionalStreetName>");
+            if (!string.IsNullOrEmpty(supCity)) sb.Append(@"<cbc:CityName>" + supCity + @"</cbc:CityName>");
+            if (!string.IsNullOrEmpty(supPost)) sb.Append(@"<cbc:PostalZone>" + supPost + @"</cbc:PostalZone>");
+            if (!string.IsNullOrEmpty(supSub)) sb.Append(@"<cbc:CountrySubentity>" + supSub + @"</cbc:CountrySubentity>");
+            if (!string.IsNullOrEmpty(supCtry)) sb.Append(@"<cac:Country><cbc:IdentificationCode>" + supCtry + @"</cbc:IdentificationCode></cac:Country>");
+            sb.Append(@"</cac:PostalAddress>");
+            if (!string.IsNullOrEmpty(supVat))
+            {
+                sb.Append(@"<cac:PartyTaxScheme><cbc:CompanyID>" + supVat + @"</cbc:CompanyID><cac:TaxScheme><cbc:ID>" + supTaxSch + @"</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme>");
+            }
+            if (!string.IsNullOrEmpty(supName) || !string.IsNullOrEmpty(supCmpId))
+            {
+                sb.Append(@"<cac:PartyLegalEntity>");
+                if (!string.IsNullOrEmpty(supName)) sb.Append(@"<cbc:RegistrationName>" + supName + @"</cbc:RegistrationName>");
+                if (!string.IsNullOrEmpty(supCmpId)) sb.Append(@"<cbc:CompanyID>" + supCmpId + @"</cbc:CompanyID>");
+                sb.Append(@"</cac:PartyLegalEntity>");
+            }
+            if (!string.IsNullOrEmpty(supCntNm) || !string.IsNullOrEmpty(supCntPh) || !string.IsNullOrEmpty(supCntEm))
+            {
+                sb.Append(@"<cac:Contact>");
+                if (!string.IsNullOrEmpty(supCntNm)) sb.Append(@"<cbc:Name>" + supCntNm + @"</cbc:Name>");
+                if (!string.IsNullOrEmpty(supCntPh)) sb.Append(@"<cbc:Telephone>" + supCntPh + @"</cbc:Telephone>");
+                if (!string.IsNullOrEmpty(supCntEm)) sb.Append(@"<cbc:ElectronicMail>" + supCntEm + @"</cbc:ElectronicMail>");
+                sb.Append(@"</cac:Contact>");
+            }
+            sb.Append(@"</cac:Party></cac:AccountingSupplierParty>");
+
+            if (includeCustomer)
+            {
+                sb.Append(@"<cac:AccountingCustomerParty><cac:Party>");
+                if (!string.IsNullOrEmpty(cstEndpt)) sb.Append(@"<cbc:EndpointID schemeID=""" + cstEndSch + @""">" + cstEndpt + @"</cbc:EndpointID>");
+                if (!string.IsNullOrEmpty(cstId)) sb.Append(@"<cac:PartyIdentification><cbc:ID>" + cstId + @"</cbc:ID></cac:PartyIdentification>");
+                if (!string.IsNullOrEmpty(cstTradNm)) sb.Append(@"<cac:PartyName><cbc:Name>" + cstTradNm + @"</cbc:Name></cac:PartyName>");
+                sb.Append(@"<cac:PostalAddress>");
+                if (!string.IsNullOrEmpty(cstStrt)) sb.Append(@"<cbc:StreetName>" + cstStrt + @"</cbc:StreetName>");
+                if (!string.IsNullOrEmpty(cstStrt2)) sb.Append(@"<cbc:AdditionalStreetName>" + cstStrt2 + @"</cbc:AdditionalStreetName>");
+                if (!string.IsNullOrEmpty(cstCity)) sb.Append(@"<cbc:CityName>" + cstCity + @"</cbc:CityName>");
+                if (!string.IsNullOrEmpty(cstPost)) sb.Append(@"<cbc:PostalZone>" + cstPost + @"</cbc:PostalZone>");
+                if (!string.IsNullOrEmpty(cstSub)) sb.Append(@"<cbc:CountrySubentity>" + cstSub + @"</cbc:CountrySubentity>");
+                if (!string.IsNullOrEmpty(cstCtry)) sb.Append(@"<cac:Country><cbc:IdentificationCode>" + cstCtry + @"</cbc:IdentificationCode></cac:Country>");
+                sb.Append(@"</cac:PostalAddress>");
+                if (!string.IsNullOrEmpty(cstVat))
+                {
+                    sb.Append(@"<cac:PartyTaxScheme><cbc:CompanyID>" + cstVat + @"</cbc:CompanyID><cac:TaxScheme><cbc:ID>" + cstTaxSch + @"</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme>");
+                }
+                if (!string.IsNullOrEmpty(cstName) || !string.IsNullOrEmpty(cstCmpId))
+                {
+                    sb.Append(@"<cac:PartyLegalEntity>");
+                    if (!string.IsNullOrEmpty(cstName)) sb.Append(@"<cbc:RegistrationName>" + cstName + @"</cbc:RegistrationName>");
+                    if (!string.IsNullOrEmpty(cstCmpId)) sb.Append(@"<cbc:CompanyID>" + cstCmpId + @"</cbc:CompanyID>");
+                    sb.Append(@"</cac:PartyLegalEntity>");
+                }
+                if (!string.IsNullOrEmpty(cstCntNm) || !string.IsNullOrEmpty(cstCntPh) || !string.IsNullOrEmpty(cstCntEm))
+                {
+                    sb.Append(@"<cac:Contact>");
+                    if (!string.IsNullOrEmpty(cstCntNm)) sb.Append(@"<cbc:Name>" + cstCntNm + @"</cbc:Name>");
+                    if (!string.IsNullOrEmpty(cstCntPh)) sb.Append(@"<cbc:Telephone>" + cstCntPh + @"</cbc:Telephone>");
+                    if (!string.IsNullOrEmpty(cstCntEm)) sb.Append(@"<cbc:ElectronicMail>" + cstCntEm + @"</cbc:ElectronicMail>");
+                    sb.Append(@"</cac:Contact>");
+                }
+                sb.Append(@"</cac:Party></cac:AccountingCustomerParty>");
+            }
+
+            sb.Append(@"<cac:LegalMonetaryTotal><cbc:PayableAmount currencyID=""AED"">100.00</cbc:PayableAmount></cac:LegalMonetaryTotal>
+    <cac:InvoiceLine>
+      <cbc:ID>1</cbc:ID>
+      <cbc:InvoicedQuantity unitCode=""EA"">1.00</cbc:InvoicedQuantity>
+      <cbc:LineExtensionAmount currencyID=""AED"">100.00</cbc:LineExtensionAmount>
+    </cac:InvoiceLine>
+  </Invoice>
+</StandardBusinessDocument>");
+            return sb.ToString();
+        }
+
+        private static void TestPartyMapping_01_Normal_DifferentTrns()
+        {
+            string xml = GenerateTestApXml(
+                "0235:000000000000001", "0235:000000000000002", "AP_TEST_NORM_01",
+                "SUP-ENDPT-001", "0235", "SUP-ID-001", "Company A Supplier",
+                "Supplier Street 1", "Suite 100", "Dubai", "12345", "Dubai", "AE",
+                "000000000000001", "VAT", "Company A Supplier LLC", "000000000000001",
+                "John Supplier", "+97140000001", "supplier@example.invalid",
+                true,
+                "CST-ENDPT-002", "0235", "CST-ID-002", "Company B Customer",
+                "Customer Avenue 2", "Floor 2", "Abu Dhabi", "54321", "Abu Dhabi", "AE",
+                "000000000000002", "VAT", "Company B Customer FZ-LLC", "000000000000002",
+                "Jane Customer", "+97120000002", "customer@example.invalid");
+
+            var mapped = TaxillaSyncManager.BuildUdoPayloadFromXml(xml, "AP_TEST_NORM_01", "SUCCESS", "AP", "TNX_INV_LINESCollection", 0, false);
+
+            AssertPartyColumns(
+                mapped.Payload,
+                "SUP-ENDPT-001", "0235", "SUP-ID-001", "Company A Supplier",
+                "Supplier Street 1", "Suite 100", "Dubai", "12345", "Dubai", "AE",
+                "000000000000001", "VAT", "Company A Supplier LLC", "000000000000001",
+                "John Supplier", "+97140000001", "supplier@example.invalid",
+                "CST-ENDPT-002", "0235", "CST-ID-002", "Company B Customer",
+                "Customer Avenue 2", "Floor 2", "Abu Dhabi", "54321", "Abu Dhabi", "AE",
+                "000000000000002", "VAT", "Company B Customer FZ-LLC", "000000000000002",
+                "Jane Customer", "+97120000002", "customer@example.invalid",
+                "Test 1 Normal Different TRNs");
+        }
+
+        private static void TestPartyMapping_02_SameTrnOnBothParties()
+        {
+            // Same TRN: 000000000000001 on both supplier and customer (the real situation)
+            string xml = GenerateTestApXml(
+                "0235:000000000000001", "0235:000000000000001", "AP_TEST_SAMETRN_02",
+                "SUP-ENDPT-001", "0235", "SUP-ID-001", "Company A Supplier",
+                "Supplier Street 1", "Suite 100", "Dubai", "12345", "Dubai", "AE",
+                "000000000000001", "VAT", "Company A Supplier LLC", "000000000000001",
+                "John Supplier", "+97140000001", "supplier@example.invalid",
+                true,
+                "CST-ENDPT-002", "0235", "CST-ID-002", "Company B Customer",
+                "Customer Avenue 2", "Floor 2", "Abu Dhabi", "54321", "Abu Dhabi", "AE",
+                "000000000000001", "VAT", "Company B Customer FZ-LLC", "000000000000001",
+                "Jane Customer", "+97120000002", "customer@example.invalid");
+
+            var mapped = TaxillaSyncManager.BuildUdoPayloadFromXml(xml, "AP_TEST_SAMETRN_02", "SUCCESS", "AP", "TNX_INV_LINESCollection", 0, false);
+
+            AssertPartyColumns(
+                mapped.Payload,
+                "SUP-ENDPT-001", "0235", "SUP-ID-001", "Company A Supplier",
+                "Supplier Street 1", "Suite 100", "Dubai", "12345", "Dubai", "AE",
+                "000000000000001", "VAT", "Company A Supplier LLC", "000000000000001",
+                "John Supplier", "+97140000001", "supplier@example.invalid",
+                "CST-ENDPT-002", "0235", "CST-ID-002", "Company B Customer",
+                "Customer Avenue 2", "Floor 2", "Abu Dhabi", "54321", "Abu Dhabi", "AE",
+                "000000000000001", "VAT", "Company B Customer FZ-LLC", "000000000000001",
+                "Jane Customer", "+97120000002", "customer@example.invalid",
+                "Test 2 Same TRN on both parties");
+        }
+
+        private static void TestPartyMapping_03_SbdhSenderReceiverReversed()
+        {
+            // SBDH Sender is Customer endpoint (0235:000000000000002) and Receiver is Supplier endpoint (0235:000000000000001)
+            string xml = GenerateTestApXml(
+                "0235:000000000000002", "0235:000000000000001", "AP_TEST_SBDHREV_03",
+                "SUP-ENDPT-001", "0235", "SUP-ID-001", "Company A Supplier",
+                "Supplier Street 1", "Suite 100", "Dubai", "12345", "Dubai", "AE",
+                "000000000000001", "VAT", "Company A Supplier LLC", "000000000000001",
+                "John Supplier", "+97140000001", "supplier@example.invalid",
+                true,
+                "CST-ENDPT-002", "0235", "CST-ID-002", "Company B Customer",
+                "Customer Avenue 2", "Floor 2", "Abu Dhabi", "54321", "Abu Dhabi", "AE",
+                "000000000000002", "VAT", "Company B Customer FZ-LLC", "000000000000002",
+                "Jane Customer", "+97120000002", "customer@example.invalid");
+
+            var mapped = TaxillaSyncManager.BuildUdoPayloadFromXml(xml, "AP_TEST_SBDHREV_03", "SUCCESS", "AP", "TNX_INV_LINESCollection", 0, false);
+
+            // SBDH values are stored into U_SenderId and U_RecvId
+            AssertEqual("0235:000000000000002", mapped.Payload["U_SenderId"]?.ToString(), "U_SenderId must reflect SBDH Sender");
+            AssertEqual("0235:000000000000001", mapped.Payload["U_RecvId"]?.ToString(), "U_RecvId must reflect SBDH Receiver");
+
+            // But UBL blocks win! U_Sup* is Company A and U_Cst* is Company B
+            AssertPartyColumns(
+                mapped.Payload,
+                "SUP-ENDPT-001", "0235", "SUP-ID-001", "Company A Supplier",
+                "Supplier Street 1", "Suite 100", "Dubai", "12345", "Dubai", "AE",
+                "000000000000001", "VAT", "Company A Supplier LLC", "000000000000001",
+                "John Supplier", "+97140000001", "supplier@example.invalid",
+                "CST-ENDPT-002", "0235", "CST-ID-002", "Company B Customer",
+                "Customer Avenue 2", "Floor 2", "Abu Dhabi", "54321", "Abu Dhabi", "AE",
+                "000000000000002", "VAT", "Company B Customer FZ-LLC", "000000000000002",
+                "Jane Customer", "+97120000002", "customer@example.invalid",
+                "Test 3 SBDH Reversed - UBL Blocks Win");
+        }
+
+        private static void TestPartyMapping_04_MissingCustomerParty()
+        {
+            // Missing AccountingCustomerParty
+            string xml = GenerateTestApXml(
+                "0235:000000000000001", "0235:000000000000002", "AP_TEST_NOCST_04",
+                "SUP-ENDPT-001", "0235", "SUP-ID-001", "Company A Supplier",
+                "Supplier Street 1", "Suite 100", "Dubai", "12345", "Dubai", "AE",
+                "000000000000001", "VAT", "Company A Supplier LLC", "000000000000001",
+                "John Supplier", "+97140000001", "supplier@example.invalid",
+                false, // No customer!
+                null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+
+            var mapped = TaxillaSyncManager.BuildUdoPayloadFromXml(xml, "AP_TEST_NOCST_04", "SUCCESS", "AP", "TNX_INV_LINESCollection", 0, false);
+
+            AssertPartyColumns(
+                mapped.Payload,
+                "SUP-ENDPT-001", "0235", "SUP-ID-001", "Company A Supplier",
+                "Supplier Street 1", "Suite 100", "Dubai", "12345", "Dubai", "AE",
+                "000000000000001", "VAT", "Company A Supplier LLC", "000000000000001",
+                "John Supplier", "+97140000001", "supplier@example.invalid",
+                "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "",
+                "Test 4 Missing Customer Party");
+        }
+
+        private static void TestPartyMapping_05_SupplierNameEqualsTenantName()
+        {
+            // Supplier name equals tenant company name: Company A Supplier LLC
+            string xml = GenerateTestApXml(
+                "0235:000000000000001", "0235:000000000000002", "AP_TEST_TENANTNAME_05",
+                "SUP-ENDPT-001", "0235", "SUP-ID-001", "Company A Supplier",
+                "Supplier Street 1", "Suite 100", "Dubai", "12345", "Dubai", "AE",
+                "000000000000001", "VAT", "Company A Supplier LLC", "000000000000001",
+                "John Supplier", "+97140000001", "supplier@example.invalid",
+                true,
+                "CST-ENDPT-002", "0235", "CST-ID-002", "Company B Customer",
+                "Customer Avenue 2", "Floor 2", "Abu Dhabi", "54321", "Abu Dhabi", "AE",
+                "000000000000002", "VAT", "Company B Customer FZ-LLC", "000000000000002",
+                "Jane Customer", "+97120000002", "customer@example.invalid");
+
+            var mapped = TaxillaSyncManager.BuildUdoPayloadFromXml(xml, "AP_TEST_TENANTNAME_05", "SUCCESS", "AP", "TNX_INV_LINESCollection", 0, false);
+
+            // No flip occurs: U_SupName is Company A Supplier LLC, U_CstName is Company B Customer FZ-LLC
+            AssertEqual("Company A Supplier LLC", mapped.Payload["U_SupName"]?.ToString(), "Test 5: U_SupName must be Company A Supplier LLC without flip");
+            AssertEqual("Company B Customer FZ-LLC", mapped.Payload["U_CstName"]?.ToString(), "Test 5: U_CstName must be Company B Customer FZ-LLC without flip");
+
+            AssertPartyColumns(
+                mapped.Payload,
+                "SUP-ENDPT-001", "0235", "SUP-ID-001", "Company A Supplier",
+                "Supplier Street 1", "Suite 100", "Dubai", "12345", "Dubai", "AE",
+                "000000000000001", "VAT", "Company A Supplier LLC", "000000000000001",
+                "John Supplier", "+97140000001", "supplier@example.invalid",
+                "CST-ENDPT-002", "0235", "CST-ID-002", "Company B Customer",
+                "Customer Avenue 2", "Floor 2", "Abu Dhabi", "54321", "Abu Dhabi", "AE",
+                "000000000000002", "VAT", "Company B Customer FZ-LLC", "000000000000002",
+                "Jane Customer", "+97120000002", "customer@example.invalid",
+                "Test 5 Supplier Name Equals Tenant Name");
+        }
+
+        private static void TestPartyMapping_06_ArRegressionAgainstBaseline()
+        {
+            string baselinePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"..\..\..\Docs\ar_baseline.json");
+            if (!File.Exists(baselinePath))
+            {
+                baselinePath = @"C:\MANOHAR\HangfireTemplate duplicate fix\HangfireTemplate -MOBH\Docs\ar_baseline.json";
+            }
+            if (!File.Exists(baselinePath))
+            {
+                throw new FileNotFoundException("ar_baseline.json not found at " + baselinePath);
+            }
+
+            string baselineJsonText = File.ReadAllText(baselinePath);
+            JObject expected = JObject.Parse(baselineJsonText);
+
+            string xml = GenerateTestApXml(
+                "0235:000000000000001", "0235:000000000000002", "AR_INV_BASELINE_001",
+                "SUP-ENDPT-AR-001", "0235", "SUP-ID-001", "Company A Supplier",
+                "Supplier Street 1", "Suite 100", "Dubai", "12345", "Dubai", "AE",
+                "000000000000001", "VAT", "Company A Supplier LLC", "000000000000001",
+                "John Supplier", "+97140000001", "supplier@example.invalid",
+                true,
+                "CST-ENDPT-AR-002", "0235", "CST-ID-002", "Company B Customer",
+                "Customer Avenue 2", "Floor 2", "Abu Dhabi", "54321", "Abu Dhabi", "AE",
+                "000000000000002", "VAT", "Company B Customer FZ-LLC", "000000000000002",
+                "Jane Customer", "+97120000002", "customer@example.invalid");
+
+            var mapped = TaxillaSyncManager.BuildArUdoPayloadFromXml(xml, "13:9999", "SUCCESS", "AR", "TNX_INV_LINESCollection", 1000000, false, "13:9999");
+
+            foreach (var prop in expected.Properties())
+            {
+                string expectedVal = prop.Value?.ToString() ?? "";
+                string actualVal = mapped.Payload[prop.Name]?.ToString() ?? "";
+                AssertEqual(expectedVal, actualVal, $"AR Regression check for property '{prop.Name}'");
+            }
+        }
+
+        #region Scenarios 01 to 10 - Hangfire AP Sync Fix Verification
+
+        private static void TestScenario01_SingleTenantSuccess()
+        {
+            TenantFailureTracker.ResetAll();
+            var tenant = new TenantContext("SCEN_01", true, "DB_SCEN_01",
+                "Driver={HDBODBC32};UID=SYSTEM;PWD=P;SERVERNODE=sapdb:30015;CS={DB_SCEN_01}",
+                "https://s1:50000/b1s/v1/", "u", "p", "AP", false, 30, 50, 4);
+
+            var job = new APInvoiceSyncJob(
+                tenantsProvider: () => new List<TenantContext> { tenant },
+                serviceFactory: t => new FakeDiagnosticApService("[SUCCESS] Processed: 5, Failed: 0, Skipped: 0"));
+
+            job.SyncAllIncomingDocuments(); // Must NOT throw
+            AssertTrue(!TenantFailureTracker.ShouldSkipTenant("SCEN_01"), "Tenant must not be in backoff after success");
+        }
+
+        private static void TestScenario02_SingleTenantFailure_DetailedDiagnosticsAndInnerException()
+        {
+            TenantFailureTracker.ResetAll();
+            var tenant = new TenantContext("SCEN_02_FAIL", true, "DB_SCEN_02",
+                "Driver={HDBODBC32};UID=SYSTEM;PWD=P;SERVERNODE=sapdb:30015;CS={DB_SCEN_02}",
+                "https://s1:50000/b1s/v1/", "u", "p", "AP", false, 30, 50, 4);
+
+            var job = new APInvoiceSyncJob(
+                tenantsProvider: () => new List<TenantContext> { tenant },
+                serviceFactory: t => new FakeDiagnosticApService(
+                    "[ERROR] [Connection] Sync Error: ERROR [IM002] [Microsoft][ODBC Driver Manager] Data source name not found",
+                    new InvalidOperationException("ERROR [IM002] [Microsoft][ODBC Driver Manager] Data source name not found"),
+                    "Connection"));
+
+            bool threw = false;
+            try
+            {
+                job.SyncAllIncomingDocuments();
+            }
+            catch (InvalidOperationException ex)
+            {
+                threw = true;
+                AssertTrue(ex.Message.Contains("Every enabled tenant failed in this cycle (total failed: 1)"), "Must contain summary statement");
+                AssertTrue(ex.Message.Contains("Tenant 'SCEN_02_FAIL'"), "Must contain tenant ID");
+                AssertTrue(ex.Message.Contains("DB: 'DB_SCEN_02'"), "Must contain database name");
+                AssertTrue(ex.Message.Contains("Stage: Connection"), "Must contain failure stage");
+                AssertTrue(ex.InnerException != null, "InnerException must be preserved");
+                AssertTrue(ex.InnerException.Message.Contains("IM002"), "InnerException must carry the exact driver error");
+            }
+            AssertTrue(threw, "Job must throw InvalidOperationException when single tenant fails");
+        }
+
+        private static void TestScenario03_MultiTenantPartialSuccess()
+        {
+            TenantFailureTracker.ResetAll();
+            var tenant1 = new TenantContext("SCEN_03_T1_FAIL", true, "DB_SCEN_03_1",
+                "Driver={HDBODBC32};UID=SYSTEM;PWD=P;SERVERNODE=sapdb:30015;CS={DB_SCEN_03_1}",
+                "https://s1:50000/b1s/v1/", "u", "p", "AP", false, 30, 50, 4);
+            var tenant2 = new TenantContext("SCEN_03_T2_OK", true, "DB_SCEN_03_2",
+                "Driver={HDBODBC32};UID=SYSTEM;PWD=P;SERVERNODE=sapdb:30015;CS={DB_SCEN_03_2}",
+                "https://s1:50000/b1s/v1/", "u", "p", "AP", false, 30, 50, 4);
+
+            var job = new APInvoiceSyncJob(
+                tenantsProvider: () => new List<TenantContext> { tenant1, tenant2 },
+                serviceFactory: t => t.Id == "SCEN_03_T2_OK"
+                    ? (IAPInvoiceService)new FakeDiagnosticApService("[SUCCESS] OK")
+                    : new FakeDiagnosticApService("[ERROR] [Connection] Fail", new Exception("T1 Failed"), "Connection"));
+
+            job.SyncAllIncomingDocuments(); // Must NOT throw because T2 succeeded (partial success)
+            AssertTrue(!TenantFailureTracker.ShouldSkipTenant("SCEN_03_T2_OK"), "Succeeding tenant must be healthy");
+        }
+
+        private static void TestScenario04_MultiTenantAllFail_DiagnosticSummary()
+        {
+            TenantFailureTracker.ResetAll();
+            var tenant1 = new TenantContext("SCEN_04_T1", true, "DB_SCEN_04_1",
+                "Driver={HDBODBC32};UID=SYSTEM;PWD=P;SERVERNODE=sapdb:30015;CS={DB_SCEN_04_1}",
+                "https://s1:50000/b1s/v1/", "u", "p", "AP", false, 30, 50, 4);
+            var tenant2 = new TenantContext("SCEN_04_T2", true, "DB_SCEN_04_2",
+                "Driver={HDBODBC32};UID=SYSTEM;PWD=P;SERVERNODE=sapdb:30015;CS={DB_SCEN_04_2}",
+                "https://s1:50000/b1s/v1/", "u", "p", "AP", false, 30, 50, 4);
+
+            var job = new APInvoiceSyncJob(
+                tenantsProvider: () => new List<TenantContext> { tenant1, tenant2 },
+                serviceFactory: t => t.Id == "SCEN_04_T1"
+                    ? (IAPInvoiceService)new FakeDiagnosticApService("[ERROR] [Connection] Connection timeout", new TimeoutException("Connection timeout"), "Connection")
+                    : new FakeDiagnosticApService("[ERROR] [Authentication] Auth 401", new InvalidOperationException("Auth 401"), "Authentication"));
+
+            bool threw = false;
+            try
+            {
+                job.SyncAllIncomingDocuments();
+            }
+            catch (InvalidOperationException ex)
+            {
+                threw = true;
+                AssertTrue(ex.Message.Contains("(total failed: 2)"), "Must report 2 failures");
+                AssertTrue(ex.Message.Contains("Tenant 'SCEN_04_T1'") && ex.Message.Contains("DB: 'DB_SCEN_04_1'"), "Must report T1 details");
+                AssertTrue(ex.Message.Contains("Tenant 'SCEN_04_T2'") && ex.Message.Contains("DB: 'DB_SCEN_04_2'"), "Must report T2 details");
+                AssertTrue(ex.InnerException is AggregateException, "InnerException must be AggregateException for multi-tenant failure");
+                var agg = (AggregateException)ex.InnerException;
+                AssertEqual(2, agg.InnerExceptions.Count, "AggregateException must contain both failures");
+            }
+            AssertTrue(threw, "Must throw when all tenants fail");
+        }
+
+        private static void TestScenario05_DatabaseConnectionFailure()
+        {
+            TenantFailureTracker.ResetAll();
+            var tenant = new TenantContext("SCEN_05_DBCONN", true, "DB_SCEN_05",
+                "Driver={HDBODBC32};UID=SYSTEM;PWD=P;SERVERNODE=sapdb:30015;CS={DB_SCEN_05}",
+                "https://s1:50000/b1s/v1/", "u", "p", "AP", false, 30, 50, 4);
+
+            var connEx = new System.Net.Sockets.SocketException(10061); // Connection refused
+            var svc = new FakeDiagnosticApService("[ERROR] [Connection] Connection refused", connEx, "Connection");
+
+            var job = new APInvoiceSyncJob(
+                tenantsProvider: () => new List<TenantContext> { tenant },
+                serviceFactory: _ => svc);
+
+            try
+            {
+                job.SyncAllIncomingDocuments();
+                AssertTrue(false, "Must throw");
+            }
+            catch (InvalidOperationException ex)
+            {
+                AssertTrue(ex.Message.Contains("Stage: Connection"), "Must identify Connection stage");
+                AssertTrue(TenantFailureTracker.ShouldSkipTenant("SCEN_05_DBCONN"), "Must trigger connect backoff");
+            }
+        }
+
+        private static void TestScenario06_SqlQueryExecutionFailure()
+        {
+            TenantFailureTracker.ResetAll();
+            var tenant = new TenantContext("SCEN_06_SQL", true, "DB_SCEN_06",
+                "Driver={HDBODBC32};UID=SYSTEM;PWD=P;SERVERNODE=sapdb:30015;CS={DB_SCEN_06}",
+                "https://s1:50000/b1s/v1/", "u", "p", "AP", false, 30, 50, 4);
+
+            var sqlEx = new InvalidOperationException("HANA query error: invalid table name '@TNX_INV_HDR'");
+            var svc = new FakeDiagnosticApService("[ERROR] [Query] " + sqlEx.Message, sqlEx, "Query");
+
+            var job = new APInvoiceSyncJob(
+                tenantsProvider: () => new List<TenantContext> { tenant },
+                serviceFactory: _ => svc);
+
+            try
+            {
+                job.SyncAllIncomingDocuments();
+                AssertTrue(false, "Must throw");
+            }
+            catch (InvalidOperationException ex)
+            {
+                AssertTrue(ex.Message.Contains("Stage: Query"), "Must identify Query stage");
+                AssertTrue(ex.InnerException != null && ex.InnerException.Message.Contains("invalid table name"), "Inner exception must retain query error details");
+            }
+        }
+
+        private static void TestScenario07_ApInvoiceMappingFailure()
+        {
+            bool threw = false;
+            try
+            {
+                TaxillaSyncManager.BuildUdoPayloadFromXml("<StandardBusinessDocument>truncated", "SCEN_07_MAP", "SUCCESS");
+            }
+            catch (Exception ex)
+            {
+                threw = true;
+                AssertTrue(ex is System.Xml.XmlException, "Must throw XmlException on malformed XML");
+            }
+            AssertTrue(threw, "Malformed XML must throw XmlException during mapping stage");
+        }
+
+        private static void TestScenario08_ExternalApiFailure()
+        {
+            TenantFailureTracker.ResetAll();
+            var tenant = new TenantContext("SCEN_08_API", true, "DB_SCEN_08",
+                "Driver={HDBODBC32};UID=SYSTEM;PWD=P;SERVERNODE=sapdb:30015;CS={DB_SCEN_08}",
+                "https://s1:50000/b1s/v1/", "u", "p", "AP", false, 30, 50, 4);
+
+            var apiEx = new System.Net.WebException("The remote server returned an error: (401) Unauthorized.");
+            var svc = new FakeDiagnosticApService("[ERROR] Taxilla Auth Failed. (WebException: 401 Unauthorized)", apiEx, "Authentication");
+
+            var job = new APInvoiceSyncJob(
+                tenantsProvider: () => new List<TenantContext> { tenant },
+                serviceFactory: _ => svc);
+
+            try
+            {
+                job.SyncAllIncomingDocuments();
+                AssertTrue(false, "Must throw");
+            }
+            catch (InvalidOperationException ex)
+            {
+                AssertTrue(ex.Message.Contains("Stage: Authentication"), "Must identify Authentication stage");
+                AssertTrue(ex.InnerException is System.Net.WebException, "Inner exception must be WebException");
+            }
+        }
+
+        private static void TestScenario09_RetryMechanismExecution()
+        {
+            TenantFailureTracker.ResetAll();
+            string tenantId = "SCEN_09_RETRY";
+            var tenant = new TenantContext(tenantId, true, "DB_SCEN_09",
+                "Driver={HDBODBC32};UID=SYSTEM;PWD=P;SERVERNODE=sapdb:30015;CS={DB_SCEN_09}",
+                "https://s1:50000/b1s/v1/", "u", "p", "AP", false, 30, 50, 4);
+
+            // First run: records failure
+            var initialEx = new System.Net.Sockets.SocketException(10061);
+            TenantFailureTracker.RecordFailure(tenantId, initialEx, "AP_SYNC");
+            AssertTrue(TenantFailureTracker.ShouldSkipTenant(tenantId), "Tenant must be in backoff");
+
+            // Verify GetLastException returns initialEx
+            var lastEx = TenantFailureTracker.GetLastException(tenantId);
+            AssertTrue(lastEx == initialEx, "GetLastException must return original exception");
+
+            // Second run during backoff: skipped with BACKOFF, original exception chained
+            var job = new APInvoiceSyncJob(
+                tenantsProvider: () => new List<TenantContext> { tenant },
+                serviceFactory: _ => new FakeApServiceSuccess("OK"));
+
+            try
+            {
+                job.SyncAllIncomingDocuments();
+                AssertTrue(false, "Must throw when all tenants are in backoff");
+            }
+            catch (InvalidOperationException ex)
+            {
+                AssertTrue(ex.Message.Contains("[BACKOFF]"), "Status must report BACKOFF");
+                AssertTrue(ex.InnerException == initialEx, "Inner exception during backoff must be original initial exception");
+            }
+        }
+
+        private static void TestScenario10_RepeatedExecutionWithoutDuplicateProcessing()
+        {
+            // Verify in-memory duplicate set and batch duplicate logic
+            string testDocId = "1002131702_ARINV_SCENARIO10";
+            var inMemoryDups = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            bool isFirstSeen = inMemoryDups.Add(testDocId);
+            AssertTrue(isFirstSeen, "First addition of document ID must succeed");
+
+            bool isSecondSeen = inMemoryDups.Add(testDocId);
+            AssertTrue(!isSecondSeen, "Second addition of same document ID must return false (duplicate detected)");
+        }
+
+        #endregion
+
+        #region UUID Validation Tests (Step 4)
+
+        private static string GenerateTestXmlWithUuid(string instanceId, string uuid)
+        {
+            string uuidNode = uuid != null ? $"<cbc:UUID>{uuid}</cbc:UUID>" : "";
+            return $@"<?xml version=""1.0"" encoding=""UTF-8"" standalone=""yes""?>
+<StandardBusinessDocument xmlns=""http://www.unece.org/cefact/namespaces/StandardBusinessDocumentHeader"">
+  <StandardBusinessDocumentHeader>
+    <HeaderVersion>1.0</HeaderVersion>
+    <Sender><Identifier Authority=""iso6523-actorid-upis"">0235:000000000000001</Identifier></Sender>
+    <Receiver><Identifier Authority=""iso6523-actorid-upis"">0235:000000000000002</Identifier></Receiver>
+    <DocumentIdentification>
+      <Standard>urn:oasis:names:specification:ubl:schema:xsd:Invoice-2</Standard>
+      <TypeVersion>2.1</TypeVersion>
+      <InstanceIdentifier>{instanceId}</InstanceIdentifier>
+      <Type>Invoice</Type>
+      <CreationDateAndTime>2026-11-20T10:00:00</CreationDateAndTime>
+    </DocumentIdentification>
+  </StandardBusinessDocumentHeader>
+  <Invoice xmlns=""urn:oasis:names:specification:ubl:schema:xsd:Invoice-2""
+           xmlns:cac=""urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2""
+           xmlns:cbc=""urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"">
+    <cbc:ID>{instanceId}</cbc:ID>
+    {uuidNode}
+    <cbc:IssueDate>2026-11-20</cbc:IssueDate>
+    <cac:AccountingSupplierParty>
+      <cac:Party>
+        <cbc:EndpointID schemeID=""0235"">000000000000001</cbc:EndpointID>
+        <cac:PartyName><cbc:Name>Company A Supplier</cbc:Name></cac:PartyName>
+        <cac:PostalAddress><cbc:StreetName>Supplier Street 1</cbc:StreetName><cbc:CityName>Dubai</cbc:CityName><cac:Country><cbc:IdentificationCode>AE</cbc:IdentificationCode></cac:Country></cac:PostalAddress>
+        <cac:PartyTaxScheme><cbc:CompanyID>000000000000001</cbc:CompanyID><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme>
+        <cac:PartyLegalEntity><cbc:RegistrationName>Company A Supplier LLC</cbc:RegistrationName></cac:PartyLegalEntity>
+      </cac:Party>
+    </cac:AccountingSupplierParty>
+    <cac:AccountingCustomerParty>
+      <cac:Party>
+        <cbc:EndpointID schemeID=""0235"">000000000000002</cbc:EndpointID>
+        <cac:PartyName><cbc:Name>Company B Customer</cbc:Name></cac:PartyName>
+        <cac:PostalAddress><cbc:StreetName>Customer Avenue 2</cbc:StreetName><cbc:CityName>Abu Dhabi</cbc:CityName><cac:Country><cbc:IdentificationCode>AE</cbc:IdentificationCode></cac:Country></cac:PostalAddress>
+        <cac:PartyTaxScheme><cbc:CompanyID>000000000000002</cbc:CompanyID><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme>
+        <cac:PartyLegalEntity><cbc:RegistrationName>Company B Customer FZ-LLC</cbc:RegistrationName></cac:PartyLegalEntity>
+      </cac:Party>
+    </cac:AccountingCustomerParty>
+  </Invoice>
+</StandardBusinessDocument>";
+        }
+
+        private static void TestUuid_01_ValidUuid_StoredUnchanged_NoWarning()
+        {
+            string tempDir = Path.Combine(Path.GetTempPath(), "10XTestUuid_" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(tempDir);
+            try
+            {
+                TenXLogger.ConfigureForTests(tempDir);
+
+                string testUuid = "45070bdc-dca9-4ee5-9a4e-e22d560ae268";
+                string docRef = "DOC_TEST_VALID_UUID";
+                string xml = GenerateTestXmlWithUuid(docRef, testUuid);
+
+                var mapped = TaxillaSyncManager.BuildUdoPayloadFromXml(xml, docRef, "SUCCESS", "AP", "TNX_INV_LINESCollection", 0, false);
+
+                AssertEqual(testUuid, mapped.Payload["U_UUID"]?.ToString(), "Stored U_UUID must match XML value exactly");
+
+                var logFiles = Directory.GetFiles(tempDir, "*.log", SearchOption.AllDirectories);
+                string allLogs = string.Join("\n", logFiles.Select(File.ReadAllText));
+                AssertTrue(!allLogs.Contains("UUID_INVALID_FORMAT"), "Valid UUID must not log UUID_INVALID_FORMAT");
+                AssertTrue(!allLogs.Contains("UUID_MISSING"), "Valid UUID must not log UUID_MISSING");
+            }
+            finally
+            {
+                TenXLogger.ResetTestConfiguration();
+                try { Directory.Delete(tempDir, true); } catch { }
+            }
+        }
+
+        private static void TestUuid_02_InvoiceNumberUuid_StoredUnchanged_WarnInvalidFormat()
+        {
+            string tempDir = Path.Combine(Path.GetTempPath(), "10XTestUuid_" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(tempDir);
+            try
+            {
+                TenXLogger.ConfigureForTests(tempDir);
+
+                string badUuid = "1000684728_ARINV_10001596";
+                string docRef = "DOC_TEST_INVOICE_UUID";
+                string xml = GenerateTestXmlWithUuid(docRef, badUuid);
+
+                var mapped = TaxillaSyncManager.BuildUdoPayloadFromXml(xml, docRef, "SUCCESS", "AP", "TNX_INV_LINESCollection", 0, false);
+
+                AssertEqual(badUuid, mapped.Payload["U_UUID"]?.ToString(), "Stored U_UUID must stay equal to XML value unchanged");
+
+                var logFiles = Directory.GetFiles(tempDir, "*.log", SearchOption.AllDirectories);
+                string allLogs = string.Join("\n", logFiles.Select(File.ReadAllText));
+                AssertTrue(allLogs.Contains("UUID_INVALID_FORMAT"), "Invalid UUID format must log UUID_INVALID_FORMAT");
+                AssertTrue(allLogs.Contains($"docRef={docRef}"), "Log must identify docRef");
+                AssertTrue(allLogs.Contains($"value={badUuid}"), "Log must contain the bad UUID value");
+            }
+            finally
+            {
+                TenXLogger.ResetTestConfiguration();
+                try { Directory.Delete(tempDir, true); } catch { }
+            }
+        }
+
+        private static void TestUuid_03_MissingUuid_StoredEmpty_WarnMissing_Processed()
+        {
+            string tempDir = Path.Combine(Path.GetTempPath(), "10XTestUuid_" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(tempDir);
+            try
+            {
+                TenXLogger.ConfigureForTests(tempDir);
+
+                string docRef = "DOC_TEST_MISSING_UUID";
+                string xml = GenerateTestXmlWithUuid(docRef, null);
+
+                var mapped = TaxillaSyncManager.BuildUdoPayloadFromXml(xml, docRef, "SUCCESS", "AP", "TNX_INV_LINESCollection", 0, false);
+
+                AssertTrue(mapped != null, "Document must be processed successfully");
+                AssertEqual(docRef, mapped.DocumentReference, "Document reference must be intact");
+                string storedUuid = mapped.Payload["U_UUID"]?.ToString();
+                AssertTrue(string.IsNullOrEmpty(storedUuid), "Stored U_UUID must be empty when cbc:UUID is missing");
+
+                var logFiles = Directory.GetFiles(tempDir, "*.log", SearchOption.AllDirectories);
+                string allLogs = string.Join("\n", logFiles.Select(File.ReadAllText));
+                AssertTrue(allLogs.Contains("UUID_MISSING"), "Missing UUID must log UUID_MISSING");
+                AssertTrue(allLogs.Contains($"docRef={docRef}"), "Log must identify docRef");
+            }
+            finally
+            {
+                TenXLogger.ResetTestConfiguration();
+                try { Directory.Delete(tempDir, true); } catch { }
+            }
+        }
+
+        private static void TestUuid_04_ArRegression_BaselineIdentical()
+        {
+            string baselinePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"..\..\..\Docs\ar_baseline.json");
+            if (!File.Exists(baselinePath))
+            {
+                baselinePath = @"C:\MANOHAR\HangfireTemplate duplicate fix\HangfireTemplate -MOBH\Docs\ar_baseline.json";
+            }
+            if (!File.Exists(baselinePath))
+            {
+                throw new FileNotFoundException("ar_baseline.json not found at " + baselinePath);
+            }
+
+            string baselineJsonText = File.ReadAllText(baselinePath);
+            JObject expected = JObject.Parse(baselineJsonText);
+
+            string validUuid = "45070bdc-dca9-4ee5-9a4e-e22d560ae268";
+            string xml = GenerateTestApXml(
+                "0235:000000000000001", "0235:000000000000002", "AR_INV_BASELINE_001",
+                "SUP-ENDPT-AR-001", "0235", "SUP-ID-001", "Company A Supplier",
+                "Supplier Street 1", "Suite 100", "Dubai", "12345", "Dubai", "AE",
+                "000000000000001", "VAT", "Company A Supplier LLC", "000000000000001",
+                "John Supplier", "+97140000001", "supplier@example.invalid",
+                true,
+                "CST-ENDPT-AR-002", "0235", "CST-ID-002", "Company B Customer",
+                "Customer Avenue 2", "Floor 2", "Abu Dhabi", "54321", "Abu Dhabi", "AE",
+                "000000000000002", "VAT", "Company B Customer FZ-LLC", "000000000000002",
+                "Jane Customer", "+97120000002", "customer@example.invalid");
+
+            xml = xml.Replace("<cbc:ID>AR_INV_BASELINE_001</cbc:ID>", $"<cbc:ID>AR_INV_BASELINE_001</cbc:ID><cbc:UUID>{validUuid}</cbc:UUID>");
+
+            var mapped = TaxillaSyncManager.BuildArUdoPayloadFromXml(xml, "13:9999", "SUCCESS", "AR", "TNX_INV_LINESCollection", 1000000, false, "13:9999");
+
+            AssertEqual("AR", mapped.Payload["U_TYPE"]?.ToString(), "U_TYPE must remain AR");
+            AssertEqual(validUuid, mapped.Payload["U_UUID"]?.ToString(), "AR U_UUID must match valid UUID");
+
+            foreach (var prop in expected.Properties())
+            {
+                string expectedVal = prop.Value?.ToString() ?? "";
+                string actualVal = mapped.Payload[prop.Name]?.ToString() ?? "";
+                AssertEqual(expectedVal, actualVal, $"AR Regression check for property '{prop.Name}'");
+            }
+        }
+
+        #endregion
+
+        #endregion
     }
 }

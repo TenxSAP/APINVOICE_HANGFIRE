@@ -68,5 +68,35 @@
     "NextRetryUtc": "2026-11-14T21:05:59.3945484Z",
     "PermanentlyFailed": false,
     "LastError": "The 'cbc:TaxableAmount' start tag on line 1 position 4135 does not match the end tag of 'cbc:TaxAmount'. Line 1, position 4177."
+  },
+  "AR:13:28555": {
+    "DocumentId": "AR:13:28555",
+    "FlowTransactionId": null,
+    "AttemptCount": 1,
+    "FirstAttemptUtc": "2026-11-19T20:49:29.3922342Z",
+    "LastAttemptUtc": "2026-11-19T20:49:29.3922342Z",
+    "NextRetryUtc": "2026-11-19T20:54:29.3922342Z",
+    "PermanentlyFailed": false,
+    "LastError": "The 'cbc:TaxableAmount' start tag on line 1 position 4052 does not match the end tag of 'cbc:TaxAmount'. Line 1, position 4093."
+  },
+  "AR:13:28556": {
+    "DocumentId": "AR:13:28556",
+    "FlowTransactionId": null,
+    "AttemptCount": 1,
+    "FirstAttemptUtc": "2026-11-19T20:49:29.9380624Z",
+    "LastAttemptUtc": "2026-11-19T20:49:29.9380624Z",
+    "NextRetryUtc": "2026-11-19T20:54:29.9380624Z",
+    "PermanentlyFailed": false,
+    "LastError": "The 'cbc:TaxableAmount' start tag on line 1 position 4052 does not match the end tag of 'cbc:TaxAmount'. Line 1, position 4093."
+  },
+  "AR:13:28557": {
+    "DocumentId": "AR:13:28557",
+    "FlowTransactionId": null,
+    "AttemptCount": 1,
+    "FirstAttemptUtc": "2026-11-19T20:49:30.4332625Z",
+    "LastAttemptUtc": "2026-11-19T20:49:30.4332625Z",
+    "NextRetryUtc": "2026-11-19T20:54:30.4332625Z",
+    "PermanentlyFailed": false,
+    "LastError": "The 'cbc:TaxableAmount' start tag on line 1 position 4069 does not match the end tag of 'cbc:TaxAmount'. Line 1, position 4110."
   }
 }

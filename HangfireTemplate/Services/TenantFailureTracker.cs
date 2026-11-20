@@ -29,6 +29,16 @@ namespace HangfireTemplate.Services
         private static readonly ConcurrentDictionary<string, int> _repeatCount =
             new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
+        private static readonly ConcurrentDictionary<string, Exception> _lastException =
+            new ConcurrentDictionary<string, Exception>(StringComparer.OrdinalIgnoreCase);
+
+        public static Exception GetLastException(string tenantId)
+        {
+            if (string.IsNullOrWhiteSpace(tenantId)) return null;
+            _lastException.TryGetValue(tenantId, out Exception ex);
+            return ex;
+        }
+
         public static bool ShouldSkipTenant(string tenantId)
         {
             return ShouldSkipTenant(tenantId, out _);
@@ -68,6 +78,7 @@ namespace HangfireTemplate.Services
         {
             if (string.IsNullOrWhiteSpace(tenantId) || ex == null) return;
 
+            _lastException[tenantId] = ex;
             string msg = ex.Message ?? string.Empty;
 
             // Check if connection, DNS, or driver failure
@@ -119,6 +130,7 @@ namespace HangfireTemplate.Services
             _lastErrorMessage.TryRemove(tenantId, out _);
             _firstOccurrenceUtc.TryRemove(tenantId, out _);
             _repeatCount.TryRemove(tenantId, out _);
+            _lastException.TryRemove(tenantId, out _);
         }
 
         public static int GetRepeatCount(string tenantId)
@@ -138,6 +150,7 @@ namespace HangfireTemplate.Services
             _lastErrorMessage.Clear();
             _firstOccurrenceUtc.Clear();
             _repeatCount.Clear();
+            _lastException.Clear();
         }
 
         public static bool IsConnectDnsOrDriverFailure(Exception ex)

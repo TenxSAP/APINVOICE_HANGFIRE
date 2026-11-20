@@ -161,6 +161,9 @@
         <footer class="text-muted text-center pb-4">
             <p class="mb-1">&copy; @DateTime.Now.Year - Hangfire Real-World Production Template with SQL Server Storage (Web.config)</p>
             <small>Integrated with Hangfire 1.8 &middot; ASP.NET MVC 5 &middot; OWIN &middot; Microsoft SQL Server</small>
+            <div class="mt-2 text-secondary" style="font-size: 0.78rem;">
+                <span class="badge bg-secondary">BUILD_INFO</span> version=@typeof(HangfireTemplate.MvcApplication).Assembly.GetName().Version built=@System.IO.File.GetLastWriteTime(typeof(HangfireTemplate.MvcApplication).Assembly.Location).ToString("yyyy-MM-dd HH:mm:ss") apPartyMode=@HangfireTemplate.Services.TaxillaSyncManager.APPartyMode
+            </div>
         </footer>
     </div>
 

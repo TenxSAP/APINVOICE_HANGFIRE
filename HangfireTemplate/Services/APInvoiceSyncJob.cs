@@ -45,6 +45,8 @@ namespace HangfireTemplate.Services
             public string Status { get; set; }
             public long DurationMs { get; set; }
             public string Message { get; set; }
+            public Exception Exception { get; set; }
+            public string Stage { get; set; }
         }
 
         [DisableConcurrentExecution(timeoutInSeconds: 0)]
@@ -155,6 +157,7 @@ namespace HangfireTemplate.Services
                             TenantId = tenant.Id,
                             CompanyDb = tenant.CompanyDb,
                             Status = "NOT READY",
+                            Stage = "Readiness",
                             DurationMs = 0,
                             Message = tenant.NotReadyReason ?? "Tenant configuration missing or invalid"
                         });
@@ -177,6 +180,7 @@ namespace HangfireTemplate.Services
                                 TenantId = rem.Id,
                                 CompanyDb = rem.CompanyDb,
                                 Status = "NOT REACHED",
+                                Stage = "Deadline",
                                 DurationMs = 0,
                                 Message = $"Cycle budget of {cycleBudgetSeconds}s reached before tenant could execute."
                             });
@@ -193,6 +197,7 @@ namespace HangfireTemplate.Services
                             TenantId = tenant.Id,
                             CompanyDb = tenant.CompanyDb,
                             Status = "NOT CONFIGURED",
+                            Stage = "Configuration",
                             DurationMs = 0,
                             Message = "Tenant contains placeholder credentials ('CHANGE_ME')"
                         });
@@ -210,6 +215,7 @@ namespace HangfireTemplate.Services
                             TenantId = tenant.Id,
                             CompanyDb = tenant.CompanyDb,
                             Status = "PAUSED",
+                            Stage = "Control",
                             DurationMs = 0,
                             Message = "Tenant sync paused by administrator"
                         });
@@ -219,12 +225,15 @@ namespace HangfireTemplate.Services
 
                     if (TenantFailureTracker.ShouldSkipTenant(tenant.Id, out string skipMessage))
                     {
+                        Exception backoffEx = TenantFailureTracker.GetLastException(tenant.Id);
                         TenXLogger.Warn("Hangfire", tenant.Id, "-", "-", "TENANT_BACKOFF_SKIP", $"Tenant '{tenant.Id}' {skipMessage}");
                         summaries.Add(new TenantExecutionSummary
                         {
                             TenantId = tenant.Id,
                             CompanyDb = tenant.CompanyDb,
                             Status = "BACKOFF",
+                            Stage = "Backoff",
+                            Exception = backoffEx,
                             DurationMs = 0,
                             Message = skipMessage
                         });
@@ -235,8 +244,12 @@ namespace HangfireTemplate.Services
                     var tSw = Stopwatch.StartNew();
                     string status = "UNKNOWN";
                     string message = "";
+                    string summaryStage = null;
+                    Exception summaryEx = null;
 
                     TenantContext.Current = tenant;
+                    TenXLogger.Info("Hangfire", tenant.Id, "-", "-", "TENANT_START",
+                        $"[DATABASE: {tenant.SafeDb}] [TENANT: {tenant.Id}] Starting AP sync processing.");
                     TenXLogger.Info("Hangfire", tenant.Id, "-", "-", "AP_PARTY_MODE", $"AP_PARTY_MODE tenant={tenant.Id} mode=no_swap");
                     try
                     {
@@ -260,25 +273,40 @@ namespace HangfireTemplate.Services
                                 tSw.Stop();
 
                                 message = result;
+
+                                Exception tenantEx = null;
+                                string diagStage = null;
+                                if (service is IDiagnosticAPInvoiceService diagService)
+                                {
+                                    tenantEx = diagService.LastException;
+                                    diagStage = diagService.LastFailureStage;
+                                }
+
                                 if (cts.IsCancellationRequested)
                                 {
                                     status = "TIMEOUT";
+                                    summaryStage = "Timeout";
                                     message = $"TENANT_TIMEOUT tenant={tenant.Id} - Exceeded timeout cap of {effectiveTimeoutSec}s (remaining cycle budget: {remainingBudgetSec}s); current document completed and sync stopped cooperatively. " + result;
                                     TenXLogger.Warn("Hangfire", tenant.Id, "-", "-", "TENANT_TIMEOUT", message);
-                                    TenantFailureTracker.RecordFailure(tenant.Id, new TimeoutException(message), "AP_SYNC");
+                                    summaryEx = new TimeoutException(message);
+                                    TenantFailureTracker.RecordFailure(tenant.Id, summaryEx, "AP_SYNC");
                                 }
                                 else if (result != null && result.StartsWith("[ERROR]", StringComparison.OrdinalIgnoreCase))
                                 {
                                     status = "ERROR";
-                                    TenantFailureTracker.RecordFailure(tenant.Id, new Exception(result), "AP_SYNC");
+                                    summaryStage = diagStage ?? "SyncExecution";
+                                    summaryEx = tenantEx ?? new Exception(result);
+                                    TenantFailureTracker.RecordFailure(tenant.Id, summaryEx, "AP_SYNC");
                                 }
                                 else if (result != null && result.StartsWith("[SKIPPED]", StringComparison.OrdinalIgnoreCase))
                                 {
                                     status = "SKIPPED";
+                                    summaryStage = diagStage;
                                 }
                                 else if (result != null && result.StartsWith("[WARNING]", StringComparison.OrdinalIgnoreCase))
                                 {
                                     status = "WARNING";
+                                    summaryStage = diagStage;
                                 }
                                 else
                                 {
@@ -292,6 +320,8 @@ namespace HangfireTemplate.Services
                     {
                         tSw.Stop();
                         status = "TIMEOUT";
+                        summaryStage = "Timeout";
+                        summaryEx = oce;
                         message = $"TENANT_TIMEOUT tenant={tenant.Id} - Operation timed out/canceled cooperatively: {oce.Message}";
                         TenXLogger.Warn("Hangfire", tenant.Id, "-", "-", "TENANT_TIMEOUT", message);
                         TenantFailureTracker.RecordFailure(tenant.Id, oce, "AP_SYNC");
@@ -300,7 +330,9 @@ namespace HangfireTemplate.Services
                     {
                         tSw.Stop();
                         status = "ERROR";
+                        summaryStage = "SyncExecution";
                         Exception inner = ae.Flatten().InnerException ?? ae;
+                        summaryEx = inner;
                         message = inner.Message;
                         TenantFailureTracker.RecordFailure(tenant.Id, inner, "AP_SYNC");
                     }
@@ -308,6 +340,8 @@ namespace HangfireTemplate.Services
                     {
                         tSw.Stop();
                         status = "ERROR";
+                        summaryStage = "SyncExecution";
+                        summaryEx = ex;
                         message = ex.Message;
                         TenantFailureTracker.RecordFailure(tenant.Id, ex, "AP_SYNC");
                     }
@@ -323,8 +357,13 @@ namespace HangfireTemplate.Services
                         CompanyDb = tenant.CompanyDb,
                         Status = status,
                         DurationMs = tSw.ElapsedMilliseconds,
+                        Stage = summaryStage,
+                        Exception = summaryEx,
                         Message = message
                     });
+
+                    TenXLogger.Info("Hangfire", tenant.Id, "-", "-", "TENANT_END",
+                        $"[DATABASE: {tenant.SafeDb}] [TENANT: {tenant.Id}] Finished AP sync processing. Status: {status}, Stage: {summaryStage ?? "-"}, Duration: {tSw.ElapsedMilliseconds}ms, Message: {message}");
 
                     // Record run history for SyncControl status view
                     TenantRunHistoryTracker.RecordRun(tenant.Id, "AP", status, tSw.ElapsedMilliseconds, message);
@@ -394,13 +433,41 @@ namespace HangfireTemplate.Services
 
             if (!hasSuccess && allFailed)
             {
-                int totalFailures = activeSummaries.Count(s => 
+                var failedSummaries = activeSummaries.Where(s => 
                     s.Status == "ERROR" || 
                     s.Status == "FAILED" || 
                     s.Status == "TIMEOUT" || 
                     s.Status == "BACKOFF" || 
-                    s.Status == "NOT CONFIGURED");
-                throw new InvalidOperationException($"AP sync cycle failed: Every enabled tenant failed in this cycle (total failed: {totalFailures}).");
+                    s.Status == "NOT CONFIGURED").ToList();
+
+                int totalFailures = failedSummaries.Count;
+
+                var sb = new StringBuilder();
+                sb.AppendLine($"AP sync cycle failed: Every enabled tenant failed in this cycle (total failed: {totalFailures}).");
+                sb.AppendLine("Tenant Failure Details:");
+                foreach (var s in failedSummaries)
+                {
+                    string stagePart = !string.IsNullOrWhiteSpace(s.Stage) ? $" | Stage: {s.Stage}" : "";
+                    string exPart = s.Exception != null 
+                        ? $" | Exception: {s.Exception.GetType().FullName}: {s.Exception.Message}" 
+                        : "";
+                    sb.AppendLine($"  - Tenant '{s.TenantId}' (DB: '{s.CompanyDb}'{stagePart}) [{s.Status}]: {s.Message}{exPart}");
+                }
+                string detailedMessage = sb.ToString().TrimEnd();
+
+                var failedExceptions = failedSummaries
+                    .Where(s => s.Exception != null)
+                    .Select(s => s.Exception)
+                    .ToList();
+
+                Exception inner = failedExceptions.Count == 1 
+                    ? failedExceptions[0] 
+                    : (failedExceptions.Count > 1 
+                        ? new AggregateException("Multiple tenant failures occurred in this cycle.", failedExceptions) 
+                        : null);
+
+                TenXLogger.Error("Hangfire", "-", "-", "-", "CYCLE_FAILED", detailedMessage, inner);
+                throw new InvalidOperationException(detailedMessage, inner);
             }
         }
 

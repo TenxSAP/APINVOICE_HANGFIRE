@@ -472,6 +472,10 @@ namespace HangfireTemplate
                     "STARTUP",
                     $"Hangfire server started | serverName={serverName} | dbTag={dbTag} | {siteInfo} | workers={serverOptions.WorkerCount} | queues={queues} | recurringJob={RecurringJobId} ({apSchedule}, paused={isPaused}) | arJob={ArRecurringJobId} ({arSchedule}) | logRoot={TenXLogger.GetEffectiveLogRoot()} | retentionDays={TenXLogger.GetRetentionDays()} | version={appVersion} | buildUtc={buildDateUtc}");
 
+                string buildInfoMsg = $"BUILD_INFO version={appVersion} built={buildDateUtc} apPartyMode={TaxillaSyncManager.APPartyMode}";
+                TenXLogger.Info("Hangfire", "-", "-", "-", "BUILD_INFO", buildInfoMsg);
+                TenXLogger.Info("Hangfire", "-", "-", "-", "AP_PARTY_MODE", $"AP_PARTY_MODE apPartyMode={TaxillaSyncManager.APPartyMode}");
+
                 // Start periodic 1-hour heartbeat logging
                 StartHeartbeatTimer();
             }
