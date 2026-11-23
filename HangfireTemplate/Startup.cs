@@ -381,10 +381,11 @@ namespace HangfireTemplate
                         }
                         catch { }
 
-                        // HANA Driver & Bitness Check + Host DNS Check
+                        // HANA Driver & Bitness Check + Host DNS Check + Startup Connection Self-Test
                         try
                         {
                             HanaConnectionFactory.LogStartupBitnessAndDriverChecks(loadedTenants);
+                            HanaConnectionFactory.RunStartupTenantSelfTest(loadedTenants);
                         }
                         catch { }
 

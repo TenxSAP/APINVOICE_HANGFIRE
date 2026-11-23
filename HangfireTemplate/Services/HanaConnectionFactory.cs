@@ -3,8 +3,11 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Data;
 using System.Data.Odbc;
+using System.Diagnostics;
 using System.Linq;
 using System.Net;
+using System.Net.Sockets;
+using System.Security.Principal;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using HangfireTemplate.Config;
@@ -23,6 +26,9 @@ namespace HangfireTemplate.Services
 
         private static readonly ConcurrentDictionary<string, bool> _autoMatchLogged =
             new ConcurrentDictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+
+        private static readonly ConcurrentDictionary<string, DateTime> _lastTenantNotReadyLogged =
+            new ConcurrentDictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>
         /// Reads the installed ODBC driver names from the registry for the specified process bitness
@@ -517,6 +523,219 @@ namespace HangfireTemplate.Services
                 TenXLogger.Warn("HanaDns", tenantId, "-", "-", "DNS_FAIL",
                     $"DNS resolution for tenant '{tenantId}' host '{host}' failed: {ex.Message}");
             }
+        }
+
+        /// <summary>
+        /// Checks whether a TENANT_NOT_READY log should be emitted for the tenant based on rate limiting (default 1 minute).
+        /// </summary>
+        public static bool ShouldLogTenantNotReady(string tenantId, TimeSpan? throttleWindow = null)
+        {
+            if (string.IsNullOrWhiteSpace(tenantId)) return true;
+            TimeSpan window = throttleWindow ?? TimeSpan.FromMinutes(1);
+            DateTime now = DateTime.UtcNow;
+
+            if (_lastTenantNotReadyLogged.TryGetValue(tenantId, out DateTime lastLogged))
+            {
+                if (now - lastLogged < window)
+                {
+                    return false;
+                }
+            }
+
+            _lastTenantNotReadyLogged[tenantId] = now;
+            return true;
+        }
+
+        /// <summary>
+        /// Resets the rate limiting dictionary for testing.
+        /// </summary>
+        public static void ResetTenantNotReadyThrottleForTesting()
+        {
+            _lastTenantNotReadyLogged.Clear();
+        }
+
+        /// <summary>
+        /// Tests a TCP socket connection to host:port with a timeout to separate network/firewall issues from driver issues.
+        /// </summary>
+        public static string TestTcpConnection(string host, int port, int timeoutMs = 2000)
+        {
+            if (string.IsNullOrWhiteSpace(host) || IsExampleHost(host))
+            {
+                return "SKIPPED (host is empty or example host)";
+            }
+
+            var sw = Stopwatch.StartNew();
+            try
+            {
+                using (var client = new TcpClient())
+                {
+                    var result = client.BeginConnect(host, port, null, null);
+                    bool success = result.AsyncWaitHandle.WaitOne(timeoutMs);
+                    sw.Stop();
+                    if (!success)
+                    {
+                        client.Close();
+                        return $"FAIL (timed out after {timeoutMs}ms)";
+                    }
+                    client.EndConnect(result);
+                    return $"OK ({sw.ElapsedMilliseconds}ms)";
+                }
+            }
+            catch (Exception ex)
+            {
+                sw.Stop();
+                return $"FAIL ({ex.Message} after {sw.ElapsedMilliseconds}ms)";
+            }
+        }
+
+        private static bool IsExampleHost(string host)
+        {
+            if (string.IsNullOrWhiteSpace(host)) return true;
+            string trimmed = host.Trim();
+            return string.Equals(trimmed, "example.com", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(trimmed, "example.invalid", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(trimmed, "your-host", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(trimmed, "your-server", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(trimmed, "sample-host", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(trimmed, "example", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// Builds comprehensive connection diagnostics capturing:
+        /// 1) Raw exception type, message, inner exception
+        /// 2) ODBC SQLSTATE and native error code if OdbcException
+        /// 3) Environment.Is64BitProcess
+        /// 4) Configured and effective driver name
+        /// 5) Installed ODBC drivers in registry for current and opposite bitness
+        /// 6) AppPool identity (user name)
+        /// 7) TCP connect test to host:port
+        /// 8) Masked connection string (passwords [REDACTED])
+        /// </summary>
+        public static string BuildConnectionDiagnostics(
+            string tenantId,
+            string companyDb,
+            string connectionString,
+            Exception ex = null,
+            string extraReason = null)
+        {
+            var parts = new List<string>();
+
+            // 1. Extra reason or failure summary
+            if (!string.IsNullOrWhiteSpace(extraReason))
+            {
+                parts.Add($"failureReason=\"{extraReason}\"");
+            }
+
+            // 2. Exception details
+            if (ex != null)
+            {
+                parts.Add($"exceptionType=\"{ex.GetType().FullName}\"");
+                parts.Add($"exceptionMessage=\"{ex.Message?.Replace("\"", "'")}\"");
+                if (ex.InnerException != null)
+                {
+                    parts.Add($"innerException=\"{ex.InnerException.GetType().FullName}: {ex.InnerException.Message?.Replace("\"", "'")}\"");
+                }
+
+                if (ex is OdbcException odbcEx && odbcEx.Errors != null && odbcEx.Errors.Count > 0)
+                {
+                    var odbcList = new List<string>();
+                    foreach (OdbcError err in odbcEx.Errors)
+                    {
+                        odbcList.Add($"[SQLSTATE={err.SQLState}, NativeError={err.NativeError}, Msg={err.Message?.Replace("\"", "'")}]");
+                    }
+                    parts.Add($"odbcErrors=\"{string.Join("; ", odbcList)}\"");
+                }
+            }
+            else
+            {
+                parts.Add("exception=\"None\"");
+            }
+
+            // 3. Process Architecture & AppPool identity
+            bool is64 = Environment.Is64BitProcess;
+            parts.Add($"processBitness=\"{(is64 ? "64-bit" : "32-bit")}\"");
+
+            string appPoolUser = "Unknown";
+            try
+            {
+                appPoolUser = WindowsIdentity.GetCurrent()?.Name ?? Environment.UserName;
+            }
+            catch
+            {
+                appPoolUser = Environment.UserName;
+            }
+            parts.Add($"appPoolUser=\"{appPoolUser}\"");
+
+            // 4. Requested & Effective Driver
+            string conn = connectionString ?? string.Empty;
+            bool isOdbc = IsOdbc(conn);
+            string configuredDriver = isOdbc ? ParseDriverName(conn) : "Sap.Data.Hana";
+            parts.Add($"configuredDriver=\"{configuredDriver}\"");
+
+            var installedCurrent = GetInstalledOdbcDrivers(is64);
+            var installedOpposite = GetInstalledOdbcDrivers(!is64);
+            string effectiveDriver = isOdbc ? ResolveEffectiveDriver(configuredDriver, is64, installedCurrent) : configuredDriver;
+            parts.Add($"effectiveDriver=\"{effectiveDriver}\"");
+            parts.Add($"installedDrivers=[{string.Join(", ", installedCurrent)}]");
+            parts.Add($"installedOppositeBitnessDrivers=[{string.Join(", ", installedOpposite)}]");
+
+            // 5. Host & Port TCP Socket Test
+            ParseServerHost(conn, out string host, out int port);
+            parts.Add($"hostPort=\"{host}:{port}\"");
+            string tcpResult = TestTcpConnection(host, port, 2000);
+            parts.Add($"tcpTest=\"{tcpResult}\"");
+
+            // 6. Schema check
+            string schema = ParseSchema(conn);
+            parts.Add($"parsedSchema=\"{schema}\"");
+            parts.Add($"configuredCompanyDb=\"{companyDb ?? string.Empty}\"");
+
+            // 7. Masked Connection
+            parts.Add($"connection=\"{Mask(conn)}\"");
+
+            return string.Join(" | ", parts);
+        }
+
+        /// <summary>
+        /// One-time startup self-test of enabled tenant connections, logged with detailed diagnostics.
+        /// </summary>
+        public static void RunStartupTenantSelfTest(IEnumerable<TenantContext> tenants)
+        {
+            if (tenants == null) return;
+            var enabledTenants = tenants.Where(t => t != null && t.Enabled && !t.HasPlaceholderCredentials).ToList();
+            if (enabledTenants.Count == 0) return;
+
+            Task.Run(() =>
+            {
+                foreach (var t in enabledTenants)
+                {
+                    try
+                    {
+                        ParseServerHost(t.HanaConnection, out string host, out int port);
+                        string tcpRes = TestTcpConnection(host, port, 2000);
+
+                        using (var conn = CreateConnection(t.HanaConnection))
+                        {
+                            conn.Open();
+                            string currentSchema = null;
+                            using (var cmd = conn.CreateCommand())
+                            {
+                                cmd.CommandText = "SELECT CURRENT_SCHEMA FROM DUMMY";
+                                currentSchema = cmd.ExecuteScalar()?.ToString()?.Trim();
+                            }
+
+                            TenXLogger.Info("HanaSelfTest", t.Id, "-", "-", "SELF_TEST_PASS",
+                                $"Startup self-test PASS for tenant '{t.Id}': DB='{t.CompanyDb}', CURRENT_SCHEMA='{currentSchema}', TCP='{tcpRes}'");
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        string diag = BuildConnectionDiagnostics(t.Id, t.CompanyDb, t.HanaConnection, ex, "startup_self_test_failed");
+                        TenXLogger.Error("HanaSelfTest", t.Id, "-", "-", "SELF_TEST_FAIL",
+                            $"Startup self-test FAIL for tenant '{t.Id}': {ex.Message} | {diag}", ex);
+                    }
+                }
+            });
         }
     }
 }

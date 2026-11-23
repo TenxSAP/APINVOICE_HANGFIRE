@@ -470,6 +470,138 @@ namespace HangfireTemplate.Controllers
             return RedirectToAction("Index");
         }
 
+        // GET: /Home/TenantCheck (Lightweight diagnostic endpoint to test tenant connectivity and configuration)
+        [HttpGet]
+        public ActionResult TenantCheck(string tenant = null, Func<Config.TenantsSection> sectionProvider = null)
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("================================================================================");
+            sb.AppendLine("           SAP HANA MULTI-TENANT DIAGNOSTIC & CONNECTIVITY CHECK                ");
+            sb.AppendLine("================================================================================");
+            sb.AppendLine($"Timestamp (UTC) : {DateTime.UtcNow:yyyy-MM-dd HH:mm:ss} UTC");
+            sb.AppendLine($"Process Bitness : {(Environment.Is64BitProcess ? "64-bit" : "32-bit")}");
+            sb.AppendLine($"AppPool Identity: {System.Security.Principal.WindowsIdentity.GetCurrent()?.Name ?? Environment.UserName}");
+            sb.AppendLine($"Machine Name    : {Environment.MachineName}");
+            sb.AppendLine();
+
+            var drivers64 = Services.HanaConnectionFactory.GetInstalledOdbcDrivers(true);
+            var drivers32 = Services.HanaConnectionFactory.GetInstalledOdbcDrivers(false);
+            sb.AppendLine("Installed ODBC Drivers (64-bit): " + (drivers64.Count > 0 ? string.Join(", ", drivers64) : "None found"));
+            sb.AppendLine("Installed ODBC Drivers (32-bit): " + (drivers32.Count > 0 ? string.Join(", ", drivers32) : "None found"));
+            sb.AppendLine();
+
+            var allTenants = Config.TenantRegistry.LoadAllTenants(sectionProvider: sectionProvider);
+            var targets = allTenants.AsEnumerable();
+            if (!string.IsNullOrWhiteSpace(tenant))
+            {
+                targets = targets.Where(t => string.Equals(t.Id, tenant.Trim(), StringComparison.OrdinalIgnoreCase));
+            }
+
+            var targetList = targets.ToList();
+            if (targetList.Count == 0)
+            {
+                sb.AppendLine($"[WARN] No tenant found matching filter: '{(tenant ?? "ALL")}'");
+                return Content(sb.ToString(), "text/plain");
+            }
+
+            foreach (var t in targetList)
+            {
+                sb.AppendLine("--------------------------------------------------------------------------------");
+                sb.AppendLine($"TENANT ID: {t.Id} (Enabled: {t.Enabled}, CompanyDb: {t.CompanyDb})");
+                sb.AppendLine($"HANA Source: {t.HanaConnectionSource}");
+                sb.AppendLine($"Connection : {Services.HanaConnectionFactory.Mask(t.HanaConnection)}");
+
+                if (!t.Enabled)
+                {
+                    sb.AppendLine("STATUS: [SKIPPED] Tenant is disabled in tenants.config.");
+                    sb.AppendLine();
+                    continue;
+                }
+
+                // Check configuration validity
+                if (!t.IsReady)
+                {
+                    sb.AppendLine($"CONFIG CHECK: [FAIL] notReadyReason = {t.NotReadyReason}");
+                    string parsedSchema = Services.HanaConnectionFactory.ParseSchema(t.HanaConnection);
+                    if (!string.Equals(parsedSchema, t.CompanyDb, StringComparison.OrdinalIgnoreCase))
+                    {
+                        sb.AppendLine($"  -> SCHEMA MISMATCH: Connection string CS='{parsedSchema}' != companyDb='{t.CompanyDb}'. They MUST match!");
+                    }
+                }
+                else
+                {
+                    sb.AppendLine("CONFIG CHECK: [PASS] Configuration is valid.");
+                }
+
+                // TCP connectivity test
+                Services.HanaConnectionFactory.ParseServerHost(t.HanaConnection, out string host, out int port);
+                string tcpResult = Services.HanaConnectionFactory.TestTcpConnection(host, port, 2000);
+                sb.AppendLine($"TCP SOCKET  : Host '{host}:{port}' -> {tcpResult}");
+
+                // Driver check
+                bool isOdbc = Services.HanaConnectionFactory.IsOdbc(t.HanaConnection);
+                if (isOdbc)
+                {
+                    string cfgDriver = Services.HanaConnectionFactory.ParseDriverName(t.HanaConnection);
+                    var installed = Services.HanaConnectionFactory.GetInstalledOdbcDrivers(Environment.Is64BitProcess);
+                    string effDriver = Services.HanaConnectionFactory.ResolveEffectiveDriver(cfgDriver, Environment.Is64BitProcess, installed);
+                    bool match = installed.Any(d => string.Equals(d, effDriver, StringComparison.OrdinalIgnoreCase));
+                    sb.AppendLine($"ODBC DRIVER : Configured='{cfgDriver}', Effective='{effDriver}' (Installed in {(Environment.Is64BitProcess ? "64" : "32")}-bit: {match})");
+                    if (!match)
+                    {
+                        sb.AppendLine($"  -> DRIVER ERROR: Neither '{cfgDriver}' nor '{effDriver}' is registered in {(Environment.Is64BitProcess ? "64-bit" : "32-bit")} ODBC Drivers registry!");
+                        if (Environment.Is64BitProcess)
+                        {
+                            sb.AppendLine("  -> RESOLUTION: Enable 32-bit applications on the IIS Application Pool, or install 64-bit SAP HANA Client (HDBODBC).");
+                        }
+                    }
+                }
+
+                // HANA Open test
+                try
+                {
+                    using (var conn = Services.HanaConnectionFactory.CreateConnection(t.HanaConnection))
+                    {
+                        conn.Open();
+                        string actualSchema = null;
+                        using (var cmd = conn.CreateCommand())
+                        {
+                            cmd.CommandText = "SELECT CURRENT_SCHEMA FROM DUMMY";
+                            actualSchema = cmd.ExecuteScalar()?.ToString()?.Trim();
+                        }
+                        sb.AppendLine($"HANA CONNECT: [PASS] Connected successfully! CURRENT_SCHEMA = '{actualSchema}'");
+                        if (!string.Equals(actualSchema, t.CompanyDb, StringComparison.OrdinalIgnoreCase))
+                        {
+                            sb.AppendLine($"  -> WARNING: Connected CURRENT_SCHEMA ('{actualSchema}') != configured companyDb ('{t.CompanyDb}')!");
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    sb.AppendLine($"HANA CONNECT: [FAIL] {ex.GetType().FullName}: {ex.Message}");
+                    if (ex is System.Data.Odbc.OdbcException odbcEx && odbcEx.Errors != null)
+                    {
+                        foreach (System.Data.Odbc.OdbcError err in odbcEx.Errors)
+                        {
+                            sb.AppendLine($"  -> ODBC Error: SQLSTATE={err.SQLState}, NativeError={err.NativeError}, Message={err.Message}");
+                        }
+                    }
+                    if (ex.InnerException != null)
+                    {
+                        sb.AppendLine($"  -> Inner: {ex.InnerException.GetType().FullName}: {ex.InnerException.Message}");
+                    }
+                }
+
+                sb.AppendLine();
+            }
+
+            sb.AppendLine("================================================================================");
+            sb.AppendLine("END OF DIAGNOSTIC REPORT");
+            sb.AppendLine("================================================================================");
+
+            return Content(sb.ToString(), "text/plain");
+        }
+
         private bool FileExists(string path)
         {
             return System.IO.File.Exists(path);

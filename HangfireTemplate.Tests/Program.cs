@@ -170,7 +170,8 @@ namespace HangfireTemplate.Tests
                 ("Uuid_01_ValidUuid_StoredUnchanged_NoWarning", TestUuid_01_ValidUuid_StoredUnchanged_NoWarning),
                 ("Uuid_02_InvoiceNumberUuid_StoredUnchanged_WarnInvalidFormat", TestUuid_02_InvoiceNumberUuid_StoredUnchanged_WarnInvalidFormat),
                 ("Uuid_03_MissingUuid_StoredEmpty_WarnMissing_Processed", TestUuid_03_MissingUuid_StoredEmpty_WarnMissing_Processed),
-                ("Uuid_04_ArRegression_BaselineIdentical", TestUuid_04_ArRegression_BaselineIdentical)
+                ("Uuid_04_ArRegression_BaselineIdentical", TestUuid_04_ArRegression_BaselineIdentical),
+                ("TenantHanaConnection_DiagnosticsAndThrottling", TestTenantHanaConnection_DiagnosticsAndThrottling)
             };
 
             int passed = 0;
@@ -5538,6 +5539,69 @@ namespace HangfireTemplate.Tests
                 string actualVal = mapped.Payload[prop.Name]?.ToString() ?? "";
                 AssertEqual(expectedVal, actualVal, $"AR Regression check for property '{prop.Name}'");
             }
+        }
+
+        private static void TestTenantHanaConnection_DiagnosticsAndThrottling()
+        {
+            HanaConnectionFactory.ResetTenantNotReadyThrottleForTesting();
+
+            // 1. Diagnostics formatting and password masking
+            string rawConn = "Driver={HDBODBC32};UID=SYSTEM;PWD=SuperSecretPassword123!;SERVERNODE=192.168.1.7:30015;CS=ZZ_TEST;";
+            string diag = HanaConnectionFactory.BuildConnectionDiagnostics(
+                "SAMPLE1",
+                "ECCF_TESTLIVENEW",
+                rawConn,
+                new InvalidOperationException("Simulation of connection failure"),
+                "schema_mismatch: CS=ZZ_TEST != companyDb=ECCF_TESTLIVENEW");
+
+            AssertTrue(!diag.Contains("SuperSecretPassword123!"), "Password must NEVER appear in connection diagnostics");
+            AssertTrue(diag.Contains("[REDACTED]"), "Password must be masked as [REDACTED]");
+            AssertTrue(diag.Contains("processBitness="), "Must contain processBitness");
+            AssertTrue(diag.Contains("configuredDriver="), "Must contain configuredDriver");
+            AssertTrue(diag.Contains("effectiveDriver="), "Must contain effectiveDriver");
+            AssertTrue(diag.Contains("installedDrivers="), "Must contain installedDrivers");
+            AssertTrue(diag.Contains("appPoolUser="), "Must contain appPoolUser");
+            AssertTrue(diag.Contains("tcpTest="), "Must contain tcpTest");
+            AssertTrue(diag.Contains("exceptionType=\"System.InvalidOperationException\""), "Must contain exception type");
+            AssertTrue(diag.Contains("Simulation of connection failure"), "Must contain exception message");
+
+            // 2. Throttling of TENANT_NOT_READY logs
+            bool log1 = HanaConnectionFactory.ShouldLogTenantNotReady("SAMPLE1");
+            AssertTrue(log1, "First log for SAMPLE1 must be allowed");
+            bool log2 = HanaConnectionFactory.ShouldLogTenantNotReady("SAMPLE1");
+            AssertTrue(!log2, "Immediate repeat log for SAMPLE1 must be throttled");
+            bool log3 = HanaConnectionFactory.ShouldLogTenantNotReady("SAMPLE2");
+            AssertTrue(log3, "Log for a different tenant SAMPLE2 must be allowed");
+
+            // 3. Schema mismatch detection in ValidateTenantConfig
+            var tenantMismatch = new TenantElement
+            {
+                Id = "SAMPLE1",
+                Enabled = true,
+                CompanyDb = "ECCF_TESTLIVENEW",
+                HanaConnection = rawConn,
+                ServiceLayerUrl = "https://192.168.1.7:50000/b1s/v1/",
+                SapUser = "manager",
+                SapPassword = "valid_password",
+                DocTypeCode = "AP"
+            };
+
+            bool valid = TenantRegistry.ValidateTenantConfig(tenantMismatch, out string reason);
+            AssertTrue(!valid, "Tenant with schema != companyDb must fail validation");
+            AssertEqual("hanaConnection_invalid", reason, "Reason must be hanaConnection_invalid");
+
+            // 4. HomeController TenantCheck endpoint
+            var section = new Config.TenantsSection();
+            section.Tenants.Add(tenantMismatch);
+
+            var controller = new HangfireTemplate.Controllers.HomeController();
+            var result = controller.TenantCheck("SAMPLE1", () => section) as System.Web.Mvc.ContentResult;
+            AssertTrue(result != null, "TenantCheck must return ContentResult");
+            AssertEqual("text/plain", result.ContentType, "Content type must be text/plain");
+            AssertTrue(result.Content.Contains("SAP HANA MULTI-TENANT DIAGNOSTIC & CONNECTIVITY CHECK"), "Must contain header");
+            AssertTrue(result.Content.Contains("TENANT ID: SAMPLE1"), "Must inspect SAMPLE1");
+            AssertTrue(!result.Content.Contains("SuperSecretPassword123!"), "TenantCheck must NEVER display raw passwords");
+            AssertTrue(result.Content.Contains("SCHEMA MISMATCH"), "TenantCheck must identify schema mismatch");
         }
 
         #endregion

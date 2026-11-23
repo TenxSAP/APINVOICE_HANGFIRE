@@ -432,8 +432,27 @@ namespace HangfireTemplate.Config
                 if (!isValid)
                 {
                     string tenantIdForLog = !string.IsNullOrWhiteSpace(rawId) ? rawId : $"TENANT_{i + 1}";
-                    TenXLogger.Error("TenantGuard", tenantIdForLog, "-", "-", "TENANT_NOT_READY",
-                        $"TENANT_NOT_READY tenant={tenantIdForLog} reason={notReadyReason}");
+                    string detail = string.Empty;
+                    if (string.Equals(notReadyReason, "hanaConnection_invalid", StringComparison.OrdinalIgnoreCase))
+                    {
+                        string parsedSchema = HanaConnectionFactory.ParseSchema(el.HanaConnection);
+                        string mismatch = $"schema_mismatch: schema in hanaConnection ('{parsedSchema}') does not match companyDb ('{el.CompanyDb?.Trim()}'). In tenants.config, companyDb attribute and CS= in hanaConnection must be identical.";
+                        detail = HanaConnectionFactory.BuildConnectionDiagnostics(tenantIdForLog, el.CompanyDb, el.HanaConnection, null, mismatch);
+                    }
+                    else if (string.Equals(notReadyReason, "hanaConnection_missing", StringComparison.OrdinalIgnoreCase))
+                    {
+                        detail = HanaConnectionFactory.BuildConnectionDiagnostics(tenantIdForLog, el.CompanyDb, el.HanaConnection, null, "hana_connection_missing_or_placeholder");
+                    }
+                    else
+                    {
+                        detail = $"attribute_validation_failed: {notReadyReason}";
+                    }
+
+                    if (HanaConnectionFactory.ShouldLogTenantNotReady(tenantIdForLog))
+                    {
+                        TenXLogger.Error("TenantGuard", tenantIdForLog, "-", "-", "TENANT_NOT_READY",
+                            $"TENANT_NOT_READY tenant={tenantIdForLog} reason={notReadyReason} detail={detail}");
+                    }
 
                     var notReadyTenant = new TenantContext(
                         id: tenantIdForLog,

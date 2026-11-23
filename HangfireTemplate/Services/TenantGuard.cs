@@ -32,7 +32,21 @@ namespace HangfireTemplate.Services
 
             if (connection.State != ConnectionState.Open)
             {
-                connection.Open();
+                try
+                {
+                    connection.Open();
+                }
+                catch (Exception ex)
+                {
+                    string diag = HanaConnectionFactory.BuildConnectionDiagnostics(
+                        tenant.Id, tenant.CompanyDb, tenant.HanaConnection, ex, "hana_connection_open_failed");
+                    if (HanaConnectionFactory.ShouldLogTenantNotReady(tenant.Id))
+                    {
+                        TenXLogger.Error("TenantGuard", tenant.Id, "-", "-", "TENANT_NOT_READY",
+                            $"TENANT_NOT_READY tenant={tenant.Id} reason=hanaConnection_invalid detail={diag}");
+                    }
+                    throw;
+                }
             }
 
             string currentSchema = null;
@@ -46,6 +60,13 @@ namespace HangfireTemplate.Services
             if (!string.Equals(currentSchema, tenant.CompanyDb, StringComparison.OrdinalIgnoreCase))
             {
                 string msg = $"TENANT_GUARD_FAIL: Schema mismatch for tenant '{tenant.Id}'. Expected DB: '{tenant.CompanyDb}', Actual CURRENT_SCHEMA: '{currentSchema}'";
+                string diag = HanaConnectionFactory.BuildConnectionDiagnostics(
+                    tenant.Id, tenant.CompanyDb, tenant.HanaConnection, null, msg);
+                if (HanaConnectionFactory.ShouldLogTenantNotReady(tenant.Id))
+                {
+                    TenXLogger.Error("TenantGuard", tenant.Id, "-", "-", "TENANT_NOT_READY",
+                        $"TENANT_NOT_READY tenant={tenant.Id} reason=hanaConnection_invalid detail={diag}");
+                }
                 TenXLogger.Fatal("TenantGuard", "-", "-", "-", "TENANT_GUARD_FAIL", msg);
                 throw new TenantGuardException(tenant.Id, tenant.CompanyDb, currentSchema, msg);
             }
@@ -141,8 +162,13 @@ namespace HangfireTemplate.Services
             catch (Exception ex)
             {
                 missingDetails = $"Database query failed during readiness check: {ex.Message}";
-                TenXLogger.Error("TenantGuard", "-", "-", "-", "TENANT_NOT_READY",
-                    $"Tenant '{tenant.Id}' readiness check failed: {missingDetails}", ex);
+                string diag = HanaConnectionFactory.BuildConnectionDiagnostics(
+                    tenant.Id, tenant.CompanyDb, tenant.HanaConnection, ex, missingDetails);
+                if (HanaConnectionFactory.ShouldLogTenantNotReady(tenant.Id))
+                {
+                    TenXLogger.Error("TenantGuard", tenant.Id, "-", "-", "TENANT_NOT_READY",
+                        $"TENANT_NOT_READY tenant={tenant.Id} reason=hanaConnection_invalid detail={diag}", ex);
+                }
                 return false;
             }
         }
