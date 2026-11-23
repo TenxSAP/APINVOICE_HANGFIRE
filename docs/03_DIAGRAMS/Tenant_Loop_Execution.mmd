@@ -1,0 +1,54 @@
+flowchart TD
+    A["Hangfire Triggers Recurring AP/AR Sync Job"] --> B["Check Global Pause (SyncControl / service_state.json)"]
+    B -->|Paused/Stopped| C["Log JOB_PAUSED and Exit (0 ms overhead)"]
+    B -->|Active| D["TenantRegistry.LoadTenants()"]
+    
+    D -->|Empty / Parse Failure| E["Log JOB_NO_TENANTS; Throw InvalidOperationException"]
+    D -->|Tenants Loaded| F["Acquire TenantCycleLock ('job-type:dbTag', timeout=540s)"]
+    
+    F -->|Lock Held| G["Log CYCLE_SKIPPED (previous cycle running); Exit Cleanly"]
+    F -->|Lock Acquired| H["TenantRotationManager.GetRotatedTenants (Fairness Rotation)"]
+    
+    H --> I["Iterate Tenants Sequentially (i = 0 to N-1)"]
+    
+    I --> J["Check Operator STOP Signal (ServiceStateManager.IsStopped())"]
+    J -->|Stopped| K["Log SERVICE_STOPPED_COMPLETED; Terminate Loop"]
+    J -->|Continue| L{"Tenant Enabled & Ready?"}
+    
+    L -->|Disabled| M["Status: DISABLED -> Next Tenant"]
+    L -->|Not Ready| N["Status: NOT READY (reason) -> Next Tenant"]
+    L -->|Ready| O{"Cycle Budget (540s) Exceeded?"}
+    
+    O -->|Yes| P["Log CYCLE_DEADLINE; Mark Remaining NOT REACHED -> Break Loop"]
+    O -->|No| Q{"In Connect Backoff Window?"}
+    
+    Q -->|Yes| R["Log TENANT_BACKOFF_SKIP -> Next Tenant"]
+    Q -->|No| S{"Tenant Paused Administratively?"}
+    
+    S -->|Yes| T["Status: PAUSED -> Next Tenant"]
+    S -->|No| U["Calculate Effective Timeout: min(TenantTimeout, RemainingBudget)"]
+    
+    U --> V["Execute SyncAllIncomingDocuments(cancellationToken)"]
+    
+    V -->|Success| W["Status: SUCCESS; RecordSuccess()"]
+    V -->|Timeout / Cancelled| X["Status: TIMEOUT; RecordFailure()"]
+    V -->|Error / Exception| Y["Status: ERROR; RecordFailure()"]
+    
+    W --> Z["Append Tenant Log to App_Data/APInvoiceSyncLogs.txt"]
+    X --> Z
+    Y --> Z
+    
+    Z --> AA{"TenantStopOnFirstError == true && Status == ERROR?"}
+    AA -->|Yes| AB["Log CYCLE_ABORT -> Break Loop"]
+    AA -->|No| AC["Advance to Next Tenant (i++)"]
+    
+    AC --> I
+    
+    I -->|All Tenants Evaluated| AD["Release TenantCycleLock"]
+    AD --> AE["TenantRotationManager.RecordCycleCompletion()"]
+    AE --> AF["Format & Log Cycle Summary Table (CYCLE_END)"]
+    AF --> AG["Record Cycle Metrics in HeartbeatTracker"]
+    
+    AG --> AH{"Did All Active Tenants Fail?"}
+    AH -->|Yes (All Failed)| AI["Throw InvalidOperationException (Hangfire Job Fails)"]
+    AH -->|No (At least 1 Success/Skipped)| AJ["Complete Successfully (Hangfire Job Succeeded)"]

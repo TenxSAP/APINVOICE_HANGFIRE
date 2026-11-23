@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>/Home/Heartbeat Endpoint Mockup</title>
+<style>
+  body { font-family: monospace; background: #1e1e1e; color: #d4d4d4; padding: 24px; font-size: 13px; margin: 0; }
+  .mockup-banner { font-family: sans-serif; background: #fff3cd; color: #856404; padding: 8px 12px; border-radius: 4px; font-weight: bold; margin-bottom: 20px; text-align: center; }
+  .box { background: #252526; padding: 20px; border-radius: 6px; border: 1px solid #3c3c3c; line-height: 1.5; white-space: pre; }
+  .key { color: #9cdcfe; }
+  .str { color: #ce9178; }
+  .num { color: #b5cea8; }
+  .bool { color: #569cd6; }
+</style>
+</head>
+<body>
+<div class="mockup-banner">ILLUSTRATIVE MOCKUP - fake data, not a live screen (Endpoint: GET /Home/Heartbeat)</div>
+<div class="box">
+HTTP/1.1 200 OK
+Content-Type: application/json; charset=utf-8
+
+{
+  <span class="key">"StatusCode"</span>: <span class="num">200</span>,
+  <span class="key">"Status"</span>: <span class="str">"HEALTHY"</span>,
+  <span class="key">"IsPaused"</span>: <span class="bool">false</span>,
+  <span class="key">"TenantsLoaded"</span>: <span class="num">20</span>,
+  <span class="key">"UptimeMinutes"</span>: <span class="num">142.5</span>,
+  <span class="key">"EffectiveApSchedule"</span>: <span class="str">"*/10 * * * *"</span>,
+  <span class="key">"EffectiveArSchedule"</span>: <span class="str">"5-59/10 * * * *"</span>,
+  <span class="key">"LastApCycleResult"</span>: <span class="str">"SUCCESS"</span>,
+  <span class="key">"LastApCycleEndUtc"</span>: <span class="str">"2026-11-20T12:00:00Z"</span>,
+  <span class="key">"LastArCycleResult"</span>: <span class="str">"SUCCESS"</span>,
+  <span class="key">"LastArCycleEndUtc"</span>: <span class="str">"2026-11-20T12:05:00Z"</span>
+}
+</div>
+</body>
+</html>

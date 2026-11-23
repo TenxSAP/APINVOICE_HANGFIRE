@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monitoring & Central Logs — HangfireTemplate</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <aside class="sidebar">
+        <div class="brand">
+            <span>⚡ HangfireTemplate</span>
+        </div>
+        <nav>
+            <div class="nav-group">
+                <div class="nav-title">Overview</div>
+                <ul class="nav-list">
+                    <li class="nav-item"><a href="index.html">Executive Summary</a></li>
+                    <li class="nav-item"><a href="architecture.html">Architecture Evolution</a></li>
+                </ul>
+            </div>
+            <div class="nav-group">
+                <div class="nav-title">Technical Deep-Dive</div>
+                <ul class="nav-list">
+                    <li class="nav-item"><a href="startup-and-loop.html">Startup & Loop Flow</a></li>
+                    <li class="nav-item"><a href="configuration.html">Configuration Reference</a></li>
+                </ul>
+            </div>
+            <div class="nav-group">
+                <div class="nav-title">Operations</div>
+                <ul class="nav-list">
+                    <li class="nav-item"><a href="monitoring-and-logs.html" class="active">Monitoring & Central Logs</a></li>
+                    <li class="nav-item"><a href="troubleshooting.html">Troubleshooting Runbook</a></li>
+                </ul>
+            </div>
+        </nav>
+    </aside>
+
+    <div class="main-wrapper">
+        <div class="content">
+            <header class="page-header">
+                <h1>Monitoring & Central Logging Architecture</h1>
+                <p class="subtitle">Complete Guide to C:\10XLogs, 8-Field Format, and Diagnostic PowerShell Commands</p>
+            </header>
+
+            <h2>Central Log Directory Structure</h2>
+            <p>All structured operational logs are saved under <code>C:\10XLogs\&lt;DatabaseTag&gt;\</code>:</p>
+            
+            <pre><code>C:\10XLogs\
+└── ECCF_TESTLIVENEW\                <-- Derived from SqlConnectionStringBuilder.InitialCatalog
+    ├── Hangfire\
+    │   └── ECCF_TESTLIVENEW_Hangfire_20261120.log
+    ├── TaxillaSync\
+    │   └── ECCF_TESTLIVENEW_TaxillaSync_20261120.log
+    └── Errors\
+        └── ECCF_TESTLIVENEW_Errors_20261120.log</code></pre>
+
+            <h2>Standard 8-Field Pipe-Delimited Log Format</h2>
+            <p>Every line strictly follows this format to enable robust automated parsing and ingestion into SIEM tools:</p>
+
+            <pre><code>Timestamp | Level | Area | RunId | DocRef | TxId | Step | Message</code></pre>
+
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Column</th>
+                            <th>Field Name</th>
+                            <th>Description</th>
+                            <th>Example</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>1</td>
+                            <td><code>Timestamp</code></td>
+                            <td>Millisecond-precision local time</td>
+                            <td><code>2026-11-20 10:45:00.123</code></td>
+                        </tr>
+                        <tr>
+                            <td>2</td>
+                            <td><code>Level</code></td>
+                            <td>Severity: <code>INFO</code>, <code>WARNING</code>, <code>ERROR</code>, <code>FATAL</code></td>
+                            <td><code>INFO</code></td>
+                        </tr>
+                        <tr>
+                            <td>3</td>
+                            <td><code>Area</code></td>
+                            <td>Subsystem: <code>Hangfire</code>, <code>TaxillaSync</code>, <code>TenantRegistry</code></td>
+                            <td><code>TaxillaSync</code></td>
+                        </tr>
+                        <tr>
+                            <td>4</td>
+                            <td><code>RunId</code></td>
+                            <td>Unique hex execution identifier per cycle pass</td>
+                            <td><code>run12345</code></td>
+                        </tr>
+                        <tr>
+                            <td>5</td>
+                            <td><code>DocRef</code></td>
+                            <td>Invoice number, InstanceIdentifier, or Tenant ID</td>
+                            <td><code>1000684728_ARINV_10001</code></td>
+                        </tr>
+                        <tr>
+                            <td>6</td>
+                            <td><code>TxId</code></td>
+                            <td>Taxilla correlation transaction token</td>
+                            <td><code>tx9876</code></td>
+                        </tr>
+                        <tr>
+                            <td>7</td>
+                            <td><code>Step</code></td>
+                            <td>Specific lifecycle step code</td>
+                            <td><code>DOC_POST_SUCCESS</code></td>
+                        </tr>
+                        <tr>
+                            <td>8</td>
+                            <td><code>Message</code></td>
+                            <td>Sanitized diagnostic message</td>
+                            <td><code>Posted UDO TNX_INV_UDO successfully. DocEntry=185</code></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <h2>Key Operational Step Codes</h2>
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Step Code</th>
+                            <th>Severity</th>
+                            <th>Meaning & Context</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><code>CYCLE_START</code></td>
+                            <td><span class="badge badge-primary">INFO</span></td>
+                            <td>Execution cycle beginning, reporting enabled tenant count and budget.</td>
+                        </tr>
+                        <tr>
+                            <td><code>CYCLE_END</code></td>
+                            <td><span class="badge badge-primary">INFO</span></td>
+                            <td>Cycle finished, reporting the formatted tenant execution summary table.</td>
+                        </tr>
+                        <tr>
+                            <td><code>CYCLE_DEADLINE</code></td>
+                            <td><span class="badge badge-warning">WARN</span></td>
+                            <td>540s budget exhausted; loop stopping gracefully to protect next cycle.</td>
+                        </tr>
+                        <tr>
+                            <td><code>TENANT_START</code></td>
+                            <td><span class="badge badge-primary">INFO</span></td>
+                            <td>Individual tenant execution pass starting.</td>
+                        </tr>
+                        <tr>
+                            <td><code>TENANT_END</code></td>
+                            <td><span class="badge badge-primary">INFO</span></td>
+                            <td>Tenant finished, reporting duration and final status.</td>
+                        </tr>
+                        <tr>
+                            <td><code>CONNECT_BACKOFF</code></td>
+                            <td><span class="badge badge-warning">WARN</span></td>
+                            <td>Tenant connect failure recorded; advancing backoff timer (1m..15m).</td>
+                        </tr>
+                        <tr>
+                            <td><code>UUID_INVALID_FORMAT</code></td>
+                            <td><span class="badge badge-warning">WARN</span></td>
+                            <td>UBL <code>cbc:UUID</code> does not match RFC 4122 (e.g. holds invoice number).</td>
+                        </tr>
+                        <tr>
+                            <td><code>UUID_MISSING</code></td>
+                            <td><span class="badge badge-warning">WARN</span></td>
+                            <td>UBL <code>cbc:UUID</code> element is empty or missing in inbound XML.</td>
+                        </tr>
+                        <tr>
+                            <td><code>DOC_POST_SUCCESS</code></td>
+                            <td><span class="badge badge-success">INFO</span></td>
+                            <td>Service Layer successfully posted invoice to <code>@TNX_INV_UDO</code>.</td>
+                        </tr>
+                        <tr>
+                            <td><code>SL_POST_FAIL</code></td>
+                            <td><span class="badge badge-danger">ERROR</span></td>
+                            <td>Service Layer rejected invoice; attempt recorded in retry state.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <h2>Useful PowerShell Diagnostics for Operators</h2>
+            
+            <h3>1. Tail Live Sync Operations</h3>
+            <pre><code>Get-Content -Path "C:\10XLogs\*\TaxillaSync\*.log" -Tail 20 -Wait</code></pre>
+
+            <h3>2. Search for UUID Format Warnings</h3>
+            <pre><code>Get-ChildItem -Path "C:\10XLogs" -Filter "*.log" -Recurse |
+    Select-String -Pattern "UUID_INVALID_FORMAT|UUID_MISSING"</code></pre>
+
+            <h3>3. Review Recent System Errors</h3>
+            <pre><code>Get-ChildItem -Path "C:\10XLogs\*\Errors\*.log" |
+    Select-Object -Last 1 |
+    Get-Content -Tail 50</code></pre>
+        </div>
+
+        <footer>
+            HangfireTemplate Multi-Tenant Sync Engine &mdash; Logging Guide &mdash; Local Offline Copy
+        </footer>
+    </div>
+</body>
+</html>

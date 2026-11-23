@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AP & AR Invoice Sync Control</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background: #f8f9fa; margin: 0; padding: 24px; color: #212529; }
+  .container { max-width: 1200px; margin: 0 auto; }
+  .mockup-banner { background: #fff3cd; border: 2px dashed #ffeeba; color: #856404; padding: 10px 16px; border-radius: 6px; font-weight: bold; margin-bottom: 20px; text-align: center; font-size: 14px; }
+  .panel { background: #fff; border-radius: 8px; border: 1px solid #dcdcdc; box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 24px; }
+  .panel-heading { padding: 16px 20px; background: #e8f5e9; border-bottom: 1px solid #c8e6c9; border-top-left-radius: 8px; border-top-right-radius: 8px; display: flex; justify-content: space-between; align-items: center; }
+  .panel-title { font-size: 18px; font-weight: 700; margin: 0; color: #2e7d32; }
+  .panel-body { padding: 20px; }
+  .badge { display: inline-block; padding: 5px 10px; font-size: 12px; font-weight: 600; border-radius: 4px; }
+  .badge-success { background: #4caf50; color: #fff; }
+  .badge-warning { background: #ff9800; color: #fff; }
+  .badge-danger { background: #f44336; color: #fff; }
+  table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+  th, td { padding: 10px 12px; text-align: left; border: 1px solid #e0e0e0; font-size: 13px; }
+  th { background: #f5f5f5; font-weight: 600; }
+  code { background: #eeeeee; padding: 2px 6px; border-radius: 4px; font-family: monospace; font-size: 12px; }
+  .btn-sm { padding: 4px 8px; font-size: 12px; border-radius: 4px; border: 1px solid #ccc; background: #fff; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="mockup-banner">ILLUSTRATIVE MOCKUP - fake data, not a live screen (Razor View: Views/Home/SyncControl.cshtml)</div>
+  <div class="panel">
+    <div class="panel-heading">
+      <h3 class="panel-title">Sync Control &mdash; Database: <code>TEST_MOBH_RE_EINV</code></h3>
+      <span class="badge badge-success">GLOBAL: RUNNING</span>
+    </div>
+    <div class="panel-body">
+      <table style="margin-bottom: 20px;">
+        <tr><th style="width:250px;">Hangfire Database Tag</th><td><code>TEST_MOBH_RE_EINV</code></td></tr>
+        <tr><th>Hangfire Server Identity</th><td><code>IIS-PROD-SERVER:w3wp:1</code></td></tr>
+        <tr><th>Effective Cron Schedules</th><td><strong>AP Inbound:</strong> <code>*/10 * * * *</code> &nbsp;|&nbsp; <strong>AR Outbound:</strong> <code>5-59/10 * * * *</code></td></tr>
+        <tr><th>Cycle Budget</th><td><code>540 seconds</code> (Cooperative deadline stops loop before overrun)</td></tr>
+        <tr><th>Live Synchronization State</th><td><strong style="color:#2e7d32;">RUNNING &mdash; Active recurring background jobs enabled.</strong></td></tr>
+      </table>
+
+      <h4>Configured Tenants (Total: 20 | Maximum Allowed: 20)</h4>
+      <table>
+        <thead>
+          <tr><th>ID</th><th>Company Name</th><th>Company DB</th><th>HANA Schema</th><th>AP Sync</th><th>AR Sync</th><th>Tenant State</th><th>Action</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>MOBH_RE</strong></td><td>Company A LLC</td><td><code>TEST_MOBH_RE_EINV</code></td><td><code>TEST_MOBH_RE_EINV</code></td><td><span class="badge badge-success">Enabled</span></td><td><span class="badge badge-success">Enabled</span></td><td><span class="badge badge-success">Active</span></td><td><button class="btn-sm">Pause Tenant</button></td></tr>
+          <tr><td><strong>SAMPLE1</strong></td><td>Company B LLC</td><td><code>SAMPLE_DB1</code></td><td><code>SAMPLE_DB1</code></td><td><span class="badge badge-success">Enabled</span></td><td><span class="badge badge-success">Enabled</span></td><td><span class="badge badge-warning">Not Ready</span></td><td><button class="btn-sm">Pause Tenant</button></td></tr>
+          <tr><td><strong>SAMPLE2</strong></td><td>Company C LLC</td><td><code>SAMPLE_DB2</code></td><td><code>SAMPLE_DB2</code></td><td><span class="badge badge-success">Enabled</span></td><td><span class="badge badge-warning">Disabled</span></td><td><span class="badge badge-warning">Not Ready</span></td><td><button class="btn-sm">Pause Tenant</button></td></tr>
+          <tr><td><strong>SAMPLE3..20</strong></td><td>Sample Enterprise 3..20</td><td><code>SAMPLE_DB3..20</code></td><td><code>SAMPLE_DB3..20</code></td><td><span class="badge badge-success">Enabled</span></td><td><span class="badge badge-warning">Disabled</span></td><td><span class="badge badge-danger">Unreachable</span></td><td><button class="btn-sm">Pause Tenant</button></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+</body>
+</html>

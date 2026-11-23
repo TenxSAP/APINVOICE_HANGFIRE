@@ -18,6 +18,10 @@ This document is the definitive operational reference for maintaining, diagnosin
 | **`RUN_LOCK_BUSY`** | Another thread or job instance is currently executing for the specified tenant. | Grep log for `[RUN_LOCK_BUSY]` with tenant identifier. | 1. Normal behavior when a previous cycle takes longer than 5 minutes (Hangfire overlapping protection).<br>2. If persistent across multiple hours, check for hung worker threads or restart the IIS Application Pool hosting Hangfire. |
 | **`EXHAUSTED`** | Maximum retry attempts (default: 3) exceeded for a document. Sync is abandoned for this doc. | Query `C05` in `04_DATA_CONFIRMATION.sql`. Inspect `RetryState\<TenantId>\AR_*.json`. | 1. Identify underlying root cause from `"LastError"` property.<br>2. Fix source data in SAP B1 (`OINV`/`ORIN`).<br>3. Follow **Section 4: Retry Reset Procedure** below to re-queue the document. |
 | **`error-failsafe`** | HANA DB error occurred during duplicate check query in `IsArDocumentDuplicate()`. System refused to guess. | Grep log for `[DUPLICATE_CHECK_FAILSAFE]` or `error-failsafe`. | 1. Document flag `U_ARSYNC` remains unchanged (never marked `'D'`).<br>2. Retry state records `"duplicate check unavailable"`.<br>3. Check HANA database connectivity and table `@TNX_INV_HDR` lock contention. |
+| **`TENANT_LIMIT_EXCEEDED`** | `tenants.config` contains more than 20 enabled tenants (`TenantRegistry.MaxTenants = 20`). | Grep `C:\10XLogs\` for `TENANT_LIMIT_EXCEEDED` or check `SyncControl.cshtml` for amber banner. | 1. Review `tenants.config` and disable non-production or redundant tenants (`enabled="false"`).<br>2. Exactly the first 20 enabled tenants will be processed; tenant 21+ are skipped. |
+| **`UUID_INVALID_FORMAT`** | AP XML contains a `<cbc:UUID>` element whose text is not a valid 36-character canonical GUID. | Grep `C:\10XLogs\TaxillaSync\` for `UUID_INVALID_FORMAT`. | 1. Expected audit log for non-canonical UUIDs from certain suppliers.<br>2. System preserves the exact raw XML value up to 50 characters in `U_UUID` with zero fallback to invoice number. |
+| **`UUID_MISSING`** | AP XML completely lacks a `<cbc:UUID>` element. | Grep `C:\10XLogs\TaxillaSync\` for `UUID_MISSING`. | 1. Informs operator that supplier omitted UUID.<br>2. Payload stores empty/null in `U_UUID` without guessing or falling back to invoice number. |
+| **`CYCLE_DEADLINE_STOP`** | Total tenant loop elapsed time exceeded the 540-second (9-minute) cooperative cycle budget. | Grep log for `CYCLE_DEADLINE_STOP` or `CYCLE_BUDGET_EXCEEDED`. | 1. Normal cooperative safety stop to prevent overlap with the next 10-minute cron cycle.<br>2. `TenantRotationManager` automatically resumes from the interrupted tenant on the subsequent cycle. |
 
 ---
 
@@ -156,3 +160,14 @@ ON "ORIN" ("U_ARSYNC", "EDocExportFormat", "DocEntry");
    - Cancellation tokens are evaluated **between documents**. If an individual document's HTTP request to Service Layer is blocked by a network dead-socket, the cancellation will take effect once the socket timeout (default: 100 seconds) expires.
 4. **Tenant Concurrency Serialization**:
    - `TenantGuard` serializes execution **per tenant**. However, multiple different tenants can execute concurrently if Hangfire is configured with worker threads > 1.
+
+---
+
+## 7. Modular Operations Guides & HTML Portal Reference
+
+For exhaustive 20-tenant operator procedures, step catalogues, and interactive troubleshooting guides:
+- **Operator Runbook & SOP**: [01_OPERATOR_GUIDE/Tenant_Management_Guide.md](file:///C:/MANOHAR/HangfireTemplate%20duplicate%20fix/HangfireTemplate%20-MOBH/docs/01_OPERATOR_GUIDE/Tenant_Management_Guide.md)
+- **Configuration Dictionary**: [01_OPERATOR_GUIDE/Configuration_Guide.md](file:///C:/MANOHAR/HangfireTemplate%20duplicate%20fix/HangfireTemplate%20-MOBH/docs/01_OPERATOR_GUIDE/Configuration_Guide.md)
+- **Dashboard & Pause Controls**: [01_OPERATOR_GUIDE/Dashboard_and_SyncControl.md](file:///C:/MANOHAR/HangfireTemplate%20duplicate%20fix/HangfireTemplate%20-MOBH/docs/01_OPERATOR_GUIDE/Dashboard_and_SyncControl.md)
+- **Logging & PowerShell Scripts**: [02_DEVELOPER_TECHNICAL/Logging_and_Audit_Catalogue.md](file:///C:/MANOHAR/HangfireTemplate%20duplicate%20fix/HangfireTemplate%20-MOBH/docs/02_DEVELOPER_TECHNICAL/Logging_and_Audit_Catalogue.md)
+- **Interactive Offline Portal**: [HTML_PORTAL/troubleshooting.html](file:///C:/MANOHAR/HangfireTemplate%20duplicate%20fix/HangfireTemplate%20-MOBH/docs/HTML_PORTAL/troubleshooting.html)

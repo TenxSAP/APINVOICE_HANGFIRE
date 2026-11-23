@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Architecture Evolution — HangfireTemplate</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <aside class="sidebar">
+        <div class="brand">
+            <span>⚡ HangfireTemplate</span>
+        </div>
+        <nav>
+            <div class="nav-group">
+                <div class="nav-title">Overview</div>
+                <ul class="nav-list">
+                    <li class="nav-item"><a href="index.html">Executive Summary</a></li>
+                    <li class="nav-item active"><a href="architecture.html">Architecture Evolution</a></li>
+                </ul>
+            </div>
+            <div class="nav-group">
+                <div class="nav-title">Technical Deep-Dive</div>
+                <ul class="nav-list">
+                    <li class="nav-item"><a href="startup-and-loop.html">Startup & Loop Flow</a></li>
+                    <li class="nav-item"><a href="configuration.html">Configuration Reference</a></li>
+                </ul>
+            </div>
+            <div class="nav-group">
+                <div class="nav-title">Operations</div>
+                <ul class="nav-list">
+                    <li class="nav-item"><a href="monitoring-and-logs.html">Monitoring & Central Logs</a></li>
+                    <li class="nav-item"><a href="troubleshooting.html">Troubleshooting Runbook</a></li>
+                </ul>
+            </div>
+        </nav>
+    </aside>
+
+    <div class="main-wrapper">
+        <div class="content">
+            <header class="page-header">
+                <h1>Architecture Evolution & 20-Tenant Design</h1>
+                <p class="subtitle">From Legacy Single-Database Execution to Production 20-Tenant Resilient Architecture</p>
+            </header>
+
+            <h2>Evolution Stages</h2>
+            <div class="card-grid">
+                <div class="card">
+                    <h3>Stage 1: Single Database</h3>
+                    <p><span class="badge badge-gray">Legacy</span></p>
+                    <p>Configured entirely via <code>Web.config</code>. Direct single-threaded execution. Any connection error or unhandled exception immediately aborted the job. Configuration changes required recycling the IIS application pool.</p>
+                </div>
+                <div class="card">
+                    <h3>Stage 2: Five Databases</h3>
+                    <p><span class="badge badge-warning">Early Multi-Tenant</span></p>
+                    <p>Static multi-database support. Simple sequential loop without deadlines or rotation. Slow tenant databases starved subsequent databases. No physical verification of database schemas at runtime.</p>
+                </div>
+                <div class="card">
+                    <h3>Stage 3: 20-Tenant Resilient Design</h3>
+                    <p><span class="badge badge-success">Current Production</span></p>
+                    <p>Strict 20-tenant capacity guard (<code>MaxTenants = 20</code>). Dynamic hot-reload without IIS restarts. Cooperative deadline (540s), fairness rotation, exponential connect backoff, and physical schema verification via <code>TenantGuard</code>.</p>
+                </div>
+            </div>
+
+            <h2>Comprehensive Comparison Matrix</h2>
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Architectural Area</th>
+                            <th>Single DB (Stage 1)</th>
+                            <th>5 Databases (Stage 2)</th>
+                            <th>Current 20-Tenant Design (Stage 3)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Configuration</strong></td>
+                            <td><code>Web.config</code> appSettings</td>
+                            <td><code>Web.config</code> / static list</td>
+                            <td><code>tenants.config</code> with <code>restartOnExternalChanges="false"</code></td>
+                        </tr>
+                        <tr>
+                            <td><strong>Capacity Limit</strong></td>
+                            <td>1 Database</td>
+                            <td>5 Databases (unbounded)</td>
+                            <td><strong>20 Enabled Tenants Maximum</strong> (Strictly enforced in code)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Hot-Reload</strong></td>
+                            <td>Requires AppPool recycle</td>
+                            <td>Requires AppPool recycle</td>
+                            <td><strong>Zero-downtime hot reload</strong> via write timestamp check</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Execution Strategy</strong></td>
+                            <td>Single execution pass</td>
+                            <td>Fixed sequential (1 &rarr; 5)</td>
+                            <td><strong>Fairness Rotation</strong> with starting index persistence</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Cycle Budget / Deadline</strong></td>
+                            <td>None (could hang indefinitely)</td>
+                            <td>None (starvation risk)</td>
+                            <td><strong>540 seconds (9 minutes) cooperative deadline</strong></td>
+                        </tr>
+                        <tr>
+                            <td><strong>Connect Failure Recovery</strong></td>
+                            <td>Job crashed immediately</td>
+                            <td>Loop blocked on timeouts</td>
+                            <td><strong>Exponential backoff (1m, 2m, 4m, 8m, 15m)</strong>; skipped in 0ms</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Cross-DB Isolation</strong></td>
+                            <td>N/A</td>
+                            <td>None (assumed correct)</td>
+                            <td><code>TenantGuard</code> queries <code>SELECT CURRENT_SCHEMA FROM DUMMY</code></td>
+                        </tr>
+                        <tr>
+                            <td><strong>Driver Compatibility</strong></td>
+                            <td>Hardcoded driver name</td>
+                            <td>Manual string changes</td>
+                            <td><strong>Automatic bitness matching (<code>HDBODBC32</code> &harr; <code>HDBODBC</code>)</strong></td>
+                        </tr>
+                        <tr>
+                            <td><strong>Storage Resilience</strong></td>
+                            <td>Boot crash if SQL unreachable</td>
+                            <td>Boot crash if SQL unreachable</td>
+                            <td><strong>Background probe & retry loop (5s, 10s, 30s, 60s)</strong></td>
+                        </tr>
+                        <tr>
+                            <td><strong>Administrative Control</strong></td>
+                            <td>IIS start/stop only</td>
+                            <td>Basic DB pause switch</td>
+                            <td><strong>Master SyncControl UI with One-Click Stop/Start</strong></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <h2>Tenant Isolation & Security Barrier</h2>
+            <div class="alert alert-danger">
+                <strong>Zero-Tolerance Cross-Contamination Barrier:</strong> Before any SQL statement or Service Layer transaction is allowed to execute for a tenant, <code>TenantGuard.ValidateHanaConnection</code> queries the database session directly with <code>SELECT CURRENT_SCHEMA FROM DUMMY</code>. If the returned schema does not match <code>tenant.CompanyDb</code>, execution is aborted with a fatal error.
+            </div>
+
+            <pre><code>// Physical Schema Guard from TenantGuard.cs
+using (var cmd = connection.CreateCommand())
+{
+    cmd.CommandText = "SELECT CURRENT_SCHEMA FROM DUMMY";
+    object result = cmd.ExecuteScalar();
+    currentSchema = result?.ToString()?.Trim();
+}
+
+if (!string.Equals(currentSchema, tenant.CompanyDb, StringComparison.OrdinalIgnoreCase))
+{
+    throw new TenantGuardException($"TENANT_GUARD_FAIL: Expected DB: '{tenant.CompanyDb}', Actual: '{currentSchema}'");
+}</code></pre>
+        </div>
+
+        <footer>
+            HangfireTemplate Multi-Tenant Sync Engine &mdash; Architecture Guide &mdash; Local Offline Copy
+        </footer>
+    </div>
+</body>
+</html>

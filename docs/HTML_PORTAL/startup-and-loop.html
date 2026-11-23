@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Startup & Loop Flow — HangfireTemplate</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <aside class="sidebar">
+        <div class="brand">
+            <span>⚡ HangfireTemplate</span>
+        </div>
+        <nav>
+            <div class="nav-group">
+                <div class="nav-title">Overview</div>
+                <ul class="nav-list">
+                    <li class="nav-item"><a href="index.html">Executive Summary</a></li>
+                    <li class="nav-item"><a href="architecture.html">Architecture Evolution</a></li>
+                </ul>
+            </div>
+            <div class="nav-group">
+                <div class="nav-title">Technical Deep-Dive</div>
+                <ul class="nav-list">
+                    <li class="nav-item active"><a href="startup-and-loop.html">Startup & Loop Flow</a></li>
+                    <li class="nav-item"><a href="configuration.html">Configuration Reference</a></li>
+                </ul>
+            </div>
+            <div class="nav-group">
+                <div class="nav-title">Operations</div>
+                <ul class="nav-list">
+                    <li class="nav-item"><a href="monitoring-and-logs.html">Monitoring & Central Logs</a></li>
+                    <li class="nav-item"><a href="troubleshooting.html">Troubleshooting Runbook</a></li>
+                </ul>
+            </div>
+        </nav>
+    </aside>
+
+    <div class="main-wrapper">
+        <div class="content">
+            <header class="page-header">
+                <h1>Application Startup & Synchronization Loop</h1>
+                <p class="subtitle">Complete Execution Trace: Bootstrapper, Hangfire Server, and 20-Tenant Loop</p>
+            </header>
+
+            <h2>Startup & Storage Resilience Flow</h2>
+            <p>When the IIS worker process launches, OWIN initiates <code>Startup.Configuration</code> (<code>Startup.cs:80</code>):</p>
+            
+            <ol>
+                <li><strong>DatabaseTag Extraction:</strong> Reads connection string <code>DBEntities</code>, extracts <code>InitialCatalog</code>, and sets <code>TenXLogger.DatabaseTag</code>.</li>
+                <li><strong>Storage Resilience Probe:</strong> Executes <code>SELECT 1</code> with a 5-second timeout.
+                    <ul>
+                        <li>If successful: Hangfire server initializes immediately.</li>
+                        <li>If failed: Launches <code>StartStorageResilienceLoop</code> (5s, 10s, 30s, 60s backoff) in the background without crashing IIS.</li>
+                    </ul>
+                </li>
+                <li><strong>Hangfire Storage Configuration:</strong> Applies <code>QueuePollInterval = 15s</code>, <code>CommandBatchMaxTimeout = 5m</code>, and <code>SlidingInvisibilityTimeout = 5m</code>.</li>
+                <li><strong>Server Sizing:</strong> Starts <code>BackgroundJobServer</code> with worker count bounded 1–20 (default 4) and server name <code>"{Machine}:{dbTag}:{pid}"</code>.</li>
+                <li><strong>Recurring Job Schedules:</strong>
+                    <ul>
+                        <li>Inbound AP: <code>*/10 * * * *</code> (every 10 minutes).</li>
+                        <li>Outbound AR: <code>5-59/10 * * * *</code> (5-minute offset to prevent resource collision).</li>
+                    </ul>
+                </li>
+                <li><strong>Periodic Heartbeat:</strong> Starts an hourly timer logging memory working set, thread pool threads, free disk percentage, and cycle outcomes.</li>
+            </ol>
+
+            <h2>Complete Tenant Loop Execution Trace</h2>
+            <div class="alert alert-info">
+                <strong>Sequential Execution Model:</strong> Both <code>APInvoiceSyncJob</code> and <code>ARInvoiceSyncJob</code> process tenants sequentially on a single thread. This ensures complete isolation, zero database cross-contamination, and deterministic memory consumption.
+            </div>
+
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Step #</th>
+                            <th>Phase</th>
+                            <th>Operational Action & Source Evidence</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>1</td>
+                            <td><strong>Concurrency Check</strong></td>
+                            <td><code>TenantCycleLock</code> checks lock <code>ap-invoice-sync:{dbTag}</code>. If held by a running cycle, exits cleanly with <code>CYCLE_SKIPPED</code>.</td>
+                        </tr>
+                        <tr>
+                            <td>2</td>
+                            <td><strong>Fairness Rotation</strong></td>
+                            <td><code>TenantRotationManager</code> calculates starting tenant index based on previous cycle completion to eliminate starvation.</td>
+                        </tr>
+                        <tr>
+                            <td>3</td>
+                            <td><strong>Readiness Preflight</strong></td>
+                            <td>Inspects load-time validation. Disabled tenants (<code>Status: DISABLED</code>) or malformed tenants (<code>Status: NOT READY</code>) are skipped in 0ms.</td>
+                        </tr>
+                        <tr>
+                            <td>4</td>
+                            <td><strong>Deadline Check</strong></td>
+                            <td>Compares elapsed time against <code>cycleBudgetSeconds</code> (540s). If exceeded, remaining tenants are marked <code>NOT REACHED</code> and loop stops.</td>
+                        </tr>
+                        <tr>
+                            <td>5</td>
+                            <td><strong>Connect Backoff</strong></td>
+                            <td><code>TenantFailureTracker.ShouldSkipTenant</code> checks if tenant is in backoff window (1m..15m). If active, skips tenant in 0ms.</td>
+                        </tr>
+                        <tr>
+                            <td>6</td>
+                            <td><strong>Timeout Calculation</strong></td>
+                            <td>Sets effective timeout = <code>Math.Min(tenantTimeoutSec, remainingBudgetSec)</code> via <code>CancellationTokenSource</code>.</td>
+                        </tr>
+                        <tr>
+                            <td>7</td>
+                            <td><strong>Schema Guard Verification</strong></td>
+                            <td><code>TenantGuard.ValidateHanaConnection</code> executes <code>SELECT CURRENT_SCHEMA FROM DUMMY</code>. Aborts if schema != <code>CompanyDb</code>.</td>
+                        </tr>
+                        <tr>
+                            <td>8</td>
+                            <td><strong>Document Sync Pass</strong></td>
+                            <td>Fetches documents from Taxilla, validates RFC 4122 UUID format, checks duplicate entries, maps parties directly, and posts to SAP Service Layer.</td>
+                        </tr>
+                        <tr>
+                            <td>9</td>
+                            <td><strong>Summary & Advance</strong></td>
+                            <td>Records execution metrics in <code>TenantExecutionSummary</code> and <code>TenantRunHistoryTracker</code>. Proceeds to next tenant.</td>
+                        </tr>
+                        <tr>
+                            <td>10</td>
+                            <td><strong>Cycle Completion</strong></td>
+                            <td>Releases <code>TenantCycleLock</code>, records rotation index, logs formatted summary table, and evaluates overall cycle success.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <h2>Final Cycle Success / Failure Calculation</h2>
+            <div class="alert alert-warning">
+                <strong>Failure Philosophy:</strong>
+                <ul>
+                    <li>If <strong>at least one tenant succeeds</strong>: The job completes successfully; Hangfire marks the job as <code>SUCCEEDED</code>.</li>
+                    <li>If <strong>all active tenants fail</strong>: An <code>InvalidOperationException</code> is thrown containing an aggregated breakdown of every failed tenant's ID, database, error stage, and exception. Hangfire marks the job as <code>FAILED</code> in the web UI.</li>
+                </ul>
+            </div>
+        </div>
+
+        <footer>
+            HangfireTemplate Multi-Tenant Sync Engine &mdash; Loop Execution Guide &mdash; Local Offline Copy
+        </footer>
+    </div>
+</body>
+</html>

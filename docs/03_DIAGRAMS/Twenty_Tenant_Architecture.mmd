@@ -1,0 +1,61 @@
+graph TD
+    subgraph Host["IIS Hosting Environment (w3wp.exe)"]
+        Startup["Startup.cs (OWIN Bootstrapper)"]
+        HangfireServer["Hangfire BackgroundJobServer (Workers=4)"]
+        APJob["APInvoiceSyncJob (Inbound Sync)"]
+        ARJob["ARInvoiceSyncJob (Outbound Sync)"]
+        SyncControlUI["SyncControl.cshtml (20-Tenant UI Dashboard)"]
+    end
+
+    subgraph ConfigLayer["Dynamic Configuration Layer"]
+        TenantsConfig["tenants.config (Max 20 Tenants)"]
+        TenantRegistry["TenantRegistry.cs (Limit Guard & Hot Reload)"]
+        CycleLock["TenantCycleLock (Mutual Exclusion)"]
+        RotationMgr["TenantRotationManager (Fairness Rotation)"]
+    end
+
+    subgraph StorageLayer["Persistence Layer"]
+        SQLServer[("Microsoft SQL Server\nHangfire Storage & SYNC_CONTROL")]
+        LogFiles[("File System C:\\10XLogs\nPipe-Delimited Central Logs")]
+    end
+
+    subgraph SecurityGuard["Security & Isolation Barrier"]
+        TenantGuard["TenantGuard.cs (CURRENT_SCHEMA Validator)"]
+        HanaFactory["HanaConnectionFactory (ODBC Auto-Matching)"]
+    end
+
+    subgraph ERPInstances["SAP HANA Tenant Databases (Up to 20 Isolated DBs)"]
+        DB01[("Tenant DB 01\nECCF_TESTLIVENEW")]
+        DB02[("Tenant DB 02\nSAMPLE_DB2")]
+        DBDots["..."]
+        DB20[("Tenant DB 20\nSAMPLE_DB20")]
+    end
+
+    subgraph CloudAPI["External Cloud Platforms"]
+        TaxillaAPI["Taxilla Cloud E-Invoicing Platform"]
+    end
+
+    Startup --> SQLServer
+    Startup --> HangfireServer
+    Startup --> TenantsConfig
+    TenantsConfig --> TenantRegistry
+    TenantRegistry --> APJob
+    TenantRegistry --> ARJob
+    
+    APJob --> CycleLock
+    APJob --> RotationMgr
+    APJob --> SecurityGuard
+    ARJob --> SecurityGuard
+
+    SecurityGuard --> DB01
+    SecurityGuard --> DB02
+    SecurityGuard --> DBDots
+    SecurityGuard --> DB20
+
+    APJob --> TaxillaAPI
+    ARJob --> TaxillaAPI
+
+    APJob --> LogFiles
+    ARJob --> LogFiles
+    HangfireServer --> SQLServer
+    SyncControlUI --> SQLServer

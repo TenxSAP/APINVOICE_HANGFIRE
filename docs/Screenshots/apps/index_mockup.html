@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AP Invoice Synchronization & Hangfire Manager</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background: #f8f9fa; margin: 0; padding: 24px; color: #212529; }
+  .container { max-width: 1200px; margin: 0 auto; }
+  .mockup-banner { background: #fff3cd; border: 2px dashed #ffeeba; color: #856404; padding: 10px 16px; border-radius: 6px; font-weight: bold; margin-bottom: 20px; text-align: center; font-size: 14px; }
+  .card { background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin-bottom: 24px; border: 1px solid #e9ecef; }
+  .card-body { padding: 24px; }
+  .card-header { padding: 16px 24px; border-bottom: 1px solid #e9ecef; font-weight: 600; font-size: 18px; display: flex; justify-content: space-between; align-items: center; background: #fafbfc; }
+  .badge { display: inline-block; padding: 6px 12px; font-size: 13px; font-weight: 600; border-radius: 4px; }
+  .badge-success { background: #d1e7dd; color: #0f5132; }
+  .badge-danger { background: #f8d7da; color: #842029; }
+  .badge-warning { background: #fff3cd; color: #664d03; }
+  .badge-primary { background: #cfe2ff; color: #084298; }
+  .btn { display: inline-block; padding: 8px 16px; font-size: 14px; font-weight: 600; border-radius: 6px; cursor: pointer; border: none; text-decoration: none; }
+  .btn-primary { background: #0d6efd; color: #fff; }
+  .btn-outline { background: #fff; border: 1px solid #6c757d; color: #212529; }
+  .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+  .stat-card { background: #fff; padding: 20px; border-radius: 8px; border: 1px solid #e9ecef; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+  .stat-val { font-size: 28px; font-weight: 700; color: #0d6efd; margin-top: 8px; }
+  .stat-label { font-size: 13px; color: #6c757d; text-transform: uppercase; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+  th, td { padding: 10px 14px; text-align: left; border-bottom: 1px solid #dee2e6; font-size: 13px; }
+  th { background: #f8f9fa; font-weight: 600; color: #495057; }
+  code { background: #e9ecef; padding: 2px 6px; border-radius: 4px; font-family: monospace; font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="mockup-banner">ILLUSTRATIVE MOCKUP - fake data, not a live screen (Razor View: Views/Home/Index.cshtml)</div>
+  <div class="card">
+    <div class="card-body" style="display:flex; justify-content:space-between; align-items:center;">
+      <div>
+        <h2 style="margin:0 0 6px 0;">Taxilla AP Invoice Synchronization</h2>
+        <p style="margin:0; color:#6c757d;">Automated background synchronization into SAP Business One Service Layer (@TNX_INV_HDR / @TNX_INV_DTL)</p>
+      </div>
+      <div>
+        <a href="#" class="btn btn-primary">Sync AP Invoices Now</a>
+        <a href="#" class="btn btn-outline">Hangfire Dashboard &raquo;</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="border-left: 6px solid #198754;">
+    <div class="card-body" style="display:flex; justify-content:space-between; align-items:center;">
+      <div>
+        <span class="badge badge-success">RUNNING</span>
+        <span style="margin-left: 12px; font-weight: 600;">Service State: RUNNING (10-min recurring cycle)</span>
+        <span style="color:#6c757d; margin-left: 12px; font-size:13px;">Last changed: 2026-11-20 08:00:00 UTC by Operator</span>
+      </div>
+      <div>
+        <button class="btn btn-outline" style="color:#dc3545; border-color:#dc3545;">Stop Service</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="stats-grid">
+    <div class="stat-card"><div class="stat-label">Configured Tenants</div><div class="stat-val">20</div></div>
+    <div class="stat-card"><div class="stat-label">Ready Tenants</div><div class="stat-val" style="color:#198754;">1</div></div>
+    <div class="stat-card"><div class="stat-label">Not Ready (Pending Setup)</div><div class="stat-val" style="color:#ffc107;">19</div></div>
+    <div class="stat-card"><div class="stat-label">Cycle Budget</div><div class="stat-val">540s</div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">Tenant Inbound Processing Summary (20 Tenants Configured)</div>
+    <div class="card-body" style="padding:0;">
+      <table>
+        <thead>
+          <tr><th>ID</th><th>Company Name</th><th>Company DB</th><th>HANA User</th><th>Status</th><th>Last Run</th><th>Outcome</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>MOBH_RE</strong></td><td>Company A LLC</td><td><code>TEST_MOBH_RE_EINV</code></td><td><code>SYSTEM_SYNC</code></td><td><span class="badge badge-success">Ready</span></td><td>Today 11:40</td><td><span class="badge badge-success">Success (12 msgs)</span></td></tr>
+          <tr><td><strong>SAMPLE1</strong></td><td>Company B LLC</td><td><code>SAMPLE_DB1</code></td><td><code>SAPB1_USER</code></td><td><span class="badge badge-warning">Not Ready</span></td><td>-</td><td>CUFD missing U_ARSYNC</td></tr>
+          <tr><td><strong>SAMPLE2</strong></td><td>Company C LLC</td><td><code>SAMPLE_DB2</code></td><td><code>SAPB1_USER</code></td><td><span class="badge badge-warning">Not Ready</span></td><td>-</td><td>CUFD missing U_ARSYNC</td></tr>
+          <tr><td><strong>SAMPLE3..20</strong></td><td>Sample Enterprise 3..20</td><td><code>SAMPLE_DB3..20</code></td><td><code>SAPB1_USER</code></td><td><span class="badge badge-warning">Not Ready</span></td><td>-</td><td>Database offline / Unreachable</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+</body>
+</html>

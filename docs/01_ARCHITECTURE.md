@@ -471,3 +471,29 @@ C:\
 3. **Hangfire Job Storage (`SQL Server DBEntities`)**:
    - Connection string: `ConfigurationManager.ConnectionStrings["DBEntities"]` (`Startup.cs:34`).
    - Stores job schedules, history, state changes, and retry attempts for `sync-all-incoming-ap-documents` and `sync-all-ar-documents`.
+
+---
+
+## 8. Modular 20-Tenant Technical Documentation Suite
+
+For deeper technical analyses, evolution history, operator onboarding procedures, and interactive offline browsing, refer to the expanded 20-tenant documentation suite:
+
+- **Executive & Evolution**:
+  - [00_OVERVIEW/Architecture_Evolution.md](file:///C:/MANOHAR/HangfireTemplate%20duplicate%20fix/HangfireTemplate%20-MOBH/docs/00_OVERVIEW/Architecture_Evolution.md): Complete chronological comparison (Single DB &rarr; 5 DBs &rarr; 20 Tenants).
+  - [00_OVERVIEW/Executive_Overview.md](file:///C:/MANOHAR/HangfireTemplate%20duplicate%20fix/HangfireTemplate%20-MOBH/docs/00_OVERVIEW/Executive_Overview.md): Executive summary, business value, and architectural pillars.
+  - [00_OVERVIEW/System_Capabilities_Matrix.md](file:///C:/MANOHAR/HangfireTemplate%20duplicate%20fix/HangfireTemplate%20-MOBH/docs/00_OVERVIEW/System_Capabilities_Matrix.md): Verified limits, hardcoded constraints, and capability scorecard.
+- **Operator Runbooks**:
+  - [01_OPERATOR_GUIDE/Configuration_Guide.md](file:///C:/MANOHAR/HangfireTemplate%20duplicate%20fix/HangfireTemplate%20-MOBH/docs/01_OPERATOR_GUIDE/Configuration_Guide.md): Exhaustive `Web.config` and `tenants.config` attribute dictionary.
+  - [01_OPERATOR_GUIDE/Tenant_Management_Guide.md](file:///C:/MANOHAR/HangfireTemplate%20duplicate%20fix/HangfireTemplate%20-MOBH/docs/01_OPERATOR_GUIDE/Tenant_Management_Guide.md): SOP for onboarding tenants 6 through 20.
+  - [01_OPERATOR_GUIDE/Dashboard_and_SyncControl.md](file:///C:/MANOHAR/HangfireTemplate%20duplicate%20fix/HangfireTemplate%20-MOBH/docs/01_OPERATOR_GUIDE/Dashboard_and_SyncControl.md): Operations manual for `SyncControl.cshtml` and `service_state.json`.
+- **Developer Technical Modules**:
+  - [02_DEVELOPER_TECHNICAL/Startup_and_Resilience_Flow.md](file:///C:/MANOHAR/HangfireTemplate%20duplicate%20fix/HangfireTemplate%20-MOBH/docs/02_DEVELOPER_TECHNICAL/Startup_and_Resilience_Flow.md): OWIN boot and storage resilience retry loop.
+  - [02_DEVELOPER_TECHNICAL/Hangfire_Architecture.md](file:///C:/MANOHAR/HangfireTemplate%20duplicate%20fix/HangfireTemplate%20-MOBH/docs/02_DEVELOPER_TECHNICAL/Hangfire_Architecture.md): Hangfire internals, queue orchestration, and `TenantCycleLock`.
+  - [02_DEVELOPER_TECHNICAL/AP_Inbound_Sync_Engine.md](file:///C:/MANOHAR/HangfireTemplate%20duplicate%20fix/HangfireTemplate%20-MOBH/docs/02_DEVELOPER_TECHNICAL/AP_Inbound_Sync_Engine.md): SBDH XML parsing, party preservation, UUID check, and Service Layer UDO integration.
+  - [02_DEVELOPER_TECHNICAL/AR_Outbound_Sync_Engine.md](file:///C:/MANOHAR/HangfireTemplate%20duplicate%20fix/HangfireTemplate%20-MOBH/docs/02_DEVELOPER_TECHNICAL/AR_Outbound_Sync_Engine.md): HANA extraction, `U_SAPID` idempotency, and Taxilla dispatch.
+  - [02_DEVELOPER_TECHNICAL/Database_and_Tenant_Isolation.md](file:///C:/MANOHAR/HangfireTemplate%20duplicate%20fix/HangfireTemplate%20-MOBH/docs/02_DEVELOPER_TECHNICAL/Database_and_Tenant_Isolation.md): `TenantGuard`, `HanaConnectionFactory` 32/64-bit auto-matching, and CUFD preflights.
+  - [02_DEVELOPER_TECHNICAL/Logging_and_Audit_Catalogue.md](file:///C:/MANOHAR/HangfireTemplate%20duplicate%20fix/HangfireTemplate%20-MOBH/docs/02_DEVELOPER_TECHNICAL/Logging_and_Audit_Catalogue.md): 8-field structured log format, step catalogue, and PowerShell scripts.
+- **Mermaid Visualizations**:
+  - [03_DIAGRAMS/](file:///C:/MANOHAR/HangfireTemplate%20duplicate%20fix/HangfireTemplate%20-MOBH/docs/03_DIAGRAMS/): Dedicated diagrams for Startup, Tenant Loop, Inbound Sequence, 20-Tenant Architecture, and Error State Machine.
+- **Offline HTML Documentation Portal**:
+  - [HTML_PORTAL/index.html](file:///C:/MANOHAR/HangfireTemplate%20duplicate%20fix/HangfireTemplate%20-MOBH/docs/HTML_PORTAL/index.html): Responsive, zero-dependency offline web portal for field technicians and support teams.

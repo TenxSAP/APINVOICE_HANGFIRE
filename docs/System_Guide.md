@@ -691,6 +691,9 @@ Execute the deployment script in administrator PowerShell:
 | `INFO` | `DOC_DUPLICATE_SKIPPED`| `DOC_DUPLICATE_SKIPPED docNum=INV-1002 reason=exists_in_hdr` | Invoice skipped because it was already synchronized. | None; duplicate prevention working. |
 | `INFO` | `DOC_POST_SUCCESS` | `DOC_POST_SUCCESS docNum=INV-1002 docEntry=84210` | Invoice successfully posted to SAP Service Layer UDO. | None; successful sync. |
 | `ERROR`| `DOC_POST_ERROR` | `DOC_POST_ERROR docNum=INV-1002 status=500 msg=Invalid Tax Code`| Service Layer rejected invoice payload. | Inspect Taxilla tax codes and business partner setup. |
+| `WARN` | `UUID_INVALID_FORMAT` | `UUID_INVALID_FORMAT docRef=INV-1002 value=1000684728_ARINV_10002` | UBL `cbc:UUID` contains invoice number instead of RFC 4122 UUID. | Notify sender to upgrade Peppol XML generator. Document stored as-is. |
+| `WARN` | `UUID_MISSING` | `UUID_MISSING docRef=INV-1002` | Inbound UBL XML omitted `<cbc:UUID>` element. | Notify sender; document stored with empty UUID. |
+| `FATAL`| `TENANT_GUARD_FAIL` | `TENANT_GUARD_FAIL: Schema mismatch for tenant 'T1'` | Session CURRENT_SCHEMA did not match configured companyDb. | Verify connection string; operation aborted to protect database. |
 | `WARN` | `CONFIG_DEFAULT_USED` | `WARN CONFIG_DEFAULT_USED key=TenantTimeoutSeconds` | Invalid setting in `Web.config`; engine fell back to default. | Review `Web.config` key for typos or non-numeric values. |
 
 ---

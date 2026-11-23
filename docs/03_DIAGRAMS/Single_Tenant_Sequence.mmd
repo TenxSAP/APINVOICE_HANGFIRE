@@ -1,0 +1,62 @@
+sequenceDiagram
+    autonumber
+    participant Job as APInvoiceSyncJob
+    participant Ctx as TenantContext
+    participant Mgr as TaxillaSyncManager
+    participant Guard as TenantGuard
+    participant HANA as SAP HANA DB
+    participant Taxilla as Taxilla Cloud API
+    participant SL as SAP Service Layer
+    participant Log as TenXLogger
+
+    Job->>Ctx: TenantContext.Current = tenant
+    Job->>Log: Info("TENANT_START", tenantId, safeDb)
+    Job->>Mgr: SyncAllIncomingDocuments(cancellationToken)
+    
+    activate Mgr
+    Mgr->>Guard: ValidateHanaConnection(tenant, connection)
+    activate Guard
+    Guard->>HANA: SELECT CURRENT_SCHEMA FROM DUMMY
+    HANA-->>Guard: Return currentSchema
+    alt Schema != tenant.CompanyDb
+        Guard-->>Mgr: Throw TenantGuardException("Schema mismatch")
+        Mgr-->>Job: Return [ERROR] TENANT_GUARD_FAIL
+    end
+    deactivate Guard
+
+    Mgr->>Taxilla: POST /oauth/token (Authenticate)
+    Taxilla-->>Mgr: Return Bearer Token (Cached in-memory)
+    
+    Mgr->>Taxilla: GET /inbound/documents (Fetch pending XMLs)
+    Taxilla-->>Mgr: Return Inbound Document Batch (XML payloads)
+
+    loop For Each Document in Batch
+        Mgr->>Mgr: Parse XML & SBDH Metadata
+        Mgr->>Mgr: Validate cbc:UUID format (RFC 4122)
+        alt UUID is missing
+            Mgr->>Log: Warn("UUID_MISSING", docRef)
+        else UUID is not RFC 4122 (e.g. DocNum)
+            Mgr->>Log: Warn("UUID_INVALID_FORMAT", docRef, value)
+        end
+
+        Mgr->>Mgr: Check Duplicate in @TNX_INV_HDR (U_InstId, U_TransID)
+        alt Document Already Exists
+            Mgr->>Log: Info("DOC_SKIP_DUPLICATE", docRef)
+        else New Document
+            Mgr->>Mgr: ResolveParties_NoSwap (Direct XML mapping)
+            Mgr->>Mgr: BuildCommonDocumentPayload (UDO JSON)
+            Mgr->>SL: POST /b1s/v1/Login (Authenticate CompanyDB)
+            SL-->>Mgr: Return B1SESSION & ROUTEID Cookies
+            Mgr->>Guard: ValidateServiceLayerSession(tenant, sessionCompanyDb)
+            Mgr->>SL: POST /b1s/v1/TNX_INV_UDO (Insert Header & Lines)
+            SL-->>Mgr: Return HTTP 201 Created (DocEntry)
+            Mgr->>Log: Info("DOC_POST_SUCCESS", docRef, DocEntry)
+            Mgr->>Taxilla: POST /inbound/acknowledge (Acknowledge Receipt)
+        end
+    end
+
+    Mgr-->>Job: Return "[SUCCESS] Processed N documents"
+    deactivate Mgr
+
+    Job->>Ctx: TenantContext.Current = null
+    Job->>Log: Info("TENANT_END", tenantId, DurationMs)

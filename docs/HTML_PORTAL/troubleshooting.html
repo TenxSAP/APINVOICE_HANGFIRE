@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Troubleshooting Runbook — HangfireTemplate</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <aside class="sidebar">
+        <div class="brand">
+            <span>⚡ HangfireTemplate</span>
+        </div>
+        <nav>
+            <div class="nav-group">
+                <div class="nav-title">Overview</div>
+                <ul class="nav-list">
+                    <li class="nav-item"><a href="index.html">Executive Summary</a></li>
+                    <li class="nav-item"><a href="architecture.html">Architecture Evolution</a></li>
+                </ul>
+            </div>
+            <div class="nav-group">
+                <div class="nav-title">Technical Deep-Dive</div>
+                <ul class="nav-list">
+                    <li class="nav-item"><a href="startup-and-loop.html">Startup & Loop Flow</a></li>
+                    <li class="nav-item"><a href="configuration.html">Configuration Reference</a></li>
+                </ul>
+            </div>
+            <div class="nav-group">
+                <div class="nav-title">Operations</div>
+                <ul class="nav-list">
+                    <li class="nav-item"><a href="monitoring-and-logs.html">Monitoring & Central Logs</a></li>
+                    <li class="nav-item active"><a href="troubleshooting.html">Troubleshooting Runbook</a></li>
+                </ul>
+            </div>
+        </nav>
+    </aside>
+
+    <div class="main-wrapper">
+        <div class="content">
+            <header class="page-header">
+                <h1>Operational Troubleshooting Runbook</h1>
+                <p class="subtitle">Diagnostic Decision Trees, Common Failure Modes, and Recovery Actions</p>
+            </header>
+
+            <h2>Common Operational Issues & Solutions</h2>
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Symptom / Error</th>
+                            <th>Probable Root Cause</th>
+                            <th>Resolution Procedure</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Tenant displays <code>NOT READY</code></strong></td>
+                            <td>Placeholder text (<code>CHANGE_ME</code>) or syntax flaw in <code>tenants.config</code>.</td>
+                            <td>Check the readiness reason on <code>/Home/SyncControl</code> (e.g., <code>hanaConnection_missing</code>). Update <code>tenants.config</code> with real credentials and save. System reloads on next cycle.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Amber banner: <code>TENANT LIMIT EXCEEDED</code></strong></td>
+                            <td>More than 20 tenants have <code>enabled="true"</code>.</td>
+                            <td>Edit <code>tenants.config</code> and set <code>enabled="false"</code> on unneeded tenants until total enabled &le; 20.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Red banner: <code>Configuration Warning</code></strong></td>
+                            <td>XML syntax error or unclosed tag in <code>tenants.config</code>.</td>
+                            <td>The engine automatically fell back to the last known good configuration. Open <code>tenants.config</code> in an XML editor, fix the syntax flaw, and save.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Log Step: <code>TENANT_GUARD_FAIL</code></strong></td>
+                            <td>Active HANA connection schema does not match <code>companyDb</code>.</td>
+                            <td>Check the connection string. Ensure the <code>CS={...}</code> or <code>CurrentSchema=...;</code> attribute exactly matches the <code>companyDb</code> database name.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Log Step: <code>UUID_INVALID_FORMAT</code></strong></td>
+                            <td>Upstream sender generated XML with invoice number in <code>cbc:UUID</code>.</td>
+                            <td>Inbound sync records document normally without data loss. Notify sender/ERP team to update outbound procedure to <code>v13_3</code> or later to produce valid RFC 4122 UUIDs.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Log Step: <code>CONNECT_BACKOFF</code></strong></td>
+                            <td>Tenant database is unreachable (network, DNS, or driver error).</td>
+                            <td>The engine automatically skips the failing tenant for 1m..15m to protect other tenants. Check HANA server network connectivity and port 30015.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Service Layer HTTP 401</strong></td>
+                            <td>Expired session cookie or invalid Service Layer credentials.</td>
+                            <td>Verify <code>sapUser</code> and <code>sapPassword</code> in <code>tenants.config</code>. The engine automatically re-authenticates and retries.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Job reports <code>CYCLE_SKIPPED</code></strong></td>
+                            <td>Previous execution pass is still active.</td>
+                            <td>Normal mutual exclusion protection. Check whether previous cycle is processing heavy document volume; it will finish and release the lock.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <h2>Standalone Diagnostics CLI Tool</h2>
+            <p>The solution includes a dedicated CLI utility located at <code>HangfireTemplate.Diagnostics\bin\Debug\HangfireTemplate.Diagnostics.exe</code>. Operators can run it locally to verify environment health:</p>
+
+            <pre><code># 1. Run full preflight verification across all configured tenants:
+HangfireTemplate.Diagnostics.exe preflight
+
+# 2. Check SQL Server and Hangfire storage health:
+HangfireTemplate.Diagnostics.exe health
+
+# 3. Analyze central logs for unredacted secrets or repeated errors:
+HangfireTemplate.Diagnostics.exe logs C:\10XLogs
+
+# 4. Reconcile SAP HANA UDO rows against Taxilla:
+HangfireTemplate.Diagnostics.exe reconcile</code></pre>
+        </div>
+
+        <footer>
+            HangfireTemplate Multi-Tenant Sync Engine &mdash; Troubleshooting Guide &mdash; Local Offline Copy
+        </footer>
+    </div>
+</body>
+</html>

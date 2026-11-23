@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>/Home/Health Endpoint Mockup</title>
+<style>
+  body { font-family: monospace; background: #1e1e1e; color: #d4d4d4; padding: 24px; font-size: 14px; margin: 0; }
+  .mockup-banner { font-family: sans-serif; background: #fff3cd; color: #856404; padding: 8px 12px; border-radius: 4px; font-weight: bold; margin-bottom: 20px; text-align: center; }
+  .box { background: #252526; padding: 20px; border-radius: 6px; border: 1px solid #3c3c3c; line-height: 1.6; }
+  .token-ok { color: #4ec9b0; font-weight: bold; }
+  .token-db { color: #9cdcfe; }
+  .token-val { color: #ce9178; }
+</style>
+</head>
+<body>
+<div class="mockup-banner">ILLUSTRATIVE MOCKUP - fake data, not a live screen (Endpoint: GET /Home/Health)</div>
+<div class="box">
+  HTTP/1.1 200 OK<br>
+  Content-Type: text/plain; charset=utf-8<br><br>
+  <span class="token-ok">OK</span> | <span class="token-db">db</span>=<span class="token-val">TEST_MOBH_RE_EINV</span> | <span class="token-db">uptime</span>=<span class="token-val">142.5m</span> | <span class="token-db">timeUtc</span>=<span class="token-val">2026-11-20T12:00:00.0000000Z</span>
+</div>
+</body>
+</html>

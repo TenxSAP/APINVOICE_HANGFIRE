@@ -1,0 +1,30 @@
+stateDiagram-v2
+    [*] --> Ready: Tenant Config Validated
+
+    Ready --> Processing: Cycle Start
+    
+    Processing --> Success: Documents Processed Cleanly
+    Success --> Ready: Reset Failure Counters & Advance Rotation
+
+    Processing --> ConnectFailure: Network / DNS / Driver Error
+    ConnectFailure --> Backoff_1m: Initial Connect Error
+    Backoff_1m --> Backoff_2m: 2nd Consecutive Error
+    Backoff_2m --> Backoff_4m: 3rd Consecutive Error
+    Backoff_4m --> Backoff_8m: 4th Consecutive Error
+    Backoff_8m --> Backoff_15m: 5th+ Error (Max Backoff Capped)
+    
+    Backoff_1m --> Ready: Backoff Window Expired
+    Backoff_2m --> Ready: Backoff Window Expired
+    Backoff_4m --> Ready: Backoff Window Expired
+    Backoff_8m --> Ready: Backoff Window Expired
+    Backoff_15m --> Ready: Backoff Window Expired
+
+    Processing --> Timeout: Reached Per-Tenant Timeout Cap
+    Timeout --> Ready: Cooperative Cancel Active Doc; Loop Continues
+
+    Processing --> ServiceLayerError: HTTP 400 / 500 from Service Layer
+    ServiceLayerError --> DocumentRetry: Record in TaxillaRetryState.json (Max 5 attempts)
+    DocumentRetry --> Ready: Re-evaluate on Next Cycle Pass
+
+    Processing --> SchemaMismatch: CURRENT_SCHEMA != CompanyDb
+    SchemaMismatch --> Aborted: Fatal TenantGuardException (Cross-DB Protection)

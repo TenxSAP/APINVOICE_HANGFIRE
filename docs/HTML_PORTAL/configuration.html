@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Configuration Reference — HangfireTemplate</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <aside class="sidebar">
+        <div class="brand">
+            <span>⚡ HangfireTemplate</span>
+        </div>
+        <nav>
+            <div class="nav-group">
+                <div class="nav-title">Overview</div>
+                <ul class="nav-list">
+                    <li class="nav-item"><a href="index.html">Executive Summary</a></li>
+                    <li class="nav-item"><a href="architecture.html">Architecture Evolution</a></li>
+                </ul>
+            </div>
+            <div class="nav-group">
+                <div class="nav-title">Technical Deep-Dive</div>
+                <ul class="nav-list">
+                    <li class="nav-item"><a href="startup-and-loop.html">Startup & Loop Flow</a></li>
+                    <li class="nav-item active"><a href="configuration.html">Configuration Reference</a></li>
+                </ul>
+            </div>
+            <div class="nav-group">
+                <div class="nav-title">Operations</div>
+                <ul class="nav-list">
+                    <li class="nav-item"><a href="monitoring-and-logs.html">Monitoring & Central Logs</a></li>
+                    <li class="nav-item"><a href="troubleshooting.html">Troubleshooting Runbook</a></li>
+                </ul>
+            </div>
+        </nav>
+    </aside>
+
+    <div class="main-wrapper">
+        <div class="content">
+            <header class="page-header">
+                <h1>Configuration Reference Manual</h1>
+                <p class="subtitle">Complete Guide to Web.config Settings & tenants.config Multi-Tenant Roster</p>
+            </header>
+
+            <div class="alert alert-info">
+                <strong>Hot-Reload Behavior:</strong> Changes to <code>tenants.config</code> take effect dynamically on the next cycle without restarting IIS. Changes to <code>Web.config</code> recycle the IIS application pool.
+            </div>
+
+            <h2>Web.config Settings Reference</h2>
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Key</th>
+                            <th>Default</th>
+                            <th>Required?</th>
+                            <th>Description</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><code>DBEntities</code></td>
+                            <td><em>None</em></td>
+                            <td><span class="badge badge-danger">Required</span></td>
+                            <td>Connection string for SQL Server hosting Hangfire job storage and the <code>SYNC_CONTROL</code> table.</td>
+                        </tr>
+                        <tr>
+                            <td><code>SyncIntervalMinutes</code></td>
+                            <td><code>10</code></td>
+                            <td><span class="badge badge-gray">Optional</span></td>
+                            <td>Base sync interval in minutes used to generate default cron expressions.</td>
+                        </tr>
+                        <tr>
+                            <td><code>CycleBudgetSeconds</code></td>
+                            <td><code>540</code></td>
+                            <td><span class="badge badge-gray">Optional</span></td>
+                            <td>Cooperative deadline budget in seconds (9 minutes) to prevent cycle overruns.</td>
+                        </tr>
+                        <tr>
+                            <td><code>TenantTimeoutSeconds</code></td>
+                            <td><code>240</code></td>
+                            <td><span class="badge badge-gray">Optional</span></td>
+                            <td>Default timeout cap in seconds for a single tenant sync pass.</td>
+                        </tr>
+                        <tr>
+                            <td><code>HangfireWorkerCount</code></td>
+                            <td><code>4</code></td>
+                            <td><span class="badge badge-gray">Optional</span></td>
+                            <td>Number of Hangfire background worker threads (clamped between 1 and 20).</td>
+                        </tr>
+                        <tr>
+                            <td><code>TenantStopOnFirstError</code></td>
+                            <td><code>false</code></td>
+                            <td><span class="badge badge-gray">Optional</span></td>
+                            <td>When <code>true</code>, an error on any tenant aborts the rest of the cycle. Recommended <code>false</code>.</td>
+                        </tr>
+                        <tr>
+                            <td><code>TenXLogRetentionDays</code></td>
+                            <td><code>30</code></td>
+                            <td><span class="badge badge-gray">Optional</span></td>
+                            <td>Number of days to keep central log files in <code>C:\10XLogs</code> before auto-deletion.</td>
+                        </tr>
+                        <tr>
+                            <td><code>TenXLogMaxFileMB</code></td>
+                            <td><code>20</code></td>
+                            <td><span class="badge badge-gray">Optional</span></td>
+                            <td>Maximum size in MB before rolling over to a numbered archive log file.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <h2>tenants.config XML Attributes (15 Attributes)</h2>
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Attribute</th>
+                            <th>Type</th>
+                            <th>Default</th>
+                            <th>Validation Rule</th>
+                            <th>Description</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><code>id</code></td>
+                            <td>String</td>
+                            <td><em>None</em></td>
+                            <td>Alphanumeric (<code>^[A-Za-z0-9]+$</code>). Unique.</td>
+                            <td>Unique identifier for the tenant (e.g. <code>SAMPLE1</code>).</td>
+                        </tr>
+                        <tr>
+                            <td><code>enabled</code></td>
+                            <td>Boolean</td>
+                            <td><code>false</code></td>
+                            <td><code>true</code> or <code>false</code>.</td>
+                            <td>Whether tenant is evaluated for execution (max 20 enabled).</td>
+                        </tr>
+                        <tr>
+                            <td><code>companyDb</code></td>
+                            <td>String</td>
+                            <td><em>None</em></td>
+                            <td>Valid DB name. Must match connection string schema.</td>
+                            <td>SAP HANA database schema name.</td>
+                        </tr>
+                        <tr>
+                            <td><code>hanaConnection</code></td>
+                            <td>String</td>
+                            <td><em>None</em></td>
+                            <td>Valid ODBC or ADONET string. Real host required.</td>
+                            <td>Full SAP HANA database connection string.</td>
+                        </tr>
+                        <tr>
+                            <td><code>serviceLayerUrl</code></td>
+                            <td>String</td>
+                            <td><em>None</em></td>
+                            <td>Valid HTTP/HTTPS URI ending in <code>/b1s/v1/</code>.</td>
+                            <td>SAP Business One Service Layer endpoint URL.</td>
+                        </tr>
+                        <tr>
+                            <td><code>sapUser</code></td>
+                            <td>String</td>
+                            <td><em>None</em></td>
+                            <td>Non-empty, non-placeholder.</td>
+                            <td>Service Layer authentication username.</td>
+                        </tr>
+                        <tr>
+                            <td><code>sapPassword</code></td>
+                            <td>String</td>
+                            <td><em>None</em></td>
+                            <td>Non-empty, non-placeholder.</td>
+                            <td>Service Layer authentication password.</td>
+                        </tr>
+                        <tr>
+                            <td><code>docTypeCode</code></td>
+                            <td>String</td>
+                            <td><code>AP</code></td>
+                            <td>Must be <code>AP</code> or <code>AR</code>.</td>
+                            <td>Document classification tag written to <code>@TNX_INV_HDR.U_TYPE</code>.</td>
+                        </tr>
+                        <tr>
+                            <td><code>arSyncEnabled</code></td>
+                            <td>Boolean</td>
+                            <td><code>false</code></td>
+                            <td><code>true</code> or <code>false</code>.</td>
+                            <td>Enables outbound sales invoice sync to Taxilla.</td>
+                        </tr>
+                        <tr>
+                            <td><code>lookbackDays</code></td>
+                            <td>Integer</td>
+                            <td><code>30</code></td>
+                            <td>Positive integer.</td>
+                            <td>Historical query window for un-synced documents.</td>
+                        </tr>
+                        <tr>
+                            <td><code>batchSize</code></td>
+                            <td>Integer</td>
+                            <td><code>50</code></td>
+                            <td>Positive integer.</td>
+                            <td>Maximum documents processed per cycle pass.</td>
+                        </tr>
+                        <tr>
+                            <td><code>timeoutMinutes</code></td>
+                            <td>Integer</td>
+                            <td><code>4</code></td>
+                            <td>Positive integer.</td>
+                            <td>Per-tenant timeout limit in minutes.</td>
+                        </tr>
+                        <tr>
+                            <td><code>udoEndpoint</code></td>
+                            <td>String</td>
+                            <td><code>TNX_INV_UDO</code></td>
+                            <td>Valid UDO endpoint name.</td>
+                            <td>Target User-Defined Object endpoint in Service Layer.</td>
+                        </tr>
+                        <tr>
+                            <td><code>childCollection</code></td>
+                            <td>String</td>
+                            <td><code>TNX_INV_DTLCollection</code></td>
+                            <td>Valid collection name.</td>
+                            <td>Target line item property on the UDO payload.</td>
+                        </tr>
+                        <tr>
+                            <td><code>setProcStatus</code></td>
+                            <td>Boolean</td>
+                            <td><code>false</code></td>
+                            <td><code>true</code> or <code>false</code>.</td>
+                            <td>Sets <code>U_ProcStatus='Y'</code> upon successful posting.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <h2>20-Tenant Capacity Enforcement</h2>
+            <div class="alert alert-warning">
+                <strong>Capacity Warning Rule:</strong> If more than 20 enabled tenants are configured in <code>tenants.config</code>:
+                <ol>
+                    <li>The engine emits log step <code>TENANT_LIMIT_EXCEEDED</code>.</li>
+                    <li>An amber warning banner appears on <code>/Home/SyncControl</code>.</li>
+                    <li>Only the <strong>first 20 enabled tenants</strong> are loaded and processed; tenants 21+ are ignored.</li>
+                </ol>
+            </div>
+        </div>
+
+        <footer>
+            HangfireTemplate Multi-Tenant Sync Engine &mdash; Configuration Guide &mdash; Local Offline Copy
+        </footer>
+    </div>
+</body>
+</html>

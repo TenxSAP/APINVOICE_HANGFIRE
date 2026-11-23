@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HangfireTemplate 20-Tenant Engine — Documentation Portal</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <aside class="sidebar">
+        <div class="brand">
+            <span>⚡ HangfireTemplate</span>
+        </div>
+        <nav>
+            <div class="nav-group">
+                <div class="nav-title">Overview</div>
+                <ul class="nav-list">
+                    <li class="nav-item active"><a href="index.html">Executive Summary</a></li>
+                    <li class="nav-item"><a href="architecture.html">Architecture Evolution</a></li>
+                </ul>
+            </div>
+            <div class="nav-group">
+                <div class="nav-title">Technical Deep-Dive</div>
+                <ul class="nav-list">
+                    <li class="nav-item"><a href="startup-and-loop.html">Startup & Loop Flow</a></li>
+                    <li class="nav-item"><a href="configuration.html">Configuration Reference</a></li>
+                </ul>
+            </div>
+            <div class="nav-group">
+                <div class="nav-title">Operations</div>
+                <ul class="nav-list">
+                    <li class="nav-item"><a href="monitoring-and-logs.html">Monitoring & Central Logs</a></li>
+                    <li class="nav-item"><a href="troubleshooting.html">Troubleshooting Runbook</a></li>
+                </ul>
+            </div>
+        </nav>
+    </aside>
+
+    <div class="main-wrapper">
+        <div class="content">
+            <header class="page-header">
+                <h1>Multi-Tenant E-Invoice Sync Engine</h1>
+                <p class="subtitle">Comprehensive Technical Reference & 20-Tenant Operations Manual</p>
+            </header>
+
+            <div class="alert alert-info">
+                <strong>System Milestone:</strong> The solution has successfully evolved from single-database execution into a resilient, enterprise-grade engine supporting up to <strong>20 isolated SAP HANA tenant databases</strong> on a continuous 10-minute cycle.
+            </div>
+
+            <h2>Key System Capabilities</h2>
+            <div class="card-grid">
+                <div class="card">
+                    <h3>🛡️ 20-Tenant Capacity Guard</h3>
+                    <p>Hardcoded <code>MaxTenants = 20</code> limit. Dynamic hot-reload detects configuration changes on the next cycle without requiring an IIS application pool recycle.</p>
+                </div>
+                <div class="card">
+                    <h3>⏱️ Cooperative Deadlines</h3>
+                    <p>Enforces a 540-second (9-minute) total cycle budget combined with fairness rotation. No single tenant can hang or starve subsequent tenants.</p>
+                </div>
+                <div class="card">
+                    <h3>🔒 Physical Schema Guard</h3>
+                    <p>Executes <code>SELECT CURRENT_SCHEMA FROM DUMMY</code> before any transaction. Completely prevents cross-database data pollution.</p>
+                </div>
+                <div class="card">
+                    <h3>🔄 Fault Isolation & Backoff</h3>
+                    <p>Exponential connect backoff (1m, 2m, 4m, 8m, 15m) skips offline tenant databases in 0ms, protecting healthy tenant throughput.</p>
+                </div>
+                <div class="card">
+                    <h3>📊 Master SyncControl Portal</h3>
+                    <p>Direct web-based operations console featuring One-Click Stop/Start, global pause, per-tenant pause switches, and real-time readiness diagnostics.</p>
+                </div>
+                <div class="card">
+                    <h3>📝 Central Structured Logging</h3>
+                    <p>High-performance pipe-delimited rolling logger (<code>C:\10XLogs</code>) with automated credential redaction and 30-day retention.</p>
+                </div>
+            </div>
+
+            <h2>Technical Documentation Modules</h2>
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Module</th>
+                            <th>Description</th>
+                            <th>Target Audience</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Architecture Evolution</strong></td>
+                            <td>Detailed comparison of Single DB vs. 5 DB vs. the current 20-tenant design.</td>
+                            <td>Architects / Tech Leads</td>
+                            <td><a href="architecture.html">View Architecture &rarr;</a></td>
+                        </tr>
+                        <tr>
+                            <td><strong>Startup & Loop Flow</strong></td>
+                            <td>Full trace of OWIN boot, SQL resilience, Hangfire server, and tenant loop.</td>
+                            <td>Developers / Engineers</td>
+                            <td><a href="startup-and-loop.html">View Loop Flow &rarr;</a></td>
+                        </tr>
+                        <tr>
+                            <td><strong>Configuration Guide</strong></td>
+                            <td>Exhaustive reference for all <code>Web.config</code> and <code>tenants.config</code> settings.</td>
+                            <td>Administrators / DevOps</td>
+                            <td><a href="configuration.html">View Configuration &rarr;</a></td>
+                        </tr>
+                        <tr>
+                            <td><strong>Monitoring & Central Logs</strong></td>
+                            <td>Log directory structures, 8-field layout, and diagnostic PowerShell scripts.</td>
+                            <td>Support / Operations</td>
+                            <td><a href="monitoring-and-logs.html">View Logs Guide &rarr;</a></td>
+                        </tr>
+                        <tr>
+                            <td><strong>Troubleshooting Runbook</strong></td>
+                            <td>Diagnostic decision trees, error code index, and failure recovery.</td>
+                            <td>Support / Operations</td>
+                            <td><a href="troubleshooting.html">View Runbook &rarr;</a></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <footer>
+            HangfireTemplate Multi-Tenant Sync Engine &mdash; Technical Documentation Portal &mdash; Local Offline Copy
+        </footer>
+    </div>
+</body>
+</html>

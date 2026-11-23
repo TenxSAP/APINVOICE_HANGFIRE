@@ -1,0 +1,30 @@
+flowchart TD
+    A["IIS Worker Process Boot (w3wp.exe)"] --> B["Global.asax.cs: Application_Start()"]
+    B --> C["Startup.cs: Configuration(IAppBuilder app)"]
+    C --> D["Derive DatabaseTag from DBEntities InitialCatalog"]
+    D --> E["Initialize TenXLogger & Hangfire Log Provider"]
+    E --> F{"Probe SQL Server Storage (SELECT 1, 5s timeout)"}
+    
+    F -->|Probe Successful| G["InitializeHangfireServer()"]
+    F -->|Probe Failed| H["StartStorageResilienceLoop (Background Task)"]
+    H -->|Retry 5s, 10s, 30s, 60s| F
+    
+    G --> I["GlobalConfiguration: UseSqlServerStorage"]
+    I --> J["Async Sample Storage Latency (3 queries; warn if >300ms)"]
+    J --> K["Register Live Navigation Link (AP Sync: RUNNING/PAUSED)"]
+    K --> L["app.UseHangfireDashboard('/hangfire')"]
+    L --> M["Start BackgroundJobServer (Workers=4, ServerName='Host:dbTag:pid')"]
+    M --> N["Ensure SyncControl Table & Read ServiceState"]
+    
+    N -->|Service State == STOPPED or PAUSED| O["Remove Recurring Jobs & Log SERVICE_START_SKIPPED"]
+    N -->|Service State == RUNNING| P["Load Tenants via TenantRegistry.LoadTenants()"]
+    
+    P --> Q["Log Tenant Roster & Perform Startup HANA Driver/Bitness Checks"]
+    Q --> R["Register AP Recurring Job ('sync-all-incoming-ap-documents', Cron: */10 * * * *)"]
+    R --> S{"Any Tenant has ArSyncEnabled == true?"}
+    S -->|Yes| T["Register AR Recurring Job ('sync-all-ar-documents', Cron: 5-59/10 * * * *)"]
+    S -->|No| U["Ensure AR Recurring Job is Removed"]
+    
+    T --> V["Start 1-Hour Heartbeat Timer"]
+    U --> V
+    V --> W["Startup Complete — Awaiting Next Scheduled Trigger"]
