@@ -2445,6 +2445,38 @@ namespace HangfireTemplate.Services
                 sapId);
         }
 
+        internal static string ParseDocumentTypeCode(
+            string instId,
+            string sbdhDocType,
+            DocumentKind kind,
+            string fallbackDocTypeCode = null)
+        {
+            if (!string.IsNullOrWhiteSpace(instId))
+            {
+                string[] parts = instId.Split('_');
+                if (parts.Length >= 3 && !string.IsNullOrWhiteSpace(parts[1]))
+                {
+                    return parts[1].Trim();
+                }
+                if (parts.Length == 2 && !string.IsNullOrWhiteSpace(parts[0]))
+                {
+                    return parts[0].Trim();
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(sbdhDocType))
+            {
+                return sbdhDocType.Trim();
+            }
+
+            if (!string.IsNullOrWhiteSpace(fallbackDocTypeCode))
+            {
+                return fallbackDocTypeCode.Trim();
+            }
+
+            return kind == DocumentKind.CreditNote ? "CreditNote" : "Invoice";
+        }
+
         private static SbdhMetadata ParseSbdhMetadata(XElement sbdhHeader, XNamespace sbdhNs)
         {
             var docIdEl = sbdhHeader?.Element(sbdhNs + "DocumentIdentification");
@@ -2765,9 +2797,17 @@ namespace HangfireTemplate.Services
                 instId = transactionId;
             }
 
+            string parsedTypeCode = isOutbound
+                ? resolvedDocTypeCode
+                : ParseDocumentTypeCode(sbdh?.InstId, sbdh?.SbdhDocType, kind, resolvedDocTypeCode);
+
+            string typeDocRef = !string.IsNullOrWhiteSpace(instId) ? instId : (invNo ?? transactionId);
+            TenXLogger.Step("TaxillaSync", transactionId, typeDocRef, transactionId, "DOC_TYPE_PARSED",
+                $"parsedType={parsedTypeCode}, instId={instId ?? "-"}, sbdhDocType={sbdh?.SbdhDocType ?? "-"}, fallback={resolvedDocTypeCode}");
+
             var truncatedFields = new List<string>();
             JObject oJson = new JObject();
-            SetClampedString(oJson, HeaderFieldMaxLengths, "U_TYPE", resolvedDocTypeCode, truncatedFields);
+            SetClampedString(oJson, HeaderFieldMaxLengths, "U_TYPE", parsedTypeCode, truncatedFields);
             SetClampedString(oJson, HeaderFieldMaxLengths, "U_SenderId", senderId, truncatedFields);
             SetClampedString(oJson, HeaderFieldMaxLengths, "U_SenderSch", senderSch, truncatedFields);
             SetClampedString(oJson, HeaderFieldMaxLengths, "U_RecvId", receiverId, truncatedFields);

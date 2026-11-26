@@ -166,7 +166,12 @@ namespace HangfireTemplate.Tests
                 ("Scenario07_ApInvoiceMappingFailure", TestScenario07_ApInvoiceMappingFailure),
                 ("Scenario08_ExternalApiFailure", TestScenario08_ExternalApiFailure),
                 ("Scenario09_RetryMechanismExecution", TestScenario09_RetryMechanismExecution),
-                ("Scenario10_RepeatedExecutionWithoutDuplicateProcessing", TestScenario10_RepeatedExecutionWithoutDuplicateProcessing)
+                ("Scenario10_RepeatedExecutionWithoutDuplicateProcessing", TestScenario10_RepeatedExecutionWithoutDuplicateProcessing),
+                ("Uuid_01_ValidUuid_StoredUnchanged_NoWarning", TestUuid_01_ValidUuid_StoredUnchanged_NoWarning),
+                ("Uuid_02_InvoiceNumberUuid_StoredUnchanged_WarnInvalidFormat", TestUuid_02_InvoiceNumberUuid_StoredUnchanged_WarnInvalidFormat),
+                ("Uuid_03_MissingUuid_StoredEmpty_WarnMissing_Processed", TestUuid_03_MissingUuid_StoredEmpty_WarnMissing_Processed),
+                ("Uuid_04_ArRegression_BaselineIdentical", TestUuid_04_ArRegression_BaselineIdentical),
+                ("TenantHanaConnection_DiagnosticsAndThrottling", TestTenantHanaConnection_DiagnosticsAndThrottling)
             };
 
             int passed = 0;
@@ -5355,6 +5360,248 @@ namespace HangfireTemplate.Tests
 
             bool isSecondSeen = inMemoryDups.Add(testDocId);
             AssertTrue(!isSecondSeen, "Second addition of same document ID must return false (duplicate detected)");
+        }
+
+        #endregion
+
+        #region UUID Validation Tests (Step 4)
+
+        private static string GenerateTestXmlWithUuid(string instanceId, string uuid)
+        {
+            string uuidNode = uuid != null ? $"<cbc:UUID>{uuid}</cbc:UUID>" : "";
+            return $@"<?xml version=""1.0"" encoding=""UTF-8"" standalone=""yes""?>
+<StandardBusinessDocument xmlns=""http://www.unece.org/cefact/namespaces/StandardBusinessDocumentHeader"">
+  <StandardBusinessDocumentHeader>
+    <HeaderVersion>1.0</HeaderVersion>
+    <Sender><Identifier Authority=""iso6523-actorid-upis"">0235:000000000000001</Identifier></Sender>
+    <Receiver><Identifier Authority=""iso6523-actorid-upis"">0235:000000000000002</Identifier></Receiver>
+    <DocumentIdentification>
+      <Standard>urn:oasis:names:specification:ubl:schema:xsd:Invoice-2</Standard>
+      <TypeVersion>2.1</TypeVersion>
+      <InstanceIdentifier>{instanceId}</InstanceIdentifier>
+      <Type>Invoice</Type>
+      <CreationDateAndTime>2026-11-20T10:00:00</CreationDateAndTime>
+    </DocumentIdentification>
+  </StandardBusinessDocumentHeader>
+  <Invoice xmlns=""urn:oasis:names:specification:ubl:schema:xsd:Invoice-2""
+           xmlns:cac=""urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2""
+           xmlns:cbc=""urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"">
+    <cbc:ID>{instanceId}</cbc:ID>
+    {uuidNode}
+    <cbc:IssueDate>2026-11-20</cbc:IssueDate>
+    <cac:AccountingSupplierParty>
+      <cac:Party>
+        <cbc:EndpointID schemeID=""0235"">000000000000001</cbc:EndpointID>
+        <cac:PartyName><cbc:Name>Company A Supplier</cbc:Name></cac:PartyName>
+        <cac:PostalAddress><cbc:StreetName>Supplier Street 1</cbc:StreetName><cbc:CityName>Dubai</cbc:CityName><cac:Country><cbc:IdentificationCode>AE</cbc:IdentificationCode></cac:Country></cac:PostalAddress>
+        <cac:PartyTaxScheme><cbc:CompanyID>000000000000001</cbc:CompanyID><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme>
+        <cac:PartyLegalEntity><cbc:RegistrationName>Company A Supplier LLC</cbc:RegistrationName></cac:PartyLegalEntity>
+      </cac:Party>
+    </cac:AccountingSupplierParty>
+    <cac:AccountingCustomerParty>
+      <cac:Party>
+        <cbc:EndpointID schemeID=""0235"">000000000000002</cbc:EndpointID>
+        <cac:PartyName><cbc:Name>Company B Customer</cbc:Name></cac:PartyName>
+        <cac:PostalAddress><cbc:StreetName>Customer Avenue 2</cbc:StreetName><cbc:CityName>Abu Dhabi</cbc:CityName><cac:Country><cbc:IdentificationCode>AE</cbc:IdentificationCode></cac:Country></cac:PostalAddress>
+        <cac:PartyTaxScheme><cbc:CompanyID>000000000000002</cbc:CompanyID><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme>
+        <cac:PartyLegalEntity><cbc:RegistrationName>Company B Customer FZ-LLC</cbc:RegistrationName></cac:PartyLegalEntity>
+      </cac:Party>
+    </cac:AccountingCustomerParty>
+  </Invoice>
+</StandardBusinessDocument>";
+        }
+
+        private static void TestUuid_01_ValidUuid_StoredUnchanged_NoWarning()
+        {
+            string tempDir = Path.Combine(Path.GetTempPath(), "10XTestUuid_" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(tempDir);
+            try
+            {
+                TenXLogger.ConfigureForTests(tempDir);
+
+                string testUuid = "45070bdc-dca9-4ee5-9a4e-e22d560ae268";
+                string docRef = "DOC_TEST_VALID_UUID";
+                string xml = GenerateTestXmlWithUuid(docRef, testUuid);
+
+                var mapped = TaxillaSyncManager.BuildUdoPayloadFromXml(xml, docRef, "SUCCESS", "AP", "TNX_INV_LINESCollection", 0, false);
+
+                AssertEqual(testUuid, mapped.Payload["U_UUID"]?.ToString(), "Stored U_UUID must match XML value exactly");
+
+                var logFiles = Directory.GetFiles(tempDir, "*.log", SearchOption.AllDirectories);
+                string allLogs = string.Join("\n", logFiles.Select(File.ReadAllText));
+                AssertTrue(!allLogs.Contains("UUID_INVALID_FORMAT"), "Valid UUID must not log UUID_INVALID_FORMAT");
+                AssertTrue(!allLogs.Contains("UUID_MISSING"), "Valid UUID must not log UUID_MISSING");
+            }
+            finally
+            {
+                TenXLogger.ResetTestConfiguration();
+                try { Directory.Delete(tempDir, true); } catch { }
+            }
+        }
+
+        private static void TestUuid_02_InvoiceNumberUuid_StoredUnchanged_WarnInvalidFormat()
+        {
+            string tempDir = Path.Combine(Path.GetTempPath(), "10XTestUuid_" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(tempDir);
+            try
+            {
+                TenXLogger.ConfigureForTests(tempDir);
+
+                string badUuid = "1000684728_ARINV_10001596";
+                string docRef = "DOC_TEST_INVOICE_UUID";
+                string xml = GenerateTestXmlWithUuid(docRef, badUuid);
+
+                var mapped = TaxillaSyncManager.BuildUdoPayloadFromXml(xml, docRef, "SUCCESS", "AP", "TNX_INV_LINESCollection", 0, false);
+
+                AssertEqual(badUuid, mapped.Payload["U_UUID"]?.ToString(), "Stored U_UUID must stay equal to XML value unchanged");
+
+                var logFiles = Directory.GetFiles(tempDir, "*.log", SearchOption.AllDirectories);
+                string allLogs = string.Join("\n", logFiles.Select(File.ReadAllText));
+                AssertTrue(allLogs.Contains("UUID_INVALID_FORMAT"), "Invalid UUID format must log UUID_INVALID_FORMAT");
+                AssertTrue(allLogs.Contains($"docRef={docRef}"), "Log must identify docRef");
+                AssertTrue(allLogs.Contains($"value={badUuid}"), "Log must contain the bad UUID value");
+            }
+            finally
+            {
+                TenXLogger.ResetTestConfiguration();
+                try { Directory.Delete(tempDir, true); } catch { }
+            }
+        }
+
+        private static void TestUuid_03_MissingUuid_StoredEmpty_WarnMissing_Processed()
+        {
+            string tempDir = Path.Combine(Path.GetTempPath(), "10XTestUuid_" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(tempDir);
+            try
+            {
+                TenXLogger.ConfigureForTests(tempDir);
+
+                string docRef = "DOC_TEST_MISSING_UUID";
+                string xml = GenerateTestXmlWithUuid(docRef, null);
+
+                var mapped = TaxillaSyncManager.BuildUdoPayloadFromXml(xml, docRef, "SUCCESS", "AP", "TNX_INV_LINESCollection", 0, false);
+
+                AssertTrue(mapped != null, "Document must be processed successfully");
+                AssertEqual(docRef, mapped.DocumentReference, "Document reference must be intact");
+                string storedUuid = mapped.Payload["U_UUID"]?.ToString();
+                AssertTrue(string.IsNullOrEmpty(storedUuid), "Stored U_UUID must be empty when cbc:UUID is missing");
+
+                var logFiles = Directory.GetFiles(tempDir, "*.log", SearchOption.AllDirectories);
+                string allLogs = string.Join("\n", logFiles.Select(File.ReadAllText));
+                AssertTrue(allLogs.Contains("UUID_MISSING"), "Missing UUID must log UUID_MISSING");
+                AssertTrue(allLogs.Contains($"docRef={docRef}"), "Log must identify docRef");
+            }
+            finally
+            {
+                TenXLogger.ResetTestConfiguration();
+                try { Directory.Delete(tempDir, true); } catch { }
+            }
+        }
+
+        private static void TestUuid_04_ArRegression_BaselineIdentical()
+        {
+            string baselinePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"..\..\..\Docs\ar_baseline.json");
+            if (!File.Exists(baselinePath))
+            {
+                baselinePath = @"C:\MANOHAR\HangfireTemplate duplicate fix\HangfireTemplate -MOBH\Docs\ar_baseline.json";
+            }
+            if (!File.Exists(baselinePath))
+            {
+                throw new FileNotFoundException("ar_baseline.json not found at " + baselinePath);
+            }
+
+            string baselineJsonText = File.ReadAllText(baselinePath);
+            JObject expected = JObject.Parse(baselineJsonText);
+
+            string validUuid = "45070bdc-dca9-4ee5-9a4e-e22d560ae268";
+            string xml = GenerateTestApXml(
+                "0235:000000000000001", "0235:000000000000002", "AR_INV_BASELINE_001",
+                "SUP-ENDPT-AR-001", "0235", "SUP-ID-001", "Company A Supplier",
+                "Supplier Street 1", "Suite 100", "Dubai", "12345", "Dubai", "AE",
+                "000000000000001", "VAT", "Company A Supplier LLC", "000000000000001",
+                "John Supplier", "+97140000001", "supplier@example.invalid",
+                true,
+                "CST-ENDPT-AR-002", "0235", "CST-ID-002", "Company B Customer",
+                "Customer Avenue 2", "Floor 2", "Abu Dhabi", "54321", "Abu Dhabi", "AE",
+                "000000000000002", "VAT", "Company B Customer FZ-LLC", "000000000000002",
+                "Jane Customer", "+97120000002", "customer@example.invalid");
+
+            xml = xml.Replace("<cbc:ID>AR_INV_BASELINE_001</cbc:ID>", $"<cbc:ID>AR_INV_BASELINE_001</cbc:ID><cbc:UUID>{validUuid}</cbc:UUID>");
+
+            var mapped = TaxillaSyncManager.BuildArUdoPayloadFromXml(xml, "13:9999", "SUCCESS", "AR", "TNX_INV_LINESCollection", 1000000, false, "13:9999");
+
+            AssertEqual("AR", mapped.Payload["U_TYPE"]?.ToString(), "U_TYPE must remain AR");
+            AssertEqual(validUuid, mapped.Payload["U_UUID"]?.ToString(), "AR U_UUID must match valid UUID");
+
+            foreach (var prop in expected.Properties())
+            {
+                string expectedVal = prop.Value?.ToString() ?? "";
+                string actualVal = mapped.Payload[prop.Name]?.ToString() ?? "";
+                AssertEqual(expectedVal, actualVal, $"AR Regression check for property '{prop.Name}'");
+            }
+        }
+
+        private static void TestTenantHanaConnection_DiagnosticsAndThrottling()
+        {
+            HanaConnectionFactory.ResetTenantNotReadyThrottleForTesting();
+
+            // 1. Diagnostics formatting and password masking
+            string rawConn = "Driver={HDBODBC32};UID=SYSTEM;PWD=SuperSecretPassword123!;SERVERNODE=192.168.1.7:30015;CS=ZZ_TEST;";
+            string diag = HanaConnectionFactory.BuildConnectionDiagnostics(
+                "SAMPLE1",
+                "ECCF_TESTLIVENEW",
+                rawConn,
+                new InvalidOperationException("Simulation of connection failure"),
+                "schema_mismatch: CS=ZZ_TEST != companyDb=ECCF_TESTLIVENEW");
+
+            AssertTrue(!diag.Contains("SuperSecretPassword123!"), "Password must NEVER appear in connection diagnostics");
+            AssertTrue(diag.Contains("[REDACTED]"), "Password must be masked as [REDACTED]");
+            AssertTrue(diag.Contains("processBitness="), "Must contain processBitness");
+            AssertTrue(diag.Contains("configuredDriver="), "Must contain configuredDriver");
+            AssertTrue(diag.Contains("effectiveDriver="), "Must contain effectiveDriver");
+            AssertTrue(diag.Contains("installedDrivers="), "Must contain installedDrivers");
+            AssertTrue(diag.Contains("appPoolUser="), "Must contain appPoolUser");
+            AssertTrue(diag.Contains("tcpTest="), "Must contain tcpTest");
+            AssertTrue(diag.Contains("exceptionType=\"System.InvalidOperationException\""), "Must contain exception type");
+            AssertTrue(diag.Contains("Simulation of connection failure"), "Must contain exception message");
+
+            // 2. Throttling of TENANT_NOT_READY logs
+            bool log1 = HanaConnectionFactory.ShouldLogTenantNotReady("SAMPLE1");
+            AssertTrue(log1, "First log for SAMPLE1 must be allowed");
+            bool log2 = HanaConnectionFactory.ShouldLogTenantNotReady("SAMPLE1");
+            AssertTrue(!log2, "Immediate repeat log for SAMPLE1 must be throttled");
+            bool log3 = HanaConnectionFactory.ShouldLogTenantNotReady("SAMPLE2");
+            AssertTrue(log3, "Log for a different tenant SAMPLE2 must be allowed");
+
+            // 3. Schema mismatch detection in ValidateTenantConfig
+            var tenantMismatch = new TenantElement
+            {
+                Id = "SAMPLE1",
+                Enabled = true,
+                CompanyDb = "ECCF_TESTLIVENEW",
+                HanaConnection = rawConn,
+                ServiceLayerUrl = "https://192.168.1.7:50000/b1s/v1/",
+                SapUser = "manager",
+                SapPassword = "valid_password",
+                DocTypeCode = "AP"
+            };
+
+            bool valid = TenantRegistry.ValidateTenantConfig(tenantMismatch, out string reason);
+            AssertTrue(!valid, "Tenant with schema != companyDb must fail validation");
+            AssertEqual("hanaConnection_invalid", reason, "Reason must be hanaConnection_invalid");
+
+            // 4. HomeController TenantCheck endpoint
+            var section = new Config.TenantsSection();
+            section.Tenants.Add(tenantMismatch);
+
+            var controller = new HangfireTemplate.Controllers.HomeController();
+            var result = controller.TenantCheck("SAMPLE1", () => section) as System.Web.Mvc.ContentResult;
+            AssertTrue(result != null, "TenantCheck must return ContentResult");
+            AssertEqual("text/plain", result.ContentType, "Content type must be text/plain");
+            AssertTrue(result.Content.Contains("SAP HANA MULTI-TENANT DIAGNOSTIC & CONNECTIVITY CHECK"), "Must contain header");
+            AssertTrue(result.Content.Contains("TENANT ID: SAMPLE1"), "Must inspect SAMPLE1");
+            AssertTrue(!result.Content.Contains("SuperSecretPassword123!"), "TenantCheck must NEVER display raw passwords");
+            AssertTrue(result.Content.Contains("SCHEMA MISMATCH"), "TenantCheck must identify schema mismatch");
         }
 
         #endregion

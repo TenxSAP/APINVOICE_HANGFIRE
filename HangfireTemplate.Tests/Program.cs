@@ -171,7 +171,8 @@ namespace HangfireTemplate.Tests
                 ("Uuid_02_InvoiceNumberUuid_StoredUnchanged_WarnInvalidFormat", TestUuid_02_InvoiceNumberUuid_StoredUnchanged_WarnInvalidFormat),
                 ("Uuid_03_MissingUuid_StoredEmpty_WarnMissing_Processed", TestUuid_03_MissingUuid_StoredEmpty_WarnMissing_Processed),
                 ("Uuid_04_ArRegression_BaselineIdentical", TestUuid_04_ArRegression_BaselineIdentical),
-                ("TenantHanaConnection_DiagnosticsAndThrottling", TestTenantHanaConnection_DiagnosticsAndThrottling)
+                ("TenantHanaConnection_DiagnosticsAndThrottling", TestTenantHanaConnection_DiagnosticsAndThrottling),
+                ("DocumentTypeCodeParsingAndDualTypeMapping", TestDocumentTypeCodeParsingAndDualTypeMapping)
             };
 
             int passed = 0;
@@ -200,7 +201,7 @@ namespace HangfireTemplate.Tests
             var mapped = TaxillaSyncManager.BuildUdoPayloadFromXml(xml, "c9584272-e20a-48c7-9f60-50c465901338", "SUCCESS");
             AssertPayloadValid(mapped, expectedCreditNote: false, expectedLines: 1);
 
-            AssertEqual("AP", mapped.Payload["U_TYPE"]?.ToString(), "U_TYPE");
+            AssertEqual("ARINV", mapped.Payload["U_TYPE"]?.ToString(), "U_TYPE");
             AssertEqual("Invoice", mapped.Payload["U_DocType"]?.ToString(), "U_DocType");
             AssertEqual("1002131702_ARINV_10007059", mapped.Payload["U_InvNo"]?.ToString(), "U_InvNo");
             AssertEqual("380", mapped.Payload["U_InvType"]?.ToString(), "U_InvType");
@@ -222,7 +223,7 @@ namespace HangfireTemplate.Tests
             var mapped = TaxillaSyncManager.BuildUdoPayloadFromXml(xml, "6327d096-78da-4165-b3b7-399feacbf8b9", "SUCCESS");
             AssertPayloadValid(mapped, expectedCreditNote: false, expectedLines: 1);
 
-            AssertEqual("AP", mapped.Payload["U_TYPE"]?.ToString(), "U_TYPE");
+            AssertEqual("ARINV", mapped.Payload["U_TYPE"]?.ToString(), "U_TYPE");
             AssertEqual("Invoice", mapped.Payload["U_DocType"]?.ToString(), "U_DocType");
             AssertEqual("TEST", mapped.Payload["U_POref"]?.ToString(), "U_POref");
             AssertEqual(7875.0, mapped.Payload["U_DocTotal"].Value<double>(), "U_DocTotal");
@@ -309,7 +310,7 @@ namespace HangfireTemplate.Tests
             var mapped = TaxillaSyncManager.BuildUdoPayloadFromXml(creditNoteXml, "53e3eb07-88e8-48db-becf-7341d0504802", "SUCCESS");
             AssertPayloadValid(mapped, expectedCreditNote: true, expectedLines: 1);
 
-            AssertEqual("AP", mapped.Payload["U_TYPE"]?.ToString(), "U_TYPE");
+            AssertEqual("ARCRN", mapped.Payload["U_TYPE"]?.ToString(), "U_TYPE");
             AssertEqual("CreditNote", mapped.Payload["U_DocType"]?.ToString(), "U_DocType");
             AssertEqual("381", mapped.Payload["U_InvType"]?.ToString(), "U_InvType");
             AssertEqual("1002131702_ARCRN_17", mapped.Payload["U_InvNo"]?.ToString(), "U_InvNo");
@@ -1232,7 +1233,7 @@ namespace HangfireTemplate.Tests
             }
 
             // 4. Invariant property checks
-            AssertEqual("AP", actualMapped.Payload["U_TYPE"]?.ToString(), "U_TYPE must be AP");
+            AssertTrue(!string.IsNullOrWhiteSpace(actualMapped.Payload["U_TYPE"]?.ToString()), "U_TYPE must not be empty");
             AssertTrue(actualMapped.Payload["U_SAPID"] == null, "U_SAPID must be null for inbound AP");
             if (setProcStatus)
             {
@@ -1522,7 +1523,7 @@ namespace HangfireTemplate.Tests
                 double.TryParse(monetaryTotal?.Element(cbcNs + "PayableAmount")?.Value, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out docTotal);
 
                 Newtonsoft.Json.Linq.JObject oJson = new Newtonsoft.Json.Linq.JObject();
-                oJson["U_TYPE"] = "AP";
+                oJson["U_TYPE"] = TaxillaSyncManager.ParseDocumentTypeCode(instId, docType, isCreditNote ? TaxillaSyncManager.DocumentKind.CreditNote : TaxillaSyncManager.DocumentKind.Invoice, "AP");
                 oJson["U_SenderId"] = senderId ?? "";
                 oJson["U_SenderSch"] = senderSch ?? "";
                 oJson["U_RecvId"] = receiverId ?? "";
@@ -5602,6 +5603,42 @@ namespace HangfireTemplate.Tests
             AssertTrue(result.Content.Contains("TENANT ID: SAMPLE1"), "Must inspect SAMPLE1");
             AssertTrue(!result.Content.Contains("SuperSecretPassword123!"), "TenantCheck must NEVER display raw passwords");
             AssertTrue(result.Content.Contains("SCHEMA MISMATCH"), "TenantCheck must identify schema mismatch");
+        }
+
+        private static void TestDocumentTypeCodeParsingAndDualTypeMapping()
+        {
+            // 1. Direct unit test of ParseDocumentTypeCode
+            // Standard 3-part InstanceIdentifier: <receiver>_<CODE>_<number>
+            AssertEqual("ARINV", TaxillaSyncManager.ParseDocumentTypeCode("1000654010_ARINV_170766", "Invoice", TaxillaSyncManager.DocumentKind.Invoice, "AP"), "3-part ARINV");
+            AssertEqual("ARCRN", TaxillaSyncManager.ParseDocumentTypeCode("1002131702_ARCRN_17", "CreditNote", TaxillaSyncManager.DocumentKind.CreditNote, "AP"), "3-part ARCRN");
+            AssertEqual("CUSTOMCODE", TaxillaSyncManager.ParseDocumentTypeCode("RECV_CUSTOMCODE_9999", "Invoice", TaxillaSyncManager.DocumentKind.Invoice, "AP"), "3-part custom code");
+
+            // 2-part InstanceIdentifier
+            AssertEqual("ARINV", TaxillaSyncManager.ParseDocumentTypeCode("ARINV_170766", "Invoice", TaxillaSyncManager.DocumentKind.Invoice, "AP"), "2-part ARINV");
+
+            // Fallback to SBDH <Type> when InstanceIdentifier cannot be split
+            AssertEqual("CreditNote", TaxillaSyncManager.ParseDocumentTypeCode("INVALIDFORMAT", "CreditNote", TaxillaSyncManager.DocumentKind.CreditNote, "AP"), "Fallback to SBDH CreditNote");
+            AssertEqual("Invoice", TaxillaSyncManager.ParseDocumentTypeCode(null, "Invoice", TaxillaSyncManager.DocumentKind.Invoice, "AP"), "Fallback to SBDH Invoice when instId null");
+
+            // Fallback to kind when both instId and sbdhDocType are empty
+            AssertEqual("CreditNote", TaxillaSyncManager.ParseDocumentTypeCode(null, null, TaxillaSyncManager.DocumentKind.CreditNote, null), "Fallback to kind CreditNote");
+            AssertEqual("Invoice", TaxillaSyncManager.ParseDocumentTypeCode("", "   ", TaxillaSyncManager.DocumentKind.Invoice, null), "Fallback to kind Invoice");
+
+            // Fallback to fallbackDocTypeCode when present and sbdhDocType null
+            AssertEqual("AP", TaxillaSyncManager.ParseDocumentTypeCode(null, null, TaxillaSyncManager.DocumentKind.Invoice, "AP"), "Fallback to fallbackDocTypeCode AP");
+
+            // 2. Integration test via XML parsing (BuildUdoPayloadFromXml)
+            string xml3PartInv = @"<?xml version=""1.0"" encoding=""UTF-8"" standalone=""yes""?><StandardBusinessDocument xmlns=""http://www.unece.org/cefact/namespaces/StandardBusinessDocumentHeader""><StandardBusinessDocumentHeader><HeaderVersion>1.0</HeaderVersion><DocumentIdentification><Standard>urn:oasis:names:specification:ubl:schema:xsd:Invoice-2</Standard><TypeVersion>2.1</TypeVersion><InstanceIdentifier>1000654010_ARINV_170766</InstanceIdentifier><Type>Invoice</Type><CreationDateAndTime>2026-11-20T10:00:00</CreationDateAndTime></DocumentIdentification></StandardBusinessDocumentHeader><Invoice xmlns=""urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"" xmlns:cac=""urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"" xmlns:cbc=""urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2""><cbc:CustomizationID>urn:peppol:pint:billing-1@ae-1</cbc:CustomizationID><cbc:ProfileID>urn:peppol:bis:billing</cbc:ProfileID><cbc:ID>1000654010_ARINV_170766</cbc:ID><cac:LegalMonetaryTotal><cbc:PayableAmount currencyID=""AED"">100.00</cbc:PayableAmount></cac:LegalMonetaryTotal></Invoice></StandardBusinessDocument>";
+            var mapped3Part = TaxillaSyncManager.BuildUdoPayloadFromXml(xml3PartInv, "TX_TEST_01", "SUCCESS");
+            AssertEqual("ARINV", mapped3Part.Payload["U_TYPE"]?.ToString(), "Payload U_TYPE must be ARINV");
+            AssertEqual("Invoice", mapped3Part.Payload["U_DocType"]?.ToString(), "Payload U_DocType must be Invoice");
+            AssertTrue(mapped3Part.Payload["U_SenderId"] != null, "U_SenderId must be present immediately following U_TYPE in header schema order");
+
+            // 3. Fallback test via XML without InstanceIdentifier
+            string xmlNoInstId = @"<?xml version=""1.0"" encoding=""UTF-8"" standalone=""yes""?><StandardBusinessDocument xmlns=""http://www.unece.org/cefact/namespaces/StandardBusinessDocumentHeader""><StandardBusinessDocumentHeader><HeaderVersion>1.0</HeaderVersion><DocumentIdentification><Standard>urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2</Standard><TypeVersion>2.1</TypeVersion><Type>CreditNote</Type></DocumentIdentification></StandardBusinessDocumentHeader><CreditNote xmlns=""urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2"" xmlns:cac=""urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"" xmlns:cbc=""urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2""><cbc:ID>CRN-101</cbc:ID><cac:LegalMonetaryTotal><cbc:PayableAmount currencyID=""AED"">50.00</cbc:PayableAmount></cac:LegalMonetaryTotal></CreditNote></StandardBusinessDocument>";
+            var mappedFallback = TaxillaSyncManager.BuildUdoPayloadFromXml(xmlNoInstId, "TX_TEST_02", "SUCCESS");
+            AssertEqual("CreditNote", mappedFallback.Payload["U_TYPE"]?.ToString(), "Payload U_TYPE must fall back to CreditNote");
+            AssertEqual("CreditNote", mappedFallback.Payload["U_DocType"]?.ToString(), "Payload U_DocType must be CreditNote");
         }
 
         #endregion

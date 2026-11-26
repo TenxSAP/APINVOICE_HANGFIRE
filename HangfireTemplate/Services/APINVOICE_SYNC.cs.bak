@@ -590,6 +590,9 @@ namespace HangfireTemplate.Services
         internal const string DefaultTaxillaDocTypeCode = "AP";
         public const string DefaultAPPartyMode = "NoSwap";
         public static string APPartyMode => GetConfigString("APPartyMode", DefaultAPPartyMode);
+        private static readonly System.Text.RegularExpressions.Regex Rfc4122UuidRegex = new System.Text.RegularExpressions.Regex(
+            @"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            System.Text.RegularExpressions.RegexOptions.Compiled);
 
         private static readonly ConcurrentDictionary<string, SemaphoreSlim> _tenantSyncSemaphores = new ConcurrentDictionary<string, SemaphoreSlim>(StringComparer.OrdinalIgnoreCase);
         private static readonly ConcurrentDictionary<string, SemaphoreSlim> _tenantArSyncSemaphores = new ConcurrentDictionary<string, SemaphoreSlim>(StringComparer.OrdinalIgnoreCase);
@@ -2588,6 +2591,18 @@ namespace HangfireTemplate.Services
             string profExec = docEl.Element(cbcNs + "ProfileExecutionID")?.Value;
             string invNo = docEl.Element(cbcNs + "ID")?.Value;
             string uuid = docEl.Element(cbcNs + "UUID")?.Value;
+
+            string uuidDocRef = string.IsNullOrWhiteSpace(instId) ? (invNo ?? "-") : instId;
+            if (string.IsNullOrWhiteSpace(uuid))
+            {
+                TenXLogger.Warn("TaxillaSync", transactionId, uuidDocRef, transactionId, "UUID_MISSING", $"UUID_MISSING docRef={uuidDocRef}");
+            }
+            else if (!Rfc4122UuidRegex.IsMatch(uuid.Trim()))
+            {
+                string truncatedVal = uuid.Length > 40 ? uuid.Substring(0, 40) : uuid;
+                TenXLogger.Warn("TaxillaSync", transactionId, uuidDocRef, transactionId, "UUID_INVALID_FORMAT", $"UUID_INVALID_FORMAT docRef={uuidDocRef} value={truncatedVal}");
+            }
+
             string invDate = docEl.Element(cbcNs + "IssueDate")?.Value;
             string invTime = docEl.Element(cbcNs + "IssueTime")?.Value;
             string dueDate = docEl.Element(cbcNs + "DueDate")?.Value;
