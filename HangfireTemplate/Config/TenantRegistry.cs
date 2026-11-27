@@ -22,6 +22,10 @@ namespace HangfireTemplate.Config
         private static bool _tenantLimitExceeded = false;
         private static int _configuredEnabledTenantCount = 0;
 
+        private static DateTime _lastTenantsLoadLogUtc = DateTime.MinValue;
+        private static DateTime _lastLoggedConfigFileWriteTime = DateTime.MinValue;
+        private static int _lastLoggedTenantCount = -1;
+
         public static bool TenantLimitExceeded
         {
             get { lock (_syncLock) { return _tenantLimitExceeded; } }
@@ -60,7 +64,28 @@ namespace HangfireTemplate.Config
                 _lastConfigErrorBanner = null;
                 _tenantLimitExceeded = false;
                 _configuredEnabledTenantCount = 0;
+                _lastTenantsLoadLogUtc = DateTime.MinValue;
+                _lastLoggedConfigFileWriteTime = DateTime.MinValue;
+                _lastLoggedTenantCount = -1;
             }
+        }
+
+        private static bool ShouldLogTenantsLoad(DateTime fileWriteTime, int tenantCount)
+        {
+            DateTime now = DateTime.UtcNow;
+            if (fileWriteTime != _lastLoggedConfigFileWriteTime || tenantCount != _lastLoggedTenantCount)
+            {
+                _lastLoggedConfigFileWriteTime = fileWriteTime;
+                _lastLoggedTenantCount = tenantCount;
+                _lastTenantsLoadLogUtc = now;
+                return true;
+            }
+            if ((now - _lastTenantsLoadLogUtc).TotalSeconds >= 60)
+            {
+                _lastTenantsLoadLogUtc = now;
+                return true;
+            }
+            return false;
         }
 
         public static int GetSyncIntervalMinutes(Func<string, string> readSetting = null)
@@ -595,8 +620,11 @@ namespace HangfireTemplate.Config
                 _lastConfigErrorBanner = null;
             }
 
-            TenXLogger.Info("TenantRegistry", "-", "-", "-", "TENANTS_LOAD",
-                $"Successfully loaded {validTenants.Count} valid tenant(s) from <tenants> section.");
+            if (ShouldLogTenantsLoad(currentWriteTime, validTenants.Count))
+            {
+                TenXLogger.Info("TenantRegistry", "-", "-", "-", "TENANTS_LOAD",
+                    $"Successfully loaded {validTenants.Count} valid tenant(s) from <tenants> section.");
+            }
             return validTenants;
         }
 

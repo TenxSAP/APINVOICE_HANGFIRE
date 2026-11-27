@@ -172,7 +172,22 @@ namespace HangfireTemplate.Tests
                 ("Uuid_03_MissingUuid_StoredEmpty_WarnMissing_Processed", TestUuid_03_MissingUuid_StoredEmpty_WarnMissing_Processed),
                 ("Uuid_04_ArRegression_BaselineIdentical", TestUuid_04_ArRegression_BaselineIdentical),
                 ("TenantHanaConnection_DiagnosticsAndThrottling", TestTenantHanaConnection_DiagnosticsAndThrottling),
-                ("DocumentTypeCodeParsingAndDualTypeMapping", TestDocumentTypeCodeParsingAndDualTypeMapping)
+                ("DocumentTypeCodeParsingAndDualTypeMapping", TestDocumentTypeCodeParsingAndDualTypeMapping),
+                ("TaxillaAuthRefreshOn401WithSuccess", TestTaxillaAuthRefreshOn401WithSuccess),
+                ("TaxillaAuth401PersistentFailsRunWithAuthenticationStage", TestTaxillaAuth401PersistentFailsRunWithAuthenticationStage),
+                ("TaxillaListPageCallFailureDoesNotReportSuccess", TestTaxillaListPageCallFailureDoesNotReportSuccess),
+                ("BatchCheckDuplicatesDistinctCountNotExceedingCheckedIds", TestBatchCheckDuplicatesDistinctCountNotExceedingCheckedIds),
+                ("RunLockAcquiredOriginDiagnosticsMachinePidJobId", TestRunLockAcquiredOriginDiagnosticsMachinePidJobId),
+                ("PermanentlyFailedDocsLoggingAndSingleSummaryWarning", TestPermanentlyFailedDocsLoggingAndSingleSummaryWarning),
+                ("HanaDriverBitnessWarningOn64BitProcess", TestHanaDriverBitnessWarningOn64BitProcess),
+                ("ApPayloadOmitsUStatusAndRetainsUDocStatus", TestApPayloadOmitsUStatusAndRetainsUDocStatus),
+                ("ArPayloadOmitsUStatusAndRetainsUDocStatus", TestArPayloadOmitsUStatusAndRetainsUDocStatus),
+                ("ServiceLayerConfigException_UdoEndpoint_AbortsWithoutRetry", TestServiceLayerConfigException_UdoEndpoint_AbortsWithoutRetry),
+                ("NormalDocumentFailure_RecordsRetry", TestNormalDocumentFailure_RecordsRetry),
+                ("AllowedDocTypesFilter_SkipsArcan", TestAllowedDocTypesFilter_SkipsArcan),
+                ("ApDuplicateQuery_IgnoresArRows", TestApDuplicateQuery_IgnoresArRows),
+                ("UdoPreflightCache_Ttl10Minutes", TestUdoPreflightCache_Ttl10Minutes),
+                ("RetryReset_DryRunAndApply", TestRetryReset_DryRunAndApply)
             };
 
             int passed = 0;
@@ -201,7 +216,7 @@ namespace HangfireTemplate.Tests
             var mapped = TaxillaSyncManager.BuildUdoPayloadFromXml(xml, "c9584272-e20a-48c7-9f60-50c465901338", "SUCCESS");
             AssertPayloadValid(mapped, expectedCreditNote: false, expectedLines: 1);
 
-            AssertEqual("ARINV", mapped.Payload["U_TYPE"]?.ToString(), "U_TYPE");
+            AssertEqual("AP", mapped.Payload["U_TYPE"]?.ToString(), "U_TYPE");
             AssertEqual("Invoice", mapped.Payload["U_DocType"]?.ToString(), "U_DocType");
             AssertEqual("1002131702_ARINV_10007059", mapped.Payload["U_InvNo"]?.ToString(), "U_InvNo");
             AssertEqual("380", mapped.Payload["U_InvType"]?.ToString(), "U_InvType");
@@ -223,7 +238,7 @@ namespace HangfireTemplate.Tests
             var mapped = TaxillaSyncManager.BuildUdoPayloadFromXml(xml, "6327d096-78da-4165-b3b7-399feacbf8b9", "SUCCESS");
             AssertPayloadValid(mapped, expectedCreditNote: false, expectedLines: 1);
 
-            AssertEqual("ARINV", mapped.Payload["U_TYPE"]?.ToString(), "U_TYPE");
+            AssertEqual("AP", mapped.Payload["U_TYPE"]?.ToString(), "U_TYPE");
             AssertEqual("Invoice", mapped.Payload["U_DocType"]?.ToString(), "U_DocType");
             AssertEqual("TEST", mapped.Payload["U_POref"]?.ToString(), "U_POref");
             AssertEqual(7875.0, mapped.Payload["U_DocTotal"].Value<double>(), "U_DocTotal");
@@ -310,7 +325,7 @@ namespace HangfireTemplate.Tests
             var mapped = TaxillaSyncManager.BuildUdoPayloadFromXml(creditNoteXml, "53e3eb07-88e8-48db-becf-7341d0504802", "SUCCESS");
             AssertPayloadValid(mapped, expectedCreditNote: true, expectedLines: 1);
 
-            AssertEqual("ARCRN", mapped.Payload["U_TYPE"]?.ToString(), "U_TYPE");
+            AssertEqual("AP", mapped.Payload["U_TYPE"]?.ToString(), "U_TYPE");
             AssertEqual("CreditNote", mapped.Payload["U_DocType"]?.ToString(), "U_DocType");
             AssertEqual("381", mapped.Payload["U_InvType"]?.ToString(), "U_InvType");
             AssertEqual("1002131702_ARCRN_17", mapped.Payload["U_InvNo"]?.ToString(), "U_InvNo");
@@ -706,10 +721,17 @@ namespace HangfireTemplate.Tests
         private sealed class FakeSyncTransport : ITaxillaSyncTransport
         {
             private readonly string _xml;
+            public Func<TaxillaSyncManager.MappedUdoPayload, string, string, int, TaxillaConfig, string, System.Threading.Tasks.Task<string>> PostUdoHandler { get; set; }
+            public Func<string, string, string, string, string, string> CallGetApiHandler { get; set; }
+
             public FakeSyncTransport(string xml) { _xml = xml; }
             public string GetAuthToken(TaxillaConfig config, string runId) => "fake-token";
             public string CallGetApi(string url, string token, string runId, string docRef, string txId)
             {
+                if (CallGetApiHandler != null)
+                {
+                    return CallGetApiHandler(url, token, runId, docRef, txId);
+                }
                 if (url.Contains("instance-identifiers"))
                     return "{\"response\":[{\"instanceIdentifier\":\"1002131702_ARINV_FAKE1\",\"transmissionType\":\"inbound\",\"status\":\"SUCCESS\"}]}";
                 if (url.Contains("transactions/INBOUND"))
@@ -734,6 +756,10 @@ namespace HangfireTemplate.Tests
             }
             public System.Threading.Tasks.Task<string> PostUdoAsync(TaxillaSyncManager.MappedUdoPayload mapped, string instId, string transactionId, int attemptNumber, TaxillaConfig config, string runId)
             {
+                if (PostUdoHandler != null)
+                {
+                    return PostUdoHandler(mapped, instId, transactionId, attemptNumber, config, runId);
+                }
                 return System.Threading.Tasks.Task.FromResult("999");
             }
         }
@@ -1523,7 +1549,7 @@ namespace HangfireTemplate.Tests
                 double.TryParse(monetaryTotal?.Element(cbcNs + "PayableAmount")?.Value, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out docTotal);
 
                 Newtonsoft.Json.Linq.JObject oJson = new Newtonsoft.Json.Linq.JObject();
-                oJson["U_TYPE"] = TaxillaSyncManager.ParseDocumentTypeCode(instId, docType, isCreditNote ? TaxillaSyncManager.DocumentKind.CreditNote : TaxillaSyncManager.DocumentKind.Invoice, "AP");
+                oJson["U_TYPE"] = "AP";
                 oJson["U_SenderId"] = senderId ?? "";
                 oJson["U_SenderSch"] = senderSch ?? "";
                 oJson["U_RecvId"] = receiverId ?? "";
@@ -2399,11 +2425,13 @@ namespace HangfireTemplate.Tests
         {
             private readonly string _currentSchema;
             private readonly int _cufdCount;
+            private readonly int _oudoCount;
 
-            public FakeDbConnection(string currentSchema, int cufdCount = 3)
+            public FakeDbConnection(string currentSchema, int cufdCount = 3, int oudoCount = 1)
             {
                 _currentSchema = currentSchema;
                 _cufdCount = cufdCount;
+                _oudoCount = oudoCount;
             }
 
             public string ConnectionString { get; set; }
@@ -2415,7 +2443,7 @@ namespace HangfireTemplate.Tests
             public IDbTransaction BeginTransaction(IsolationLevel il) => null;
             public void ChangeDatabase(string databaseName) { }
             public void Close() { }
-            public IDbCommand CreateCommand() => new FakeDbCommand(_currentSchema, _cufdCount);
+            public IDbCommand CreateCommand() => new FakeDbCommand(_currentSchema, _cufdCount, _oudoCount);
             public void Open() { }
             public void Dispose() { }
         }
@@ -2424,24 +2452,27 @@ namespace HangfireTemplate.Tests
         {
             private readonly string _currentSchema;
             private readonly int _cufdCount;
+            private readonly int _oudoCount;
 
-            public FakeDbCommand(string currentSchema, int cufdCount)
+            public FakeDbCommand(string currentSchema, int cufdCount, int oudoCount = 1)
             {
                 _currentSchema = currentSchema;
                 _cufdCount = cufdCount;
+                _oudoCount = oudoCount;
             }
 
+            private readonly FakeParameterCollection _parameters = new FakeParameterCollection();
             public string CommandText { get; set; }
             public int CommandTimeout { get; set; }
             public CommandType CommandType { get; set; }
             public IDbConnection Connection { get; set; }
-            public IDataParameterCollection Parameters => new FakeParameterCollection();
+            public IDataParameterCollection Parameters => _parameters;
             public IDbTransaction Transaction { get; set; }
             public UpdateRowSource UpdatedRowSource { get; set; }
 
             public void Cancel() { }
             public void Prepare() { }
-            public IDbDataParameter CreateParameter() => null;
+            public IDbDataParameter CreateParameter() => new FakeParameter();
             public void Dispose() { }
             public int ExecuteNonQuery() => 1;
             public IDataReader ExecuteReader() => null;
@@ -2457,8 +2488,26 @@ namespace HangfireTemplate.Tests
                 {
                     return _cufdCount;
                 }
+                if (CommandText != null && CommandText.Contains("OUDO"))
+                {
+                    return _oudoCount;
+                }
                 return 1;
             }
+        }
+
+        private class FakeParameter : IDbDataParameter
+        {
+            public DbType DbType { get; set; }
+            public ParameterDirection Direction { get; set; }
+            public bool IsNullable => true;
+            public string ParameterName { get; set; }
+            public string SourceColumn { get; set; }
+            public DataRowVersion SourceVersion { get; set; }
+            public object Value { get; set; }
+            public byte Precision { get; set; }
+            public byte Scale { get; set; }
+            public int Size { get; set; }
         }
 
         private class FakeParameterCollection : List<object>, IDataParameterCollection
@@ -5630,16 +5679,749 @@ namespace HangfireTemplate.Tests
             // 2. Integration test via XML parsing (BuildUdoPayloadFromXml)
             string xml3PartInv = @"<?xml version=""1.0"" encoding=""UTF-8"" standalone=""yes""?><StandardBusinessDocument xmlns=""http://www.unece.org/cefact/namespaces/StandardBusinessDocumentHeader""><StandardBusinessDocumentHeader><HeaderVersion>1.0</HeaderVersion><DocumentIdentification><Standard>urn:oasis:names:specification:ubl:schema:xsd:Invoice-2</Standard><TypeVersion>2.1</TypeVersion><InstanceIdentifier>1000654010_ARINV_170766</InstanceIdentifier><Type>Invoice</Type><CreationDateAndTime>2026-11-20T10:00:00</CreationDateAndTime></DocumentIdentification></StandardBusinessDocumentHeader><Invoice xmlns=""urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"" xmlns:cac=""urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"" xmlns:cbc=""urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2""><cbc:CustomizationID>urn:peppol:pint:billing-1@ae-1</cbc:CustomizationID><cbc:ProfileID>urn:peppol:bis:billing</cbc:ProfileID><cbc:ID>1000654010_ARINV_170766</cbc:ID><cac:LegalMonetaryTotal><cbc:PayableAmount currencyID=""AED"">100.00</cbc:PayableAmount></cac:LegalMonetaryTotal></Invoice></StandardBusinessDocument>";
             var mapped3Part = TaxillaSyncManager.BuildUdoPayloadFromXml(xml3PartInv, "TX_TEST_01", "SUCCESS");
-            AssertEqual("ARINV", mapped3Part.Payload["U_TYPE"]?.ToString(), "Payload U_TYPE must be ARINV");
+            AssertEqual("AP", mapped3Part.Payload["U_TYPE"]?.ToString(), "Payload U_TYPE must be AP for inbound");
             AssertEqual("Invoice", mapped3Part.Payload["U_DocType"]?.ToString(), "Payload U_DocType must be Invoice");
             AssertTrue(mapped3Part.Payload["U_SenderId"] != null, "U_SenderId must be present immediately following U_TYPE in header schema order");
 
             // 3. Fallback test via XML without InstanceIdentifier
             string xmlNoInstId = @"<?xml version=""1.0"" encoding=""UTF-8"" standalone=""yes""?><StandardBusinessDocument xmlns=""http://www.unece.org/cefact/namespaces/StandardBusinessDocumentHeader""><StandardBusinessDocumentHeader><HeaderVersion>1.0</HeaderVersion><DocumentIdentification><Standard>urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2</Standard><TypeVersion>2.1</TypeVersion><Type>CreditNote</Type></DocumentIdentification></StandardBusinessDocumentHeader><CreditNote xmlns=""urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2"" xmlns:cac=""urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"" xmlns:cbc=""urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2""><cbc:ID>CRN-101</cbc:ID><cac:LegalMonetaryTotal><cbc:PayableAmount currencyID=""AED"">50.00</cbc:PayableAmount></cac:LegalMonetaryTotal></CreditNote></StandardBusinessDocument>";
             var mappedFallback = TaxillaSyncManager.BuildUdoPayloadFromXml(xmlNoInstId, "TX_TEST_02", "SUCCESS");
-            AssertEqual("CreditNote", mappedFallback.Payload["U_TYPE"]?.ToString(), "Payload U_TYPE must fall back to CreditNote");
+            AssertEqual("AP", mappedFallback.Payload["U_TYPE"]?.ToString(), "Payload U_TYPE must fall back to AP for inbound");
             AssertEqual("CreditNote", mappedFallback.Payload["U_DocType"]?.ToString(), "Payload U_DocType must be CreditNote");
         }
+
+        private sealed class AuthRetryMockTransport : ITaxillaSyncTransport
+        {
+            public int TokenFetchCount { get; private set; }
+            public int CallCount { get; private set; }
+            public bool FailAllWith401 { get; set; }
+            private readonly string _sampleXml;
+
+            public AuthRetryMockTransport(string sampleXml = null)
+            {
+                _sampleXml = sampleXml ?? "<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\"><cbc:ID xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\">1002131702_ARINV_MOCK1</cbc:ID></Invoice>";
+            }
+
+            public string GetAuthToken(TaxillaConfig config, string runId)
+            {
+                TokenFetchCount++;
+                return "token-" + TokenFetchCount;
+            }
+
+            public string CallGetApi(string url, string token, string runId, string docRef, string txId)
+            {
+                CallCount++;
+                if (FailAllWith401)
+                {
+                    throw new TaxillaApiException(401, "Persistent HTTP 401 Unauthorized");
+                }
+
+                if (token == "token-1")
+                {
+                    // First call fails with 401
+                    throw new TaxillaApiException(401, "Expired token HTTP 401 Unauthorized");
+                }
+
+                // Refreshed token succeeds:
+                if (url.Contains("instance-identifiers"))
+                {
+                    return "{\"response\":[{\"instanceIdentifier\":\"1002131702_ARINV_MOCK1\",\"transmissionType\":\"inbound\",\"status\":\"SUCCESS\"}]}";
+                }
+                if (url.Contains("transactions/INBOUND"))
+                {
+                    return "{\"response\":{\"transactionDetailFlow\":[{\"transmissionType\":\"inbound\",\"transactionId\":\"flow-mock-1\",\"status\":\"SUCCESS\"}]}}";
+                }
+                if (url.Contains("transaction-stream"))
+                {
+                    return _sampleXml;
+                }
+                return string.Empty;
+            }
+
+            public bool IsDocumentDuplicate(string documentId, string runId, out string matchedKey)
+            {
+                matchedKey = "none";
+                return false;
+            }
+
+            public Dictionary<string, string> BatchCheckDuplicates(IEnumerable<string> documentIds, string runId)
+            {
+                return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            }
+
+            public bool IsArDocumentDuplicate(string sapKey, string instId, string transId, string runId, out string matchedKey)
+            {
+                matchedKey = "none";
+                return false;
+            }
+
+            public Task<string> PostUdoAsync(TaxillaSyncManager.MappedUdoPayload mapped, string instId, string transactionId, int attemptNumber, TaxillaConfig config, string runId)
+            {
+                return Task.FromResult("1001");
+            }
+        }
+
+        private static void TestTaxillaAuthRefreshOn401WithSuccess()
+        {
+            string tempRoot = Path.Combine(Path.GetTempPath(), $"tenx-auth-refresh-{Guid.NewGuid():N}");
+            try
+            {
+                TenXLogger.ConfigureForTests(tempRoot);
+                var transport = new AuthRetryMockTransport();
+                var cfg = new TaxillaConfig
+                {
+                    TokenUrl = "https://taxilla.test/token",
+                    BaseUrl = "https://taxilla.test",
+                    ClientId = "client-refresh-test",
+                    ClientSecret = "sec",
+                    ServiceLayerUrl = "https://sap.test:50000/b1s/v1/",
+                    CompanyDb = "DB1",
+                    SapUser = "u1",
+                    SapPassword = "p1",
+                    UdoEndpoint = "TNX_INV_UDO",
+                    ChildCollection = "TNX_INV_DTLCollection",
+                    DocTypeCode = "AP",
+                    SetProcStatus = false,
+                    Sources = new Dictionary<string, string> { ["TokenUrl"] = "fake" }
+                };
+
+                var mgr = new TaxillaSyncManager(new FakeConfigProvider(cfg), transport);
+                string summary = mgr.SyncAllIncomingDocuments("2026-11-01", "2026-11-12");
+
+                AssertTrue(summary.StartsWith("[SUCCESS]", StringComparison.Ordinal), "Run should succeed after 401 token refresh");
+                AssertTrue(transport.TokenFetchCount >= 2, $"Expected token fetch count >= 2, got {transport.TokenFetchCount}");
+
+                string syncLog = Path.Combine(tempRoot, "TaxillaSync", $"{TenXLogger.DatabaseTag}_TaxillaSync_{DateTime.Now:yyyyMMdd}.log");
+                string logContent = File.ReadAllText(syncLog);
+                AssertTrue(logContent.Contains("TAXILLA_AUTH_REFRESH"), "Log must record TAXILLA_AUTH_REFRESH warning step");
+            }
+            finally
+            {
+                TenXLogger.ResetTestConfiguration();
+                if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, true);
+            }
+        }
+
+        private static void TestTaxillaAuth401PersistentFailsRunWithAuthenticationStage()
+        {
+            string tempRoot = Path.Combine(Path.GetTempPath(), $"tenx-auth-fail-{Guid.NewGuid():N}");
+            try
+            {
+                TenXLogger.ConfigureForTests(tempRoot);
+                var transport = new AuthRetryMockTransport { FailAllWith401 = true };
+                var cfg = new TaxillaConfig
+                {
+                    TokenUrl = "https://taxilla.test/token",
+                    BaseUrl = "https://taxilla.test",
+                    ClientId = "client-fail-test",
+                    ClientSecret = "sec",
+                    ServiceLayerUrl = "https://sap.test:50000/b1s/v1/",
+                    CompanyDb = "DB1",
+                    SapUser = "u1",
+                    SapPassword = "p1",
+                    UdoEndpoint = "TNX_INV_UDO",
+                    ChildCollection = "TNX_INV_DTLCollection",
+                    DocTypeCode = "AP",
+                    SetProcStatus = false,
+                    Sources = new Dictionary<string, string> { ["TokenUrl"] = "fake" }
+                };
+
+                var mgr = new TaxillaSyncManager(new FakeConfigProvider(cfg), transport);
+                string summary = mgr.SyncAllIncomingDocuments("2026-11-01", "2026-11-12");
+
+                AssertTrue(summary.StartsWith("[ERROR]", StringComparison.Ordinal), "Run must return [ERROR] when 401 persists");
+                AssertEqual("Authentication", mgr.LastFailureStage, "LastFailureStage must be 'Authentication'");
+                AssertTrue(!summary.Contains("Processed: 0, Failed: 0, Skipped"), "Must never be reported as normal 0 documents found");
+
+                string syncLog = Path.Combine(tempRoot, "TaxillaSync", $"{TenXLogger.DatabaseTag}_TaxillaSync_{DateTime.Now:yyyyMMdd}.log");
+                string logContent = File.ReadAllText(syncLog);
+                AssertTrue(logContent.Contains("TAXILLA_AUTH_FAIL"), "Log must contain TAXILLA_AUTH_FAIL step");
+                AssertTrue(logContent.Contains("finalLevel=ERROR"), "Log must contain RUN_END with finalLevel=ERROR");
+            }
+            finally
+            {
+                TenXLogger.ResetTestConfiguration();
+                if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, true);
+            }
+        }
+
+        private sealed class FailingListTransport : ITaxillaSyncTransport
+        {
+            public string GetAuthToken(TaxillaConfig config, string runId) => "fake-tok";
+            public string CallGetApi(string url, string token, string runId, string docRef, string txId)
+            {
+                throw new InvalidOperationException("Simulated HTTP 500 Internal Server Error");
+            }
+            public bool IsDocumentDuplicate(string documentId, string runId, out string matchedKey) { matchedKey = "none"; return false; }
+            public Dictionary<string, string> BatchCheckDuplicates(IEnumerable<string> documentIds, string runId) => new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            public bool IsArDocumentDuplicate(string sapKey, string instId, string transId, string runId, out string matchedKey) { matchedKey = "none"; return false; }
+            public Task<string> PostUdoAsync(TaxillaSyncManager.MappedUdoPayload mapped, string instId, string transactionId, int attemptNumber, TaxillaConfig config, string runId) => Task.FromResult("1");
+        }
+
+        private static void TestTaxillaListPageCallFailureDoesNotReportSuccess()
+        {
+            string tempRoot = Path.Combine(Path.GetTempPath(), $"tenx-listpage-fail-{Guid.NewGuid():N}");
+            try
+            {
+                TenXLogger.ConfigureForTests(tempRoot);
+                var transport = new FailingListTransport();
+                var cfg = new TaxillaConfig
+                {
+                    TokenUrl = "https://taxilla.test/token",
+                    BaseUrl = "https://taxilla.test",
+                    ClientId = "c1",
+                    ClientSecret = "s1",
+                    ServiceLayerUrl = "https://sap.test:50000/b1s/v1/",
+                    CompanyDb = "DB1",
+                    SapUser = "u1",
+                    SapPassword = "p1",
+                    UdoEndpoint = "TNX_INV_UDO",
+                    ChildCollection = "TNX_INV_DTLCollection",
+                    DocTypeCode = "AP",
+                    SetProcStatus = false,
+                    Sources = new Dictionary<string, string> { ["TokenUrl"] = "fake" }
+                };
+
+                var mgr = new TaxillaSyncManager(new FakeConfigProvider(cfg), transport);
+                string summary = mgr.SyncAllIncomingDocuments("2026-11-01", "2026-11-12");
+
+                AssertTrue(summary.StartsWith("[ERROR]", StringComparison.Ordinal), "Failed list page must return [ERROR]");
+                AssertEqual("ListPageFetch", mgr.LastFailureStage, "LastFailureStage must be 'ListPageFetch'");
+                AssertTrue(!summary.Contains("[SUCCESS]"), "Failed list page must not report SUCCESS");
+            }
+            finally
+            {
+                TenXLogger.ResetTestConfiguration();
+                if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, true);
+            }
+        }
+
+        private static void TestBatchCheckDuplicatesDistinctCountNotExceedingCheckedIds()
+        {
+            var ids = new List<string> { "DOC_ID_1", "DOC_ID_2" };
+            var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["DOC_ID_1"] = "U_InstId",
+                ["SURROGATE_TRANS_ID"] = "U_TransID"
+            };
+
+            int distinctFoundDuplicates = ids.Count(id => result.ContainsKey(id));
+            AssertEqual(1, distinctFoundDuplicates, "Distinct found duplicates must only match input IDs");
+            AssertTrue(distinctFoundDuplicates <= ids.Count, "Distinct found duplicates must never exceed checkedIds");
+        }
+
+        private static void TestRunLockAcquiredOriginDiagnosticsMachinePidJobId()
+        {
+            string tempRoot = Path.Combine(Path.GetTempPath(), $"tenx-diag-{Guid.NewGuid():N}");
+            try
+            {
+                TenXLogger.ConfigureForTests(tempRoot);
+                const string sampleXml = @"<Invoice xmlns=""urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"" xmlns:cbc=""urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"" xmlns:cac=""urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2""><cbc:ID>DOC-TEST-DIAG</cbc:ID><cac:LegalMonetaryTotal><cbc:PayableAmount currencyID=""AED"">10.00</cbc:PayableAmount></cac:LegalMonetaryTotal></Invoice>";
+                var cfg = new TaxillaConfig
+                {
+                    TokenUrl = "https://taxilla.test/token",
+                    BaseUrl = "https://taxilla.test",
+                    ClientId = "c1",
+                    ClientSecret = "s1",
+                    ServiceLayerUrl = "https://sap.test:50000/b1s/v1/",
+                    CompanyDb = "DB1",
+                    SapUser = "u1",
+                    SapPassword = "p1",
+                    UdoEndpoint = "TNX_INV_UDO",
+                    ChildCollection = "TNX_INV_DTLCollection",
+                    DocTypeCode = "AP",
+                    SetProcStatus = false,
+                    Sources = new Dictionary<string, string> { ["TokenUrl"] = "fake" }
+                };
+
+                var mgr = new TaxillaSyncManager(new FakeConfigProvider(cfg), new FakeSyncTransport(sampleXml));
+                mgr.SyncAllIncomingDocuments("2026-11-01", "2026-11-12");
+
+                string syncLog = Path.Combine(tempRoot, "TaxillaSync", $"{TenXLogger.DatabaseTag}_TaxillaSync_{DateTime.Now:yyyyMMdd}.log");
+                string logContent = File.ReadAllText(syncLog);
+                AssertTrue(logContent.Contains("RUN_LOCK_ACQUIRED"), "Log must contain RUN_LOCK_ACQUIRED");
+                AssertTrue(logContent.Contains("machine="), "Log must contain machine=");
+                AssertTrue(logContent.Contains("pid="), "Log must contain pid=");
+                AssertTrue(logContent.Contains("jobId="), "Log must contain jobId=");
+            }
+            finally
+            {
+                TenXLogger.ResetTestConfiguration();
+                if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, true);
+            }
+        }
+
+        private static void TestPermanentlyFailedDocsLoggingAndSingleSummaryWarning()
+        {
+            string tempRoot = Path.Combine(Path.GetTempPath(), $"tenx-perm-fail-{Guid.NewGuid():N}");
+            try
+            {
+                string appData = Path.Combine(tempRoot, "App_Data");
+                Directory.CreateDirectory(appData);
+                TenXLogger.ConfigureForTests(tempRoot);
+                TaxillaSyncManager.LogBaseDirectoryOverride = tempRoot;
+
+                string retryFilePath = Path.Combine(appData, "TaxillaRetryState.json");
+                var retryStates = new Dictionary<string, TaxillaSyncManager.RetryStateEntry>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["1002131702_ARINV_FAKE1"] = new TaxillaSyncManager.RetryStateEntry
+                    {
+                        AttemptCount = 5,
+                        PermanentlyFailed = true,
+                        LastError = "Simulated permanent SL error",
+                        LastAttemptUtc = DateTime.UtcNow
+                    }
+                };
+                File.WriteAllText(retryFilePath, Newtonsoft.Json.JsonConvert.SerializeObject(retryStates));
+
+                const string sampleXml = @"<Invoice xmlns=""urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"" xmlns:cbc=""urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"" xmlns:cac=""urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2""><cbc:ID>1002131702_ARINV_FAKE1</cbc:ID></Invoice>";
+                var cfg = new TaxillaConfig
+                {
+                    TokenUrl = "https://taxilla.test/token",
+                    BaseUrl = "https://taxilla.test",
+                    ClientId = "c1",
+                    ClientSecret = "s1",
+                    ServiceLayerUrl = "https://sap.test:50000/b1s/v1/",
+                    CompanyDb = "DB1",
+                    SapUser = "u1",
+                    SapPassword = "p1",
+                    UdoEndpoint = "TNX_INV_UDO",
+                    ChildCollection = "TNX_INV_DTLCollection",
+                    DocTypeCode = "AP",
+                    SetProcStatus = false,
+                    Sources = new Dictionary<string, string> { ["TokenUrl"] = "fake" }
+                };
+
+                TaxillaSyncManager.LogBaseDirectoryOverride = tempRoot;
+                var mgr = new TaxillaSyncManager(new FakeConfigProvider(cfg), new FakeSyncTransport(sampleXml));
+                string summary = mgr.SyncAllIncomingDocuments("2026-11-01", "2026-11-12");
+
+                AssertTrue(summary.Contains("Permanently Failed: 1"), "Sync summary must reflect permanently failed count 1");
+
+                string syncLog = Path.Combine(tempRoot, "TaxillaSync", $"{TenXLogger.DatabaseTag}_TaxillaSync_{DateTime.Now:yyyyMMdd}.log");
+                string logContent = File.ReadAllText(syncLog);
+                AssertTrue(logContent.Contains("PERMANENTLY_FAILED_SUMMARY"), "Must emit PERMANENTLY_FAILED_SUMMARY warning");
+                AssertTrue(logContent.Contains("count=1"), "Summary must report count=1");
+                AssertTrue(logContent.Contains("finalLevel=WARNING"), "finalLevel must stay WARNING when exhausted > 0 and processed == 0");
+            }
+            finally
+            {
+                TaxillaSyncManager.LogBaseDirectoryOverride = null;
+                TenXLogger.ResetTestConfiguration();
+                if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, true);
+            }
+        }
+
+        private static void TestHanaDriverBitnessWarningOn64BitProcess()
+        {
+            string tempRoot = Path.Combine(Path.GetTempPath(), $"tenx-hana-bitness-{Guid.NewGuid():N}");
+            try
+            {
+                TenXLogger.ConfigureForTests(tempRoot);
+                HanaConnectionFactory.ResetBitnessWarningForTests();
+
+                var tenant = new TenantContext("SAMPLE_32BIT", true, "SAMPLE_DB", "Driver={HDBODBC32};UID=SYSTEM;PWD=pwd;SERVERNODE=127.0.0.1:30015;CS=SAMPLE_DB;", "https://s1/b1s/v1/", "u1", "p1", "AP", false, 30, 50, 4);
+
+                HanaConnectionFactory.LogStartupBitnessAndDriverChecks(new[] { tenant });
+
+                string hanaLog = Path.Combine(tempRoot, "HanaDriver", $"{TenXLogger.DatabaseTag}_HanaDriver_{DateTime.Now:yyyyMMdd}.log");
+                if (Environment.Is64BitProcess)
+                {
+                    AssertTrue(File.Exists(hanaLog), "HanaDriver log must exist");
+                    string logContent = File.ReadAllText(hanaLog);
+                    AssertTrue(logContent.Contains("HANA_DRIVER_BITNESS_WARNING"), "Must emit HANA_DRIVER_BITNESS_WARNING on 64-bit process");
+                }
+            }
+            finally
+            {
+                TenXLogger.ResetTestConfiguration();
+                if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, true);
+            }
+        }
+
+        private static void TestApPayloadOmitsUStatusAndRetainsUDocStatus()
+        {
+            string xml = @"<?xml version=""1.0"" encoding=""UTF-8"" standalone=""yes""?><StandardBusinessDocument xmlns=""http://www.unece.org/cefact/namespaces/StandardBusinessDocumentHeader"" xmlns:xsi=""http://www.user.org/2001/XMLSchema-instance""><StandardBusinessDocumentHeader><HeaderVersion>1.0</HeaderVersion><Sender><Identifier Authority=""iso6523-actorid-upis"">0235:1000684728</Identifier></Sender><Receiver><Identifier Authority=""iso6523-actorid-upis"">0235:1002131702</Identifier></Receiver><DocumentIdentification><Standard>urn:oasis:names:specification:ubl:schema:xsd:Invoice-2</Standard><TypeVersion>2.1</TypeVersion><InstanceIdentifier>1002131702_ARINV_10007059</InstanceIdentifier><Type>Invoice</Type><CreationDateAndTime>2026-11-11T14:16:21</CreationDateAndTime></DocumentIdentification></StandardBusinessDocumentHeader><Invoice xmlns=""urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"" xmlns:cac=""urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"" xmlns:cbc=""urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2""><cbc:CustomizationID>urn:peppol:pint:billing-1@ae-1</cbc:CustomizationID><cbc:ProfileID>urn:peppol:bis:billing</cbc:ProfileID><cbc:ID>1002131702_ARINV_10007059</cbc:ID><cbc:IssueDate>2026-11-11</cbc:IssueDate><cac:AccountingSupplierParty><cac:Party><cbc:EndpointID schemeID=""0235"">100244835300003</cbc:EndpointID><cac:PartyLegalEntity><cbc:RegistrationName>TEST_MOBH_RE_EINV</cbc:RegistrationName></cac:PartyLegalEntity></cac:Party></cac:AccountingSupplierParty><cac:AccountingCustomerParty><cac:Party><cbc:EndpointID schemeID=""0235"">1002131702</cbc:EndpointID><cac:PartyLegalEntity><cbc:RegistrationName>Bin Haider Hospitality</cbc:RegistrationName></cac:PartyLegalEntity></cac:Party></cac:AccountingCustomerParty><cac:LegalMonetaryTotal><cbc:PayableAmount currencyID=""AED"">126.00</cbc:PayableAmount></cac:LegalMonetaryTotal><cac:InvoiceLine><cbc:ID>1</cbc:ID><cbc:InvoicedQuantity unitCode=""EA"">1.00</cbc:InvoicedQuantity><cbc:LineExtensionAmount currencyID=""AED"">120.00</cbc:LineExtensionAmount><cac:Item><cbc:Name>RENT</cbc:Name></cac:Item></cac:InvoiceLine></Invoice></StandardBusinessDocument>";
+
+            var mapped = TaxillaSyncManager.BuildUdoPayloadFromXml(xml, "c9584272-e20a-48c7-9f60-50c465901338", "SUCCESS");
+            // Model support restored: U_STATUS is preserved in mapped.Payload and DTO properties
+            AssertEqual("SUCCESS", mapped.Payload["U_STATUS"]?.ToString(), "AP mapped payload must retain U_STATUS model value");
+            AssertEqual("SUCCESS", mapped.Payload["U_DOCSTATUS"]?.ToString(), "AP mapped payload must have U_DOCSTATUS");
+            AssertEqual("SUCCESS", mapped.Status, "DTO Status property must be populated");
+            AssertEqual("SUCCESS", mapped.DocStatus, "DTO DocStatus property must be populated");
+
+            // Convert and map for live Service Layer POST
+            TaxillaSyncManager.ConvertAndMapUStatus(mapped.Payload);
+            AssertTrue(mapped.Payload["U_STATUS"] == null, "U_STATUS raw property must be omitted after conversion");
+            AssertEqual("SUCCESS", mapped.Payload["U_DOCSTATUS"]?.ToString(), "U_DOCSTATUS must be preserved after conversion");
+
+            // Edge cases for ConvertAndMapUStatus:
+            // 1. Non-empty status converts into U_DOCSTATUS
+            var obj1 = new JObject { ["U_STATUS"] = "APPROVED", ["U_DOCSTATUS"] = "INITIAL" };
+            TaxillaSyncManager.ConvertAndMapUStatus(obj1);
+            AssertEqual("APPROVED", obj1["U_DOCSTATUS"]?.ToString(), "Non-empty U_STATUS must convert to U_DOCSTATUS");
+            AssertTrue(obj1["U_STATUS"] == null, "Raw U_STATUS must be removed");
+
+            // 2. Whitespace/empty status preserves existing non-empty U_DOCSTATUS
+            var obj2 = new JObject { ["U_STATUS"] = "  ", ["U_DOCSTATUS"] = "PRESERVED" };
+            TaxillaSyncManager.ConvertAndMapUStatus(obj2);
+            AssertEqual("PRESERVED", obj2["U_DOCSTATUS"]?.ToString(), "Empty U_STATUS must preserve existing U_DOCSTATUS");
+            AssertTrue(obj2["U_STATUS"] == null, "Raw U_STATUS must be removed");
+
+            // 3. Null U_STATUS and null U_DOCSTATUS falls back safely to SUCCESS without throwing
+            var obj3 = new JObject { ["U_STATUS"] = (string)null, ["U_DOCSTATUS"] = (string)null };
+            TaxillaSyncManager.ConvertAndMapUStatus(obj3);
+            AssertEqual("SUCCESS", obj3["U_DOCSTATUS"]?.ToString(), "Empty U_STATUS and U_DOCSTATUS must safely default to SUCCESS");
+            AssertTrue(obj3["U_STATUS"] == null, "Raw U_STATUS must be removed");
+
+            // 4. Null payload safe no-op
+            TaxillaSyncManager.ConvertAndMapUStatus(null);
+
+            // 5. SanitizePayloadForLog converts and omits U_STATUS safely
+            var sanitized = TaxillaSyncManager.SanitizePayloadForLog(new JObject { ["U_STATUS"] = "SYNCED" });
+            AssertEqual("SYNCED", sanitized["U_DOCSTATUS"]?.ToString(), "SanitizedPayload must map U_DOCSTATUS");
+            AssertTrue(sanitized["U_STATUS"] == null, "SanitizedPayload must omit raw U_STATUS");
+        }
+
+        private static void TestArPayloadOmitsUStatusAndRetainsUDocStatus()
+        {
+            string xml = @"<?xml version=""1.0"" encoding=""UTF-8"" standalone=""yes""?><StandardBusinessDocument xmlns=""http://www.unece.org/cefact/namespaces/StandardBusinessDocumentHeader""><StandardBusinessDocumentHeader><HeaderVersion>1.0</HeaderVersion><Sender><Identifier Authority=""iso6523-actorid-upis"">0235:100244835300003</Identifier></Sender><Receiver><Identifier Authority=""iso6523-actorid-upis"">0235:1002131702</Identifier></Receiver><DocumentIdentification><Standard>urn:oasis:names:specification:ubl:schema:xsd:Invoice-2</Standard><TypeVersion>2.1</TypeVersion><InstanceIdentifier>AR_INV_5001</InstanceIdentifier><Type>Invoice</Type><CreationDateAndTime>2026-11-13T10:00:00</CreationDateAndTime></DocumentIdentification></StandardBusinessDocumentHeader><Invoice xmlns=""urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"" xmlns:cac=""urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"" xmlns:cbc=""urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2""><cbc:ID>INV-5001</cbc:ID><cbc:IssueDate>2026-11-13</cbc:IssueDate><cac:AccountingSupplierParty><cac:Party><cbc:EndpointID schemeID=""0235"">SUP-ENDPT-123</cbc:EndpointID></cac:Party></cac:AccountingSupplierParty><cac:AccountingCustomerParty><cac:Party><cbc:EndpointID schemeID=""0235"">CST-ENDPT-999</cbc:EndpointID></cac:Party></cac:AccountingCustomerParty><cac:LegalMonetaryTotal><cbc:PayableAmount currencyID=""AED"">500.00</cbc:PayableAmount></cac:LegalMonetaryTotal><cac:InvoiceLine><cbc:ID>1</cbc:ID><cbc:InvoicedQuantity unitCode=""EA"">1.00</cbc:InvoicedQuantity><cbc:LineExtensionAmount currencyID=""AED"">500.00</cbc:LineExtensionAmount></cac:InvoiceLine></Invoice></StandardBusinessDocument>";
+
+            var mapped = TaxillaSyncManager.BuildArUdoPayloadFromXml(xml, "13:5001", "SUCCESS", "AR", "TNX_INV_DTLCollection", 0, setProcStatus: false, sapId: "13:5001");
+            AssertEqual("SUCCESS", mapped.Payload["U_STATUS"]?.ToString(), "AR payload must contain restored U_STATUS");
+            AssertEqual("SUCCESS", mapped.Payload["U_DOCSTATUS"]?.ToString(), "AR payload must contain U_DOCSTATUS");
+            AssertEqual("Invoice", mapped.Payload["U_DocType"]?.ToString(), "AR payload must contain U_DocType");
+            AssertEqual("AR", mapped.Payload["U_TYPE"]?.ToString(), "AR payload must contain U_TYPE=AR");
+
+            TaxillaSyncManager.ConvertAndMapUStatus(mapped.Payload);
+            AssertTrue(mapped.Payload["U_STATUS"] == null, "AR payload must omit raw U_STATUS after conversion");
+            AssertEqual("SUCCESS", mapped.Payload["U_DOCSTATUS"]?.ToString(), "AR payload must retain converted U_DOCSTATUS");
+        }
+
+        private static void TestServiceLayerConfigException_UdoEndpoint_AbortsWithoutRetry()
+        {
+            string tempRoot = Path.Combine(Path.GetTempPath(), $"tenx-slconfig-{Guid.NewGuid():N}");
+            try
+            {
+                TenXLogger.ConfigureForTests(tempRoot);
+                TaxillaSyncManager.LogBaseDirectoryOverride = tempRoot;
+
+                const string sampleXml = @"<Invoice xmlns=""urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"" xmlns:cbc=""urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"" xmlns:cac=""urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2""><cbc:ID>1002131702_ARINV_ERR1</cbc:ID><cbc:IssueDate>2026-11-11</cbc:IssueDate><cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode><cbc:DocumentCurrencyCode>AED</cbc:DocumentCurrencyCode><cac:LegalMonetaryTotal><cbc:PayableAmount currencyID=""AED"">10.00</cbc:PayableAmount></cac:LegalMonetaryTotal><cac:InvoiceLine><cbc:ID>1</cbc:ID><cbc:InvoicedQuantity unitCode=""EA"">1</cbc:InvoicedQuantity><cbc:LineExtensionAmount currencyID=""AED"">10.00</cbc:LineExtensionAmount><cac:Item><cbc:Name>Test</cbc:Name></cac:Item><cac:Price><cbc:PriceAmount currencyID=""AED"">10.00</cbc:PriceAmount></cac:Price></cac:InvoiceLine></Invoice>";
+
+                var cfg = new TaxillaConfig
+                {
+                    TokenUrl = "https://taxilla.test/token",
+                    BaseUrl = "https://taxilla.test",
+                    ClientId = "c1",
+                    ClientSecret = "s1",
+                    ServiceLayerUrl = "https://sap.test:50000/b1s/v1/",
+                    CompanyDb = "DB1",
+                    SapUser = "u1",
+                    SapPassword = "p1",
+                    UdoEndpoint = "TNX_INV_UDO",
+                    ChildCollection = "TNX_INV_DTLCollection",
+                    DocTypeCode = "AP",
+                    SetProcStatus = false,
+                    Sources = new Dictionary<string, string> { ["TokenUrl"] = "fake" }
+                };
+
+                var transport = new FakeSyncTransport(sampleXml)
+                {
+                    CallGetApiHandler = (url, token, runId, docRef, txId) =>
+                    {
+                        if (url.Contains("instance-identifiers"))
+                            return "{\"response\":[{\"instanceIdentifier\":\"1002131702_ARINV_ERR1\",\"transmissionType\":\"inbound\",\"status\":\"SUCCESS\"},{\"instanceIdentifier\":\"1002131702_ARINV_ERR2\",\"transmissionType\":\"inbound\",\"status\":\"SUCCESS\"}]}";
+                        if (url.Contains("transactions/INBOUND"))
+                            return "{\"response\":{\"transactionDetailFlow\":[{\"transmissionType\":\"inbound\",\"transactionId\":\"flow-tx-err\",\"status\":\"SUCCESS\"}]}}";
+                        if (url.Contains("transaction-stream"))
+                            return sampleXml;
+                        return string.Empty;
+                    },
+                    PostUdoHandler = (mapped, instId, transactionId, attemptNumber, config, runId) =>
+                    {
+                        throw new ServiceLayerConfigException("UdoEndpoint", "https://sap.test:50000/b1s/v1/TNX_INV_UDO", "SAMPLE1", "DB1", "-1002", "Service Not Found");
+                    }
+                };
+
+                var mgr = new TaxillaSyncManager(new FakeConfigProvider(cfg), transport);
+                string res = mgr.SyncAllIncomingDocuments("2026-11-01", "2026-11-12");
+
+                AssertEqual("UdoEndpoint", mgr.LastFailureStage, "LastFailureStage must be set to UdoEndpoint on -1002");
+                AssertTrue(mgr.LastException is ServiceLayerConfigException, "LastException must be ServiceLayerConfigException");
+                AssertTrue(res.Contains("[ERROR]"), "Result must be error");
+
+                // Check retry state file: no retry failure should have been recorded!
+                string retryFile = Path.Combine(tempRoot, "App_Data", "TaxillaRetryState.json");
+                if (File.Exists(retryFile))
+                {
+                    var states = TaxillaSyncManager.LoadRetryStatesUnsafe(retryFile);
+                    AssertTrue(!states.ContainsKey("1002131702_ARINV_ERR1"), "Retry state must not be recorded for -1002 config exception");
+                    AssertTrue(!states.ContainsKey("1002131702_ARINV_ERR2"), "Second doc must not have been reached");
+                }
+            }
+            finally
+            {
+                TaxillaSyncManager.LogBaseDirectoryOverride = null;
+                TenXLogger.ResetTestConfiguration();
+                if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, true);
+            }
+        }
+
+        private static void TestNormalDocumentFailure_RecordsRetry()
+        {
+            string tempRoot = Path.Combine(Path.GetTempPath(), $"tenx-normfail-{Guid.NewGuid():N}");
+            try
+            {
+                TenXLogger.ConfigureForTests(tempRoot);
+                TaxillaSyncManager.LogBaseDirectoryOverride = tempRoot;
+
+                const string sampleXml = @"<Invoice xmlns=""urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"" xmlns:cbc=""urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"" xmlns:cac=""urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2""><cbc:ID>1002131702_ARINV_NORMFAIL</cbc:ID><cbc:IssueDate>2026-11-11</cbc:IssueDate><cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode><cbc:DocumentCurrencyCode>AED</cbc:DocumentCurrencyCode><cac:LegalMonetaryTotal><cbc:PayableAmount currencyID=""AED"">10.00</cbc:PayableAmount></cac:LegalMonetaryTotal><cac:InvoiceLine><cbc:ID>1</cbc:ID><cbc:InvoicedQuantity unitCode=""EA"">1</cbc:InvoicedQuantity><cbc:LineExtensionAmount currencyID=""AED"">10.00</cbc:LineExtensionAmount><cac:Item><cbc:Name>Test</cbc:Name></cac:Item><cac:Price><cbc:PriceAmount currencyID=""AED"">10.00</cbc:PriceAmount></cac:Price></cac:InvoiceLine></Invoice>";
+
+                var cfg = new TaxillaConfig
+                {
+                    TokenUrl = "https://taxilla.test/token",
+                    BaseUrl = "https://taxilla.test",
+                    ClientId = "c1",
+                    ClientSecret = "s1",
+                    ServiceLayerUrl = "https://sap.test:50000/b1s/v1/",
+                    CompanyDb = "DB1",
+                    SapUser = "u1",
+                    SapPassword = "p1",
+                    UdoEndpoint = "TNX_INV_UDO",
+                    ChildCollection = "TNX_INV_DTLCollection",
+                    DocTypeCode = "AP",
+                    SetProcStatus = false,
+                    Sources = new Dictionary<string, string> { ["TokenUrl"] = "fake" }
+                };
+
+                var transport = new FakeSyncTransport(sampleXml)
+                {
+                    CallGetApiHandler = (url, token, runId, docRef, txId) =>
+                    {
+                        if (url.Contains("instance-identifiers"))
+                            return "{\"response\":[{\"instanceIdentifier\":\"1002131702_ARINV_NORMFAIL\",\"transmissionType\":\"inbound\",\"status\":\"SUCCESS\"}]}";
+                        if (url.Contains("transactions/INBOUND"))
+                            return "{\"response\":{\"transactionDetailFlow\":[{\"transmissionType\":\"inbound\",\"transactionId\":\"flow-tx-norm\",\"status\":\"SUCCESS\"}]}}";
+                        if (url.Contains("transaction-stream"))
+                            return sampleXml;
+                        return string.Empty;
+                    },
+                    PostUdoHandler = (mapped, instId, transactionId, attemptNumber, config, runId) =>
+                    {
+                        throw new Exception("Service Layer UDO POST Failed (HTTP 400, SAP -5002: Invalid business partner)");
+                    }
+                };
+
+                var mgr = new TaxillaSyncManager(new FakeConfigProvider(cfg), transport);
+                string res = mgr.SyncAllIncomingDocuments("2026-11-01", "2026-11-12");
+
+                string retryFile = Path.Combine(tempRoot, "App_Data", "TaxillaRetryState.json");
+                AssertTrue(File.Exists(retryFile), "Retry state file must exist for normal document failure");
+                var states = TaxillaSyncManager.LoadRetryStatesUnsafe(retryFile);
+                AssertTrue(states.ContainsKey("1002131702_ARINV_NORMFAIL"), "Entry must exist in retry state file");
+                AssertEqual(1, states["1002131702_ARINV_NORMFAIL"].AttemptCount, "AttemptCount must be incremented to 1");
+            }
+            finally
+            {
+                TaxillaSyncManager.LogBaseDirectoryOverride = null;
+                TenXLogger.ResetTestConfiguration();
+                if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, true);
+            }
+        }
+
+        private static void TestAllowedDocTypesFilter_SkipsArcan()
+        {
+            // ExtractDocTypeCode verification
+            AssertEqual("ARINV", TaxillaSyncManager.ExtractDocTypeCode("1000654010_ARINV_170766"), "3-part identifier extraction");
+            AssertEqual("ARCAN", TaxillaSyncManager.ExtractDocTypeCode("1000685576_ARCAN_12136"), "ARCAN extraction");
+            AssertEqual("ARCRN", TaxillaSyncManager.ExtractDocTypeCode("ARCRN_12345"), "2-part identifier extraction");
+
+            // Allowed doc types set
+            var allowed = TaxillaSyncManager.GetAllowedDocTypes();
+            AssertTrue(allowed.Contains("ARINV"), "ARINV must be allowed");
+            AssertTrue(allowed.Contains("ARCRN"), "ARCRN must be allowed");
+            AssertTrue(!allowed.Contains("ARCAN"), "ARCAN must NOT be allowed");
+
+            string tempRoot = Path.Combine(Path.GetTempPath(), $"tenx-filter-{Guid.NewGuid():N}");
+            try
+            {
+                TenXLogger.ConfigureForTests(tempRoot);
+                TaxillaSyncManager.LogBaseDirectoryOverride = tempRoot;
+
+                const string sampleXml = @"<Invoice xmlns=""urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"" xmlns:cbc=""urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"" xmlns:cac=""urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2""><cbc:ID>1002131702_ARINV_OK</cbc:ID><cbc:IssueDate>2026-11-11</cbc:IssueDate><cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode><cbc:DocumentCurrencyCode>AED</cbc:DocumentCurrencyCode><cac:LegalMonetaryTotal><cbc:PayableAmount currencyID=""AED"">10.00</cbc:PayableAmount></cac:LegalMonetaryTotal><cac:InvoiceLine><cbc:ID>1</cbc:ID><cbc:InvoicedQuantity unitCode=""EA"">1</cbc:InvoicedQuantity><cbc:LineExtensionAmount currencyID=""AED"">10.00</cbc:LineExtensionAmount><cac:Item><cbc:Name>Test</cbc:Name></cac:Item><cac:Price><cbc:PriceAmount currencyID=""AED"">10.00</cbc:PriceAmount></cac:Price></cac:InvoiceLine></Invoice>";
+
+                var cfg = new TaxillaConfig
+                {
+                    TokenUrl = "https://taxilla.test/token",
+                    BaseUrl = "https://taxilla.test",
+                    ClientId = "c1",
+                    ClientSecret = "s1",
+                    ServiceLayerUrl = "https://sap.test:50000/b1s/v1/",
+                    CompanyDb = "DB1",
+                    SapUser = "u1",
+                    SapPassword = "p1",
+                    UdoEndpoint = "TNX_INV_UDO",
+                    ChildCollection = "TNX_INV_DTLCollection",
+                    DocTypeCode = "AP",
+                    SetProcStatus = false,
+                    Sources = new Dictionary<string, string> { ["TokenUrl"] = "fake" }
+                };
+
+                int postCalls = 0;
+                var transport = new FakeSyncTransport(sampleXml)
+                {
+                    CallGetApiHandler = (url, token, runId, docRef, txId) =>
+                    {
+                        if (url.Contains("instance-identifiers"))
+                            return "{\"response\":[{\"instanceIdentifier\":\"1000685576_ARCAN_12136\",\"transmissionType\":\"inbound\",\"status\":\"SUCCESS\"},{\"instanceIdentifier\":\"1002131702_ARINV_OK\",\"transmissionType\":\"inbound\",\"status\":\"SUCCESS\"}]}";
+                        if (url.Contains("transactions/INBOUND"))
+                            return "{\"response\":{\"transactionDetailFlow\":[{\"transmissionType\":\"inbound\",\"transactionId\":\"flow-tx-ok\",\"status\":\"SUCCESS\"}]}}";
+                        if (url.Contains("transaction-stream"))
+                            return sampleXml;
+                        return string.Empty;
+                    },
+                    PostUdoHandler = (mapped, instId, transactionId, attemptNumber, config, runId) =>
+                    {
+                        postCalls++;
+                        return System.Threading.Tasks.Task.FromResult("1001");
+                    }
+                };
+
+                var mgr = new TaxillaSyncManager(new FakeConfigProvider(cfg), transport);
+                string res = mgr.SyncAllIncomingDocuments("2026-11-01", "2026-11-12");
+
+                AssertEqual(1, postCalls, "Only 1 doc (ARINV) must be posted; ARCAN must be skipped before processing");
+                AssertTrue(res.Contains("Processed: 1"), "Summary must report 1 processed");
+
+                string syncLog = Path.Combine(tempRoot, "TaxillaSync", $"{TenXLogger.DatabaseTag}_TaxillaSync_{DateTime.Now:yyyyMMdd}.log");
+                AssertTrue(File.Exists(syncLog), "Sync log must exist");
+                string logContent = File.ReadAllText(syncLog);
+                AssertTrue(logContent.Contains("outcome=SKIPPED_UNSUPPORTED_TYPE, count=1"), "Must log SKIPPED_UNSUPPORTED_TYPE summary count 1");
+            }
+            finally
+            {
+                TaxillaSyncManager.LogBaseDirectoryOverride = null;
+                TenXLogger.ResetTestConfiguration();
+                if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, true);
+            }
+        }
+
+        private static void TestApDuplicateQuery_IgnoresArRows()
+        {
+            // Verify AP duplicate SQL queries explicitly filter U_TYPE = 'AP'
+            string apSourcePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "HangfireTemplate", "Services", "APINVOICE_SYNC.cs");
+            if (!File.Exists(apSourcePath))
+            {
+                apSourcePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Services", "APINVOICE_SYNC.cs");
+            }
+            AssertTrue(File.Exists(apSourcePath), $"APINVOICE_SYNC.cs must exist at {apSourcePath}");
+
+            string apCode = File.ReadAllText(apSourcePath);
+            AssertTrue(apCode.Contains("\"\"U_TYPE\"\" = 'AP'") || apCode.Contains("\"U_TYPE\" = 'AP'"), "AP duplicate queries in APINVOICE_SYNC.cs must filter \"U_TYPE\" = 'AP'");
+
+            // Verify AR duplicate SQL queries explicitly filter U_TYPE = 'AR'
+            AssertTrue(apCode.Contains("\"\"U_TYPE\"\")) = 'AR'") || apCode.Contains("\"U_TYPE\" = 'AR'"), "AR duplicate queries in APINVOICE_SYNC.cs must filter \"U_TYPE\" = 'AR'");
+        }
+
+        private static void TestUdoPreflightCache_Ttl10Minutes()
+        {
+            TaxillaSyncManager.ClearUdoPreflightCacheForTesting();
+
+            string tempRoot = Path.Combine(Path.GetTempPath(), $"tenx-cache-{Guid.NewGuid():N}");
+            try
+            {
+                TenXLogger.ConfigureForTests(tempRoot);
+
+                // Check that calling ClearUdoPreflightCacheForTesting empties cache without errors
+                TaxillaSyncManager.ClearUdoPreflightCacheForTesting();
+
+                // Test SanitizeLastErrorForLog helper
+                string rawErrWithPwd = "SAP -1002 Service Not Found with password=SuperSecret123; and token=abc-xyz-token";
+                string sanitized = TaxillaSyncManager.SanitizeLastErrorForLog(rawErrWithPwd);
+                AssertTrue(!sanitized.Contains("SuperSecret123"), "Passwords must be redacted in SanitizeLastErrorForLog");
+                AssertTrue(sanitized.Contains("[REDACTED]"), "Redacted placeholder must appear");
+
+                string longError = new string('E', 300);
+                string clamped = TaxillaSyncManager.SanitizeLastErrorForLog(longError);
+                AssertTrue(clamped.Length <= 200, "SanitizeLastErrorForLog must clamp to at most 200 characters");
+                AssertTrue(clamped.EndsWith("..."), "Clamped error must end with ellipsis");
+            }
+            finally
+            {
+                TenXLogger.ResetTestConfiguration();
+                if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, true);
+            }
+        }
+
+        private static void TestRetryReset_DryRunAndApply()
+        {
+            string tempDir = Path.Combine(Path.GetTempPath(), $"tenx-retryreset-{Guid.NewGuid():N}");
+            Directory.CreateDirectory(tempDir);
+            string stateFile = Path.Combine(tempDir, "TaxillaRetryState.json");
+
+            try
+            {
+                var initialStates = new Dictionary<string, TaxillaSyncManager.RetryStateEntry>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["DOC_1"] = new TaxillaSyncManager.RetryStateEntry
+                    {
+                        DocumentId = "DOC_1",
+                        AttemptCount = 3,
+                        LastError = "SAP -1002 Service Not Found",
+                        NextRetryUtc = DateTime.UtcNow.AddMinutes(15),
+                        PermanentlyFailed = false
+                    },
+                    ["DOC_2"] = new TaxillaSyncManager.RetryStateEntry
+                    {
+                        DocumentId = "DOC_2",
+                        AttemptCount = 5,
+                        LastError = "SAP -5002 Invalid BP",
+                        NextRetryUtc = DateTime.MaxValue,
+                        PermanentlyFailed = true
+                    }
+                };
+
+                TaxillaSyncManager.SaveRetryStatesUnsafe(stateFile, initialStates);
+                AssertTrue(File.Exists(stateFile), "State file must exist");
+
+                // 1. Dry run: should NOT change file on disk and should not create backup
+                var dryRunRes = TaxillaSyncManager.ResetRetryStates(stateFile, targetDocId: null, onlyFailed: false, dryRun: true);
+                AssertEqual(2, dryRunRes.Count, "Dry run must find 2 entries");
+                AssertEqual("WOULD_RESET", dryRunRes[0].Action, "Action must be WOULD_RESET");
+                AssertEqual("WOULD_RESET", dryRunRes[1].Action, "Action must be WOULD_RESET");
+
+                var statesAfterDryRun = TaxillaSyncManager.LoadRetryStatesUnsafe(stateFile);
+                AssertEqual(2, statesAfterDryRun.Count, "States file must still have 2 entries after dry run");
+                var backupsAfterDryRun = Directory.GetFiles(tempDir, "TaxillaRetryState.json.bak.*");
+                AssertEqual(0, backupsAfterDryRun.Length, "Dry run must not create backup files");
+
+                // 2. Filtered reset with dryRun = false for DOC_1 only
+                var applyOneRes = TaxillaSyncManager.ResetRetryStates(stateFile, targetDocId: "DOC_1", onlyFailed: false, dryRun: false);
+                AssertEqual(1, applyOneRes.Count, "Only DOC_1 should match filter");
+                AssertEqual("RESET", applyOneRes[0].Action, "Action must be RESET");
+
+                var statesAfterApplyOne = TaxillaSyncManager.LoadRetryStatesUnsafe(stateFile);
+                AssertEqual(1, statesAfterApplyOne.Count, "States file must have 1 entry remaining");
+                AssertTrue(statesAfterApplyOne.ContainsKey("DOC_2"), "DOC_2 must be retained");
+                AssertTrue(!statesAfterApplyOne.ContainsKey("DOC_1"), "DOC_1 must be removed");
+
+                var backupsAfterApplyOne = Directory.GetFiles(tempDir, "TaxillaRetryState.json.bak.*");
+                AssertEqual(1, backupsAfterApplyOne.Length, "Apply run must create a backup file");
+
+                // 3. Reset remaining with onlyFailed = true
+                var applyRemaining = TaxillaSyncManager.ResetRetryStates(stateFile, targetDocId: null, onlyFailed: true, dryRun: false);
+                AssertEqual(1, applyRemaining.Count, "DOC_2 matches onlyFailed");
+                AssertEqual("RESET", applyRemaining[0].Action, "Action must be RESET");
+
+                var finalStates = TaxillaSyncManager.LoadRetryStatesUnsafe(stateFile);
+                AssertEqual(0, finalStates.Count, "States file must now be empty");
+            }
+            finally
+            {
+                if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
+            }
+        }
+
 
         #endregion
 

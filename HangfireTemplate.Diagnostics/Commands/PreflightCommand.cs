@@ -36,6 +36,11 @@ namespace HangfireTemplate.Diagnostics.Commands
             public Dictionary<string, CufdFieldMetadata> HeaderCufd { get; set; } = new Dictionary<string, CufdFieldMetadata>(StringComparer.OrdinalIgnoreCase);
             public Dictionary<string, CufdFieldMetadata> DetailCufd { get; set; } = new Dictionary<string, CufdFieldMetadata>(StringComparer.OrdinalIgnoreCase);
 
+            // UDO & Header checks
+            public bool OudoFound { get; set; } = true;
+            public string OudoError { get; set; }
+            public long UntypedHeaderCount { get; set; }
+
             // AP Preflight
             public int ApEvaluatedCount { get; set; }
             public int ApWouldPost { get; set; }
@@ -93,6 +98,7 @@ namespace HangfireTemplate.Diagnostics.Commands
             else
             {
                 LoadCufdFromHana(tenant, result);
+                CheckOudoAndUntypedHeaders(tenant, result, sb);
             }
 
             sb.AppendLine("## 1. CUFD Table Schema Check");
@@ -211,6 +217,65 @@ namespace HangfireTemplate.Diagnostics.Commands
             {
                 result.HanaConnected = false;
                 result.HanaError = $"CUFD query failed: {ex.Message}";
+            }
+        }
+
+        private void CheckOudoAndUntypedHeaders(TenantContext tenant, PreflightResult result, StringBuilder sb)
+        {
+            string connStr = tenant.HanaConnection;
+            if (string.IsNullOrWhiteSpace(connStr) || !result.HanaConnected)
+            {
+                return;
+            }
+
+            try
+            {
+                using (var rawConn = HanaConnectionFactory.CreateConnection(connStr))
+                using (var roConn = new ReadOnlyHanaConnection(rawConn))
+                {
+                    roConn.Open();
+
+                    // Check OUDO
+                    string udoCode = (!string.IsNullOrWhiteSpace(tenant.UdoEndpoint) ? tenant.UdoEndpoint : TaxillaSyncManager.DefaultUdoEndpoint).Trim().TrimStart('/');
+                    using (var cmd = roConn.CreateCommand())
+                    {
+                        cmd.CommandText = "SELECT COUNT(*) FROM \"OUDO\" WHERE \"Code\" = ?";
+                        HanaConnectionFactory.AddParameter(cmd, "pCode", udoCode);
+                        int count = Convert.ToInt32(cmd.ExecuteScalar());
+                        result.OudoFound = count > 0;
+                        if (!result.OudoFound)
+                        {
+                            result.OudoError = $"UDO registration '{udoCode}' not found in OUDO table.";
+                            sb.AppendLine($"> [!WARNING] UDO '{udoCode}' was NOT found in OUDO table!");
+                        }
+                        else
+                        {
+                            sb.AppendLine($"- OUDO UDO '{udoCode}' verified in HANA.");
+                        }
+                    }
+
+                    // Check Untyped Headers in @TNX_INV_HDR
+                    using (var cmd = roConn.CreateCommand())
+                    {
+                        cmd.CommandText = "SELECT COUNT(*) FROM \"@TNX_INV_HDR\" WHERE \"U_TYPE\" IS NULL OR TRIM(\"U_TYPE\") = ''";
+                        object untypedObj = cmd.ExecuteScalar();
+                        long untypedCount = untypedObj != null && long.TryParse(untypedObj.ToString(), out long cnt) ? cnt : 0;
+                        result.UntypedHeaderCount = untypedCount;
+                        if (untypedCount > 0)
+                        {
+                            sb.AppendLine($"> [!WARNING] Found {untypedCount} rows in @TNX_INV_HDR with null or empty U_TYPE. These will not match AP duplicate checks!");
+                        }
+                        else
+                        {
+                            sb.AppendLine("- All @TNX_INV_HDR rows have non-empty U_TYPE.");
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                result.OudoError = $"OUDO/Header check failed: {ex.Message}";
+                sb.AppendLine($"> [!WARNING] OUDO/Header check failed: {ex.Message}");
             }
         }
 

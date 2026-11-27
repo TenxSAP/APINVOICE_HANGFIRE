@@ -390,6 +390,13 @@ namespace HangfireTemplate.Services
             return msg;
         }
 
+        private static int _bitnessWarningLogged = 0;
+
+        internal static void ResetBitnessWarningForTests()
+        {
+            System.Threading.Interlocked.Exchange(ref _bitnessWarningLogged, 0);
+        }
+
         /// <summary>
         /// Startup verification: logs format, driver name, host, port, schema, process bitness,
         /// verifies driver registry installation, and runs non-blocking DNS check.
@@ -411,6 +418,21 @@ namespace HangfireTemplate.Services
 
             bool is64Bit = Environment.Is64BitProcess;
             string bitnessStr = is64Bit ? "64-bit" : "32-bit";
+
+            if (is64Bit && System.Threading.Interlocked.CompareExchange(ref _bitnessWarningLogged, 1, 0) == 0)
+            {
+                var hdbodbc32Tenants = enabledTenants
+                    .Where(t => !string.IsNullOrWhiteSpace(t.HanaConnection)
+                             && string.Equals(ParseDriverName(t.HanaConnection), "HDBODBC32", StringComparison.OrdinalIgnoreCase))
+                    .Select(t => t.Id)
+                    .ToList();
+
+                if (hdbodbc32Tenants.Count > 0)
+                {
+                    TenXLogger.Warn("HanaDriver", "-", "-", "-", "HANA_DRIVER_BITNESS_WARNING",
+                        $"Configured HANA driver is 'HDBODBC32' on a 64-bit process for tenant(s): {string.Join(", ", hdbodbc32Tenants)}. HDBODBC32 is a 32-bit driver and may fail in a 64-bit process unless 32-bit application pool is enabled or 64-bit HDBODBC driver is used.");
+                }
+            }
 
             var checkedHosts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -726,6 +748,25 @@ namespace HangfireTemplate.Services
 
                             TenXLogger.Info("HanaSelfTest", t.Id, "-", "-", "SELF_TEST_PASS",
                                 $"Startup self-test PASS for tenant '{t.Id}': DB='{t.CompanyDb}', CURRENT_SCHEMA='{currentSchema}', TCP='{tcpRes}'");
+
+                            try
+                            {
+                                using (var cmdHdr = conn.CreateCommand())
+                                {
+                                    cmdHdr.CommandText = "SELECT COUNT(*) FROM \"@TNX_INV_HDR\" WHERE \"U_TYPE\" IS NULL OR TRIM(\"U_TYPE\") = ''";
+                                    object untypedCountObj = cmdHdr.ExecuteScalar();
+                                    long untypedCount = untypedCountObj != null && long.TryParse(untypedCountObj.ToString(), out long cnt) ? cnt : 0;
+                                    if (untypedCount > 0)
+                                    {
+                                        TenXLogger.Warn("HanaSelfTest", t.Id, "-", "-", "UNTYPED_DOCS_WARNING",
+                                            $"Warning: {untypedCount} rows in @TNX_INV_HDR have null or empty U_TYPE. These will not match AP duplicate checks.");
+                                    }
+                                }
+                            }
+                            catch (Exception)
+                            {
+                                // Suppress if table does not exist or schema difference during self-test
+                            }
                         }
                     }
                     catch (Exception ex)

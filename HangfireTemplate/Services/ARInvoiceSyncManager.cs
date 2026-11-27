@@ -225,6 +225,9 @@ namespace HangfireTemplate.Services
                         // Open shared Service Layer session for this batch
                         slCookieContainer = LoginServiceLayer(config, runId);
 
+                        // Preflight UDO endpoint check once per AR run
+                        TaxillaSyncManager.ValidateUdoEndpointPreflight(config.ServiceLayerUrl, config.UdoEndpoint, slCookieContainer, _tenant?.Id, config.CompanyDb, runId);
+
                         foreach (var doc in pendingDocs)
                         {
                             if (cancellationToken.IsCancellationRequested)
@@ -236,6 +239,12 @@ namespace HangfireTemplate.Services
 
                             ProcessPendingDocItem(doc, slCookieContainer, config, retryStatePath, runId, ref processed, ref duplicates, ref failed, ref deferred, ref exhausted);
                         }
+                    }
+                    catch (ServiceLayerConfigException slEx)
+                    {
+                        TenXLogger.Error("ARSync", runId, "-", "-", "SL_CONFIG_ERROR",
+                            $"AR Sync aborted due to Service Layer configuration error: stage={slEx.Stage}, udoUrl={slEx.UdoUrl}, companyDb={slEx.CompanyDb}, sapCode={slEx.SapCode}. Hint: verify UDO code in OUDO; restart/refresh Service Layer; check tenant udoEndpoint.", slEx);
+                        throw;
                     }
                     finally
                     {
@@ -363,6 +372,11 @@ namespace HangfireTemplate.Services
                 {
                     throw new Exception("Service Layer POST returned null/empty response code.");
                 }
+            }
+            catch (ServiceLayerConfigException)
+            {
+                docSw.Stop();
+                throw;
             }
             catch (Exception ex)
             {
@@ -608,11 +622,23 @@ namespace HangfireTemplate.Services
             }
 
             TenXLogger.Step("ARSync", runId, "-", "-", "SL_LOGIN_START", $"Logging in to Service Layer for batch: {loginUrl}");
-            using (var loginResponse = (HttpWebResponse)loginRequest.GetResponse())
+            try
             {
-                Uri slUri = new Uri(serviceLayerUrl);
-                TaxillaSyncManager.CaptureServiceLayerCookies(loginResponse, slUri, cookieContainer);
-                TenXLogger.Step("ARSync", runId, "-", "-", "SL_LOGIN_OK", $"Service Layer login succeeded for AR batch (HTTP {(int)loginResponse.StatusCode}).");
+                using (var loginResponse = (HttpWebResponse)loginRequest.GetResponse())
+                {
+                    Uri slUri = new Uri(serviceLayerUrl);
+                    TaxillaSyncManager.CaptureServiceLayerCookies(loginResponse, slUri, cookieContainer);
+                    TenXLogger.Step("ARSync", runId, "-", "-", "SL_LOGIN_OK", $"Service Layer login succeeded for AR batch (HTTP {(int)loginResponse.StatusCode}).");
+                }
+            }
+            catch (WebException ex)
+            {
+                string errRespBody = TaxillaSyncManager.ReadWebExceptionBody(ex);
+                string sapCode;
+                string sapMessage;
+                TaxillaSyncManager.TryParseSapError(errRespBody, out sapCode, out sapMessage);
+                string companyDb = (config.CompanyDb ?? string.Empty).Trim();
+                throw new ServiceLayerConfigException("ServiceLayerLogin", loginUrl, _tenant?.Id, companyDb, sapCode, sapMessage ?? ex.Message, ex);
             }
 
             return cookieContainer;
@@ -638,6 +664,8 @@ namespace HangfireTemplate.Services
             udoRequest.Method = "POST";
             udoRequest.CookieContainer = cookieContainer;
             udoRequest.ProtocolVersion = HttpVersion.Version10;
+
+            TaxillaSyncManager.ConvertAndMapUStatus(mapped?.Payload);
 
             string jsonText = mapped.Payload.ToString(Formatting.None);
             byte[] udoPayloadBytes = Encoding.UTF8.GetBytes(jsonText);
@@ -669,10 +697,17 @@ namespace HangfireTemplate.Services
                 string sapCode;
                 string sapMessage;
                 TaxillaSyncManager.TryParseSapError(errRespBody, out sapCode, out sapMessage);
-                string sanitizedPayload = TaxillaSyncManager.SanitizePayloadForLog(mapped.Payload).ToString(Formatting.None);
+                string sanitizedPayload = TaxillaSyncManager.SanitizePayloadForLog(mapped?.Payload).ToString(Formatting.None);
 
                 string udoErrMsg = $"Service Layer UDO POST Failed | DocRef: {docRef} | HTTP: {httpStatus} | SAPCode: {sapCode} | SAPMessage: {sapMessage} | ResponseBody: {errRespBody} | SanitizedPayload: {sanitizedPayload}";
                 TenXLogger.Error("ARSync", runId, docRef, transactionId, "SL_POST_FAIL", $"{udoErrMsg} | elapsedMs={postSw.ElapsedMilliseconds}", ex);
+
+                if (sapCode == "-1002")
+                {
+                    string companyDb = (config.CompanyDb ?? string.Empty).Trim();
+                    throw new ServiceLayerConfigException("UdoEndpoint", udoUrl, _tenant?.Id, companyDb, sapCode, sapMessage ?? "Service Not Found", ex);
+                }
+
                 throw new Exception($"Service Layer UDO POST Failed (HTTP {httpStatus}, SAP {sapCode}: {sapMessage})", ex);
             }
 

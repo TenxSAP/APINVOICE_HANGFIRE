@@ -81,6 +81,7 @@
     <Compile Include="Commands\LogsCommand.cs" />
     <Compile Include="Commands\ServerRunCommand.cs" />
     <Compile Include="Commands\ArQueryCheckCommand.cs" />
+    <Compile Include="Commands\RetryResetCommand.cs" />
     <Compile Include="Reporting\DiagnosticsReportWriter.cs" />
   </ItemGroup>
   <ItemGroup>

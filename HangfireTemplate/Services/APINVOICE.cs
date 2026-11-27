@@ -26,11 +26,13 @@ namespace HangfireTemplate.Services
         /// <summary>
         /// Executes incoming AP invoice synchronization from Taxilla / Peppol network.
         /// </summary>
+        [Hangfire.DisableConcurrentExecution(timeoutInSeconds: 1800)]
         public string SyncAllIncomingDocuments()
         {
             return SyncAllIncomingDocuments(System.Threading.CancellationToken.None);
         }
 
+        [Hangfire.DisableConcurrentExecution(timeoutInSeconds: 1800)]
         public string SyncAllIncomingDocuments(System.Threading.CancellationToken cancellationToken)
         {
             var sb = new StringBuilder();

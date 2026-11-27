@@ -64,6 +64,9 @@ namespace HangfireTemplate.Services
     internal sealed class TenXHangfireJobFilter : JobFilterAttribute, IServerFilter, IElectStateFilter
     {
         private const string StopwatchKey = "TenX_JobStopwatch";
+        public static readonly System.Threading.AsyncLocal<string> CurrentJobId = new System.Threading.AsyncLocal<string>();
+
+        public static string JobId => CurrentJobId.Value ?? "-";
 
         public void OnPerforming(PerformingContext filterContext)
         {
@@ -73,6 +76,7 @@ namespace HangfireTemplate.Services
                 filterContext.Items[StopwatchKey] = Stopwatch.StartNew();
 
                 string jobId = filterContext.BackgroundJob?.Id ?? "-";
+                CurrentJobId.Value = jobId;
                 string typeMethod = FormatJobMethod(filterContext.BackgroundJob?.Job);
                 string recurringId = TryGetRecurringJobId(filterContext);
                 string args = FormatArguments(filterContext.BackgroundJob?.Job);
@@ -96,6 +100,7 @@ namespace HangfireTemplate.Services
             if (filterContext == null) return;
             try
             {
+                CurrentJobId.Value = null;
                 long elapsedMs = 0;
                 if (filterContext.Items.ContainsKey(StopwatchKey) && filterContext.Items[StopwatchKey] is Stopwatch sw)
                 {

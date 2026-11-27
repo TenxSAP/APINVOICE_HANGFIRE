@@ -166,6 +166,29 @@ namespace HangfireTemplate.Diagnostics
                         }
                         break;
 
+                    case "retry-reset":
+                    case "retryreset":
+                        if (string.IsNullOrWhiteSpace(tenantFilter))
+                        {
+                            Console.Error.WriteLine("Error: --tenant <id> is required for retry-reset.");
+                            return 1;
+                        }
+                        var rrTargets = FilterTenants(tenants, tenantFilter).ToList();
+                        if (rrTargets.Count == 0)
+                        {
+                            Console.Error.WriteLine($"Error: Tenant '{tenantFilter}' not found in configuration.");
+                            return 1;
+                        }
+                        string rrDoc = GetOption(args, "--doc");
+                        bool rrOnlyFailed = HasFlag(args, "--only-failed");
+                        bool rrDryRun = !HasFlag(args, "--apply") && !HasFlag(args, "--force");
+                        var rrCmd = new RetryResetCommand();
+                        foreach (var t in rrTargets)
+                        {
+                            rrCmd.Execute(t, rrDoc, rrOnlyFailed, rrDryRun);
+                        }
+                        break;
+
                     case "all":
                         Console.WriteLine("--> Running Full Diagnostic Suite (config-check, health, preflight, reconcile, logs)...");
                         new ConfigCheckCommand().Execute(writer);
@@ -276,6 +299,8 @@ namespace HangfireTemplate.Diagnostics
             Console.WriteLine("  reconcile [--tenant ID]       Reconciles OINV/ORIN vs @TNX_INV_HDR and checks AP integrity.");
             Console.WriteLine("  serverrun [--tenant ID]       Fail-fast runner: config-check, health, preflight max 25, reconcile.");
             Console.WriteLine("  ar-query-check [--tenant ID]  Read-only dry run of AR OINV/ORIN queries (limit 1 row).");
+            Console.WriteLine("  retry-reset --tenant ID       Reset retry state entries for a tenant (default: dry-run).");
+            Console.WriteLine("              [--doc ID] [--only-failed] [--apply]");
             Console.WriteLine("  logs [--path <folders>]       Parses historical logs, calculates statistics and audit checks.");
             Console.WriteLine("       [--days N] [--errors 206]");
             Console.WriteLine("  all [--tenant ID] [--max N]   Runs config-check, health, preflight, reconcile, and logs.");

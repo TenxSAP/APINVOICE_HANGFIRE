@@ -127,6 +127,31 @@ namespace HangfireTemplate.Services
                     }
                 }
 
+                // Check OUDO table for UDO registration
+                string udoCode = (!string.IsNullOrWhiteSpace(tenant.UdoEndpoint) ? tenant.UdoEndpoint : TaxillaSyncManager.DefaultUdoEndpoint).Trim().TrimStart('/');
+                using (var cmd = connection.CreateCommand())
+                {
+                    cmd.CommandText = "SELECT COUNT(*) FROM \"OUDO\" WHERE \"Code\" = ?";
+                    var pCode = cmd.CreateParameter();
+                    if (pCode != null)
+                    {
+                        pCode.ParameterName = "pCode";
+                        pCode.Value = udoCode;
+                        cmd.Parameters.Add(pCode);
+                    }
+                    int udoCount = Convert.ToInt32(cmd.ExecuteScalar());
+                    if (udoCount == 0)
+                    {
+                        missingDetails = $"udo_not_found:{udoCode}";
+                        if (HanaConnectionFactory.ShouldLogTenantNotReady(tenant.Id))
+                        {
+                            TenXLogger.Warn("TenantGuard", tenant.Id, "-", "-", "TENANT_NOT_READY",
+                                $"Tenant '{tenant.Id}' not ready: reason=udo_not_found:{udoCode}. Skipping tenant.");
+                        }
+                        return false;
+                    }
+                }
+
                 // Check AR fields on OINV and ORIN if AR sync is enabled
                 if (checkAr)
                 {
