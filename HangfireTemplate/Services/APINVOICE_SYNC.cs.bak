@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -565,6 +566,37 @@ namespace HangfireTemplate.Services
         }
     }
 
+    public class TaxillaApiException : Exception
+    {
+        public int StatusCode { get; }
+        public TaxillaApiException(int statusCode, string message, Exception inner = null)
+            : base(message, inner)
+        {
+            StatusCode = statusCode;
+        }
+    }
+
+    public class ServiceLayerConfigException : Exception
+    {
+        public string Stage { get; }
+        public string UdoUrl { get; }
+        public string TenantId { get; }
+        public string CompanyDb { get; }
+        public string SapCode { get; }
+        public string SapMessage { get; }
+
+        public ServiceLayerConfigException(string stage, string udoUrl, string tenantId, string companyDb, string sapCode, string sapMessage, Exception inner = null)
+            : base($"Service Layer configuration error at stage '{stage}' for DB '{companyDb}', URL '{udoUrl}': SAP {sapCode} - {sapMessage}", inner)
+        {
+            Stage = stage;
+            UdoUrl = udoUrl;
+            TenantId = tenantId;
+            CompanyDb = companyDb;
+            SapCode = sapCode;
+            SapMessage = sapMessage;
+        }
+    }
+
     internal interface ITaxillaSyncTransport
     {
         string GetAuthToken(TaxillaConfig config, string runId);
@@ -579,6 +611,8 @@ namespace HangfireTemplate.Services
     {
         public Exception LastException { get; private set; }
         public string LastFailureStage { get; private set; }
+        internal bool LastApiCallFailed { get; private set; }
+        internal string LastApiErrorMessage { get; private set; }
         private Exception _lastAuthException = null;
 
         internal const string DefaultUdoEndpoint = "TNX_INV_UDO";
@@ -757,7 +791,7 @@ namespace HangfireTemplate.Services
             return _tenantArSyncSemaphores.GetOrAdd(key, _ => new SemaphoreSlim(1, 1));
         }
 
-        private static object GetRetryLock(string tenantKey)
+        internal static object GetRetryLock(string tenantKey)
         {
             string key = string.IsNullOrWhiteSpace(tenantKey) ? "__DEFAULT__" : tenantKey.Trim();
             return _tenantRetryLocks.GetOrAdd(key, _ => new object());
@@ -812,24 +846,22 @@ namespace HangfireTemplate.Services
             return SyncAllIncomingDocuments(CancellationToken.None);
         }
 
+        [Hangfire.DisableConcurrentExecution(timeoutInSeconds: 1800)]
         public string SyncAllIncomingDocuments(CancellationToken cancellationToken)
         {
-            int lookbackDays = 30;
-            string configDays = ConfigurationManager.AppSettings["TaxillaSyncLookbackDays"];
-            if (!int.TryParse(configDays, out lookbackDays) || lookbackDays <= 0)
-            {
-                lookbackDays = 30;
-            }
+            int lookbackDays = _tenant != null && _tenant.LookbackDays > 0 ? _tenant.LookbackDays : GetConfigInt("TaxillaSyncLookbackDays", 30);
             string startDate = DateTime.Today.AddDays(-lookbackDays).ToString("yyyy-MM-dd");
             string endDate = DateTime.Today.ToString("yyyy-MM-dd");
             return SyncAllIncomingDocuments(startDate, endDate, cancellationToken);
         }
 
+        [Hangfire.DisableConcurrentExecution(timeoutInSeconds: 1800)]
         public string SyncAllIncomingDocuments(string startDate, string endDate)
         {
             return SyncAllIncomingDocuments(startDate, endDate, CancellationToken.None);
         }
 
+        [Hangfire.DisableConcurrentExecution(timeoutInSeconds: 1800)]
         public string SyncAllIncomingDocuments(string startDate, string endDate, CancellationToken cancellationToken)
         {
             LastException = null;
@@ -849,7 +881,11 @@ namespace HangfireTemplate.Services
                 return $"[WARNING] {busyMsg}";
             }
 
-            TenXLogger.Step("TaxillaSync", runId, "RUN_LOCK_ACQUIRED", $"Acquired exclusive sync semaphore for tenant '{tenantKey}'.");
+            string machineName = Environment.MachineName;
+            int pid = Process.GetCurrentProcess().Id;
+            string jobId = TenXHangfireJobFilter.JobId;
+            TenXLogger.Step("TaxillaSync", runId, "RUN_LOCK_ACQUIRED",
+                $"Acquired exclusive sync semaphore for tenant '{tenantKey}'. machine={machineName}, pid={pid}, jobId={jobId}");
 
             IDisposable tenantScope = null;
             IDisposable dbScope = null;
@@ -859,6 +895,8 @@ namespace HangfireTemplate.Services
             int totalFailed = 0;
             int totalDeferred = 0;
             int totalExhausted = 0;
+            int totalSkippedUnsupportedType = 0;
+            var permanentlyFailedDocs = new List<(string Id, string LastError)>();
             string activeDb = _tenant?.CompanyDb ?? "UNKNOWN";
             try
             {
@@ -879,7 +917,7 @@ namespace HangfireTemplate.Services
 
                 activeDb = ResolveDatabaseName(config);
                 tenantScope = TenXLogger.BeginTenantScope(tenantKey, activeDb);
-                TenXLogger.Info("TaxillaSync", runId, "-", "-", "AP_PARTY_MODE", $"AP_PARTY_MODE tenant={tenantKey} mode=no_swap");
+                TenXLogger.Info("TaxillaSync", runId, "-", "-", "AP_PARTY_MODE", $"AP_PARTY_MODE tenant={tenantKey} mode={APPartyMode}");
                 dbScope = TenXLogger.BeginDatabaseScope(activeDb);
 
                 // Run TenantGuard validation if tenant context is available
@@ -958,11 +996,30 @@ namespace HangfireTemplate.Services
                 {
                     string listUrl = $"{config.BaseUrl}/accesspoint/v1/instance-identifiers?startDate={startDate}&endDate={endDate}&fetchSize={fetchSize}&pagingState={pagingState}&status=SUCCESS";
                     var pageSw = System.Diagnostics.Stopwatch.StartNew();
-                    string jsonResponse = _transport.CallGetApi(listUrl, accessToken, runId, "-", "LIST_PAGE");
+                    string jsonResponse = null;
+                    try
+                    {
+                        jsonResponse = ExecuteGetWithAuthRetry(listUrl, ref accessToken, config, runId, "-", "LIST_PAGE");
+                    }
+                    catch (TaxillaApiException taxEx) when (taxEx.StatusCode == 401)
+                    {
+                        LastFailureStage = "Authentication";
+                        throw;
+                    }
+                    catch (Exception)
+                    {
+                        LastFailureStage = "ListPageFetch";
+                        throw;
+                    }
                     pageSw.Stop();
 
                     if (string.IsNullOrEmpty(jsonResponse))
                     {
+                        if (LastApiCallFailed)
+                        {
+                            LastFailureStage = "ListPageFetch";
+                            throw new InvalidOperationException($"Taxilla list page API call failed for page {pagingState}: {LastApiErrorMessage}");
+                        }
                         TenXLogger.Step("TaxillaSync", runId, "LIST_PAGE", $"page={pagingState}, url={listUrl}, itemCount=0, elapsedMs={pageSw.ElapsedMilliseconds}");
                         break;
                     }
@@ -975,14 +1032,42 @@ namespace HangfireTemplate.Services
                     TenXLogger.Step("TaxillaSync", runId, "LIST_PAGE", $"page={pagingState}, url={listUrl}, itemCount={itemCount}, elapsedMs={pageSw.ElapsedMilliseconds}");
                     if (items == null || items.Count == 0) break;
 
-                    // Batch duplicate checking for the page
-                    var pageIds = items.Select(it => it["instanceIdentifier"]?.ToString()).Where(id => !string.IsNullOrWhiteSpace(id)).ToList();
+                    // Filter allowed document types before duplicate checking or processing
+                    var allowedDocTypes = GetAllowedDocTypes();
+                    var candidateItems = new List<JObject>();
+                    int pageSkippedUnsupportedType = 0;
+
+                    foreach (JObject item in items)
+                    {
+                        string transactionId = item["instanceIdentifier"]?.ToString();
+                        string code = ExtractDocTypeCode(transactionId);
+                        if (!string.IsNullOrEmpty(code) && !allowedDocTypes.Contains(code))
+                        {
+                            pageSkippedUnsupportedType++;
+                            TenXLogger.Warn("TaxillaSync", runId, transactionId ?? "-", transactionId ?? "-", "DOC_TYPE_SKIPPED_UNSUPPORTED",
+                                $"Skipping document '{transactionId}': docTypeCode '{code}' is not in allowed document types list [{string.Join(",", allowedDocTypes)}].");
+                            continue;
+                        }
+                        candidateItems.Add(item);
+                    }
+
+                    if (pageSkippedUnsupportedType > 0)
+                    {
+                        totalSkippedUnsupportedType += pageSkippedUnsupportedType;
+                    }
+
+                    if (candidateItems.Count == 0) continue;
+
+                    // Preflight UDO endpoint check is validated on demand before post via cached ValidateUdoEndpointPreflight
+
+                    // Batch duplicate checking for the filtered page items
+                    var pageIds = candidateItems.Select(it => it["instanceIdentifier"]?.ToString()).Where(id => !string.IsNullOrWhiteSpace(id)).ToList();
                     var batchDups = _transport.BatchCheckDuplicates(pageIds, runId);
                     int pageDuplicatesCount = 0;
 
                     int docPos = 0;
                     bool canceledBetweenDocs = false;
-                    foreach (JObject item in items)
+                    foreach (JObject item in candidateItems)
                     {
                         if (cancellationToken.IsCancellationRequested)
                         {
@@ -1047,31 +1132,33 @@ namespace HangfireTemplate.Services
 
                             // Check bounded retry / backoff state before calling Taxilla/SAP
                             var retryCheck = CheckRetryEligibility(retryStatePath, transactionId, DateTime.UtcNow, maxRetryAttempts);
+                            string safeLastError = SanitizeLastErrorForLog(retryCheck.LastError);
                             TenXLogger.Step("TaxillaSync", runId, transactionId, transactionId, "DOC_RETRY_CHECK",
-                                $"attempt={retryCheck.AttemptCount}, nextAttempt={retryCheck.NextAttemptNumber}, inBackoff={retryCheck.IsInBackoff}, permanentlyFailed={retryCheck.IsPermanentlyFailed}, nextRetryUtc={(retryCheck.NextRetryUtc > DateTime.MinValue ? retryCheck.NextRetryUtc.ToString("yyyy-MM-dd HH:mm:ss") : "-")}");
+                                $"attempt={retryCheck.AttemptCount}, nextAttempt={retryCheck.NextAttemptNumber}, inBackoff={retryCheck.IsInBackoff}, permanentlyFailed={retryCheck.IsPermanentlyFailed}, nextRetryUtc={(retryCheck.NextRetryUtc > DateTime.MinValue ? retryCheck.NextRetryUtc.ToString("yyyy-MM-dd HH:mm:ss") : "-")}, lastError={safeLastError}");
 
                             if (retryCheck.IsPermanentlyFailed)
                             {
                                 totalExhausted++;
+                                permanentlyFailedDocs.Add((transactionId, retryCheck.LastError));
                                 docSw.Stop();
                                 string exhaustedMsg = $"Skipping {transactionId} - Permanently failed after {retryCheck.AttemptCount}/{maxRetryAttempts} attempts. LastError: {retryCheck.LastError}";
-                                TenXLogger.Warn("TaxillaSync", runId, transactionId, transactionId, "DOC_RESULT", $"outcome=EXHAUSTED, elapsedMs={docSw.ElapsedMilliseconds}");
-                                WriteLogToFileAsync(transactionId, "WARNING", exhaustedMsg, runId, transactionId, "DOC_RETRY_CHECK", alreadyLoggedToTenX: true).GetAwaiter().GetResult();
+                                TenXLogger.Info("TaxillaSync", runId, transactionId, transactionId, "DOC_RESULT", $"outcome=EXHAUSTED, lastError={safeLastError}, elapsedMs={docSw.ElapsedMilliseconds}");
+                                WriteLogToFileAsync(transactionId, "INFO", exhaustedMsg, runId, transactionId, "DOC_RETRY_CHECK", alreadyLoggedToTenX: true).GetAwaiter().GetResult();
                                 continue;
                             }
                             if (retryCheck.IsInBackoff)
                             {
                                 totalDeferred++;
                                 docSw.Stop();
-                                string deferMsg = $"Deferring {transactionId} (Attempt {retryCheck.AttemptCount}/{maxRetryAttempts}) until {retryCheck.NextRetryUtc:yyyy-MM-dd HH:mm:ss} UTC.";
-                                TenXLogger.Step("TaxillaSync", runId, transactionId, transactionId, "DOC_RESULT", $"outcome=DEFERRED, elapsedMs={docSw.ElapsedMilliseconds}");
+                                string deferMsg = $"Deferring {transactionId} (Attempt {retryCheck.AttemptCount}/{maxRetryAttempts}) until {retryCheck.NextRetryUtc:yyyy-MM-dd HH:mm:ss} UTC. LastError: {retryCheck.LastError}";
+                                TenXLogger.Step("TaxillaSync", runId, transactionId, transactionId, "DOC_RESULT", $"outcome=DEFERRED, lastError={safeLastError}, elapsedMs={docSw.ElapsedMilliseconds}");
                                 WriteLogToFileAsync(transactionId, "INFO", deferMsg, runId, transactionId, "DOC_RETRY_CHECK", alreadyLoggedToTenX: true).GetAwaiter().GetResult();
                                 continue;
                             }
                             currentAttempt = retryCheck.NextAttemptNumber;
 
                             // 2. Retrieve Current Status
-                            DocumentStatusResult statusResult = GetDocumentStatus(transactionId, accessToken, config, runId);
+                            DocumentStatusResult statusResult = GetDocumentStatus(transactionId, ref accessToken, config, runId);
 
                             // 3. Check if we successfully got the FlowTransactionId before proceeding
                             if (string.IsNullOrEmpty(statusResult.FlowTransactionId))
@@ -1124,7 +1211,7 @@ namespace HangfireTemplate.Services
                             }
 
                             // 4. Retrieve Complete Document XML
-                            string xmlData = GetDocumentXmlStream(transactionId, statusResult.FlowTransactionId, accessToken, config, runId);
+                            string xmlData = GetDocumentXmlStream(transactionId, statusResult.FlowTransactionId, ref accessToken, config, runId);
 
                             if (string.IsNullOrEmpty(xmlData))
                             {
@@ -1153,6 +1240,22 @@ namespace HangfireTemplate.Services
                                 totalSkipped++;
                                 TenXLogger.Step("TaxillaSync", runId, transactionId, statusResult.FlowTransactionId, "DOC_RESULT", $"outcome=SKIPPED_DUPLICATE, elapsedMs={docSw.ElapsedMilliseconds}");
                             }
+                        }
+                        catch (ServiceLayerConfigException slEx)
+                        {
+                            docSw.Stop();
+                            LastFailureStage = slEx.Stage;
+                            LastException = slEx;
+                            TenXLogger.Error("TaxillaSync", runId, transactionId, transactionId, "DOC_RESULT",
+                                $"outcome=CONFIG_ERROR, stage={slEx.Stage}, udoUrl={slEx.UdoUrl}, companyDb={slEx.CompanyDb}, sapCode={slEx.SapCode}. Hint: verify UDO code in OUDO; restart/refresh Service Layer; check tenant udoEndpoint.", slEx);
+                            WriteLogToFileAsync(transactionId, "ERROR",
+                                $"Service Layer configuration error: {slEx.Message}. Hint: verify UDO code in OUDO; restart/refresh Service Layer; check tenant udoEndpoint.",
+                                runId, transactionId, "SL_CONFIG_ERROR", alreadyLoggedToTenX: true).GetAwaiter().GetResult();
+                            throw;
+                        }
+                        catch (TaxillaApiException taxEx) when (taxEx.StatusCode == 401)
+                        {
+                            throw;
                         }
                         catch (Exception docEx)
                         {
@@ -1196,6 +1299,24 @@ namespace HangfireTemplate.Services
                     }
                 }
 
+                if (totalSkippedUnsupportedType > 0)
+                {
+                    TenXLogger.Info("TaxillaSync", runId, "-", "-", "DOC_TYPE_FILTER_SUMMARY",
+                        $"outcome=SKIPPED_UNSUPPORTED_TYPE, count={totalSkippedUnsupportedType}");
+                }
+
+                if (permanentlyFailedDocs.Count > 0)
+                {
+                    var top3 = permanentlyFailedDocs.Take(3).Select(d =>
+                    {
+                        string err = d.LastError ?? "";
+                        if (err.Length > 200) err = err.Substring(0, 200) + "...";
+                        return $"{d.Id}: {err}";
+                    });
+                    TenXLogger.Warn("TaxillaSync", runId, "-", "-", "PERMANENTLY_FAILED_SUMMARY",
+                        $"count={permanentlyFailedDocs.Count}, samples=[{string.Join("; ", top3)}]");
+                }
+
                 runSw.Stop();
                 string summaryText = FormatSyncSummary(startDate, endDate, totalProcessed, totalFailed, totalSkipped, totalDeferred, totalExhausted);
                 string logLevel = totalFailed > 0 ? "ERROR" : (totalExhausted > 0 && totalProcessed == 0 ? "WARNING" : "SUCCESS");
@@ -1209,11 +1330,21 @@ namespace HangfireTemplate.Services
             {
                 runSw.Stop();
                 LastException = LastException ?? ex;
+                if (ex is ServiceLayerConfigException slConfigEx)
+                {
+                    LastFailureStage = slConfigEx.Stage;
+                }
+                else if (ex is TaxillaApiException taxEx && taxEx.StatusCode == 401)
+                {
+                    LastFailureStage = "Authentication";
+                }
                 LastFailureStage = LastFailureStage ?? "SyncExecution";
                 string stage = LastFailureStage;
                 string globalErrMsg = $"[{stage}] Sync Error: {ex.Message}";
                 TenXLogger.Error("TaxillaSync", runId, "-", "-", stage.ToUpperInvariant(), $"Sync failed at stage '{stage}' (elapsedMs={runSw.ElapsedMilliseconds})", ex);
                 WriteLogToFileAsync("GENERAL", "ERROR", globalErrMsg, runId, "-", stage.ToUpperInvariant(), alreadyLoggedToTenX: true, databaseName: activeDb).GetAwaiter().GetResult();
+                TenXLogger.Step("TaxillaSync", runId, "RUN_END",
+                    $"Processed={totalProcessed}, Failed={totalFailed}, Skipped={totalSkipped}, Deferred={totalDeferred}, PermanentlyFailed={totalExhausted}, elapsedMs={runSw.ElapsedMilliseconds}, finalLevel=ERROR");
                 return $"[ERROR] {globalErrMsg}";
             }
             finally
@@ -1263,6 +1394,12 @@ namespace HangfireTemplate.Services
 
         private DocumentStatusResult GetDocumentStatus(string instanceId, string token, TaxillaConfig config, string runId)
         {
+            string currentToken = token;
+            return GetDocumentStatus(instanceId, ref currentToken, config, runId);
+        }
+
+        private DocumentStatusResult GetDocumentStatus(string instanceId, ref string token, TaxillaConfig config, string runId)
+        {
             var result = new DocumentStatusResult
             {
                 Status = "UNKNOWN",
@@ -1273,7 +1410,7 @@ namespace HangfireTemplate.Services
             try
             {
                 string statusUrl = $"{config.BaseUrl}/accesspoint/v1/transactions/INBOUND/{instanceId}";
-                string jsonResponse = _transport.CallGetApi(statusUrl, token, runId, instanceId, instanceId);
+                string jsonResponse = ExecuteGetWithAuthRetry(statusUrl, ref token, config, runId, instanceId, instanceId);
 
                 if (!string.IsNullOrEmpty(jsonResponse))
                 {
@@ -1301,6 +1438,10 @@ namespace HangfireTemplate.Services
                 TenXLogger.Step("TaxillaSync", runId, instanceId, result.FlowTransactionId, "DOC_STATUS_FETCH",
                     $"flowTxId={result.FlowTransactionId}, status={result.Status}, elapsedMs={sw.ElapsedMilliseconds}");
             }
+            catch (TaxillaApiException)
+            {
+                throw;
+            }
             catch (Exception ex)
             {
                 sw.Stop();
@@ -1314,17 +1455,73 @@ namespace HangfireTemplate.Services
 
         private string GetDocumentXmlStream(string docRef, string transactionId, string token, TaxillaConfig config, string runId)
         {
+            string currentToken = token;
+            return GetDocumentXmlStream(docRef, transactionId, ref currentToken, config, runId);
+        }
+
+        private string GetDocumentXmlStream(string docRef, string transactionId, ref string token, TaxillaConfig config, string runId)
+        {
             var sw = System.Diagnostics.Stopwatch.StartNew();
             string streamUrl = $"{config.BaseUrl}/accesspoint/v1/artifacts/transaction-stream?transactionId={transactionId}";
-            string xml = _transport.CallGetApi(streamUrl, token, runId, docRef, transactionId);
+            string xml = ExecuteGetWithAuthRetry(streamUrl, ref token, config, runId, docRef, transactionId);
             sw.Stop();
             TenXLogger.Step("TaxillaSync", runId, docRef, transactionId, "DOC_XML_FETCH",
                 $"xmlLength={(xml != null ? xml.Length : 0)}, elapsedMs={sw.ElapsedMilliseconds}");
             return xml;
         }
 
+        private string ExecuteGetWithAuthRetry(
+            string url,
+            ref string currentToken,
+            TaxillaConfig config,
+            string runId,
+            string docRef,
+            string txId)
+        {
+            try
+            {
+                return _transport.CallGetApi(url, currentToken, runId, docRef, txId);
+            }
+            catch (TaxillaApiException firstEx) when (firstEx.StatusCode == 401)
+            {
+                string cacheKey = (config.ClientId ?? "") + ":" + (config.TokenUrl ?? "");
+                _tokenCache.TryRemove(cacheKey, out _);
+
+                TenXLogger.Warn("TaxillaSync", runId, docRef, txId, "TAXILLA_AUTH_REFRESH",
+                    $"Received HTTP 401 from Taxilla for URL {url}. Evicted cached token and refreshing access token for client '{config.ClientId}'.");
+                WriteLogToFileAsync("AUTH", "WARNING", "Received HTTP 401. Evicted cached token and refreshing access token.", runId, docRef, "TAXILLA_AUTH_REFRESH", alreadyLoggedToTenX: true).GetAwaiter().GetResult();
+
+                string newToken = _transport.GetAuthToken(config, runId);
+                if (string.IsNullOrEmpty(newToken))
+                {
+                    LastFailureStage = "Authentication";
+                    TenXLogger.Error("TaxillaSync", runId, docRef, txId, "TAXILLA_AUTH_FAIL",
+                        $"Taxilla token acquisition returned empty token after 401 refresh for client '{config.ClientId}'.");
+                    WriteLogToFileAsync("AUTH", "ERROR", "Taxilla token acquisition returned empty token after 401 refresh.", runId, docRef, "TAXILLA_AUTH_FAIL", alreadyLoggedToTenX: true).GetAwaiter().GetResult();
+                    throw new TaxillaApiException(401, "Taxilla token acquisition returned empty token after 401 refresh.", firstEx);
+                }
+
+                currentToken = newToken;
+
+                try
+                {
+                    return _transport.CallGetApi(url, currentToken, runId, docRef, txId);
+                }
+                catch (TaxillaApiException retryEx) when (retryEx.StatusCode == 401)
+                {
+                    LastFailureStage = "Authentication";
+                    TenXLogger.Error("TaxillaSync", runId, docRef, txId, "TAXILLA_AUTH_FAIL",
+                        $"Taxilla GET request still unauthorized (HTTP 401) after token refresh for URL {url}.", retryEx);
+                    WriteLogToFileAsync("AUTH", "ERROR", $"Taxilla GET request still unauthorized (HTTP 401) after token refresh for URL {url}.", runId, docRef, "TAXILLA_AUTH_FAIL", alreadyLoggedToTenX: true).GetAwaiter().GetResult();
+                    throw;
+                }
+            }
+        }
+
         private string CallGetApi(string url, string token, string runId, string docRef, string txId)
         {
+            LastApiCallFailed = false;
+            LastApiErrorMessage = null;
             var sw = System.Diagnostics.Stopwatch.StartNew();
             try
             {
@@ -1348,6 +1545,12 @@ namespace HangfireTemplate.Services
             {
                 sw.Stop();
                 int statusCode = wex.Response is HttpWebResponse httpResp ? (int)httpResp.StatusCode : 0;
+                if (statusCode == 401)
+                {
+                    throw new TaxillaApiException(401, $"HTTP 401 Unauthorized for URL {url}", wex);
+                }
+                LastApiCallFailed = true;
+                LastApiErrorMessage = $"HTTP {statusCode}: {wex.Message}";
                 TenXLogger.Error("TaxillaSync", runId, docRef, txId, "TAXILLA_HTTP_GET",
                     $"GET {url} failed (HTTP {statusCode}, elapsedMs={sw.ElapsedMilliseconds})", wex);
                 WriteLogToFileAsync("API", "ERROR", $"API Call Failed for URL {url}: {wex.Message}", runId, docRef, "TAXILLA_HTTP_GET", alreadyLoggedToTenX: true).GetAwaiter().GetResult();
@@ -1356,6 +1559,8 @@ namespace HangfireTemplate.Services
             catch (Exception ex)
             {
                 sw.Stop();
+                LastApiCallFailed = true;
+                LastApiErrorMessage = ex.Message;
                 TenXLogger.Error("TaxillaSync", runId, docRef, txId, "TAXILLA_HTTP_GET",
                     $"GET {url} failed (elapsedMs={sw.ElapsedMilliseconds})", ex);
                 WriteLogToFileAsync("API", "ERROR", $"API Call Failed for URL {url}: {ex.Message}", runId, docRef, "TAXILLA_HTTP_GET", alreadyLoggedToTenX: true).GetAwaiter().GetResult();
@@ -1387,7 +1592,7 @@ namespace HangfireTemplate.Services
         internal Dictionary<string, string> BatchCheckDuplicatesInternal(IEnumerable<string> documentIds, string runId)
         {
             var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            var ids = documentIds?.Where(id => !string.IsNullOrWhiteSpace(id)).Select(id => id.Trim()).Distinct().ToList();
+            var ids = documentIds?.Where(id => !string.IsNullOrWhiteSpace(id)).Select(id => id.Trim().ToUpperInvariant()).Distinct().ToList();
             if (ids == null || ids.Count == 0) return result;
 
             var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -1407,8 +1612,8 @@ namespace HangfireTemplate.Services
                     {
                         var inPlaceholders = string.Join(", ", ids.Select((_, idx) => "?"));
                         string query = $@"SELECT ""U_InstId"", ""U_TransID"" FROM ""@TNX_INV_HDR"" 
-                                         WHERE UPPER(TRIM(""U_InstId"")) IN ({inPlaceholders}) 
-                                            OR UPPER(TRIM(""U_TransID"")) IN ({inPlaceholders})";
+                                         WHERE ""U_TYPE"" = 'AP' AND (UPPER(TRIM(""U_InstId"")) IN ({inPlaceholders}) 
+                                            OR UPPER(TRIM(""U_TransID"")) IN ({inPlaceholders}))";
 
                         using (IDbCommand cmd = conn.CreateCommand())
                         {
@@ -1444,8 +1649,9 @@ namespace HangfireTemplate.Services
                 }
                 sw.Stop();
                 _totalHanaQueryMs += sw.ElapsedMilliseconds;
+                int distinctFoundDuplicates = ids.Count(id => result.ContainsKey(id));
                 TenXLogger.Step("TaxillaSync", runId, "-", "-", "BATCH_DUP_CHECK",
-                    $"checkedIds={ids.Count}, foundDuplicates={result.Count}, elapsedMs={sw.ElapsedMilliseconds}");
+                    $"checkedIds={ids.Count}, foundDuplicates={distinctFoundDuplicates}, elapsedMs={sw.ElapsedMilliseconds}");
                 return result;
             }
             catch (Exception ex)
@@ -1463,7 +1669,7 @@ namespace HangfireTemplate.Services
             matchedKey = "none";
             if (string.IsNullOrWhiteSpace(documentId)) return false;
 
-            string trimmedId = documentId.Trim();
+            string trimmedId = documentId.Trim().ToUpperInvariant();
             var sw = System.Diagnostics.Stopwatch.StartNew();
             try
             {
@@ -1479,10 +1685,10 @@ namespace HangfireTemplate.Services
                     string liveSchema = TryReadHanaCurrentSchema(conn);
                     using (IDisposable hanaDbScope = !string.IsNullOrWhiteSpace(liveSchema) ? TenXLogger.BeginDatabaseScope(liveSchema) : null)
                     {
-                        // Check strictly if documentId matches U_InstId or U_TransID
+                        // Check strictly if documentId matches U_InstId or U_TransID for AP type only
                         string query = @"SELECT ""U_InstId"", ""U_TransID"" FROM ""@TNX_INV_HDR"" 
-                                         WHERE UPPER(TRIM(""U_InstId"")) = UPPER(?) 
-                                            OR UPPER(TRIM(""U_TransID"")) = UPPER(?)
+                                         WHERE ""U_TYPE"" = 'AP' AND (UPPER(TRIM(""U_InstId"")) = UPPER(?) 
+                                            OR UPPER(TRIM(""U_TransID"")) = UPPER(?))
                                          LIMIT 1";
 
                         using (IDbCommand cmd = conn.CreateCommand())
@@ -1524,12 +1730,15 @@ namespace HangfireTemplate.Services
             }
         }
 
-        internal bool IsArDocumentDuplicateInternal(string sapKey, string instId, string transId, string runId, out string matchedKey)
+        internal bool IsArDocumentDuplicateInternal(string sapKey, string instId, string transId, string runId, out string matchedKey, string docType = null)
         {
             matchedKey = null;
             string trimmedSapKey = sapKey?.Trim() ?? string.Empty;
             string trimmedInstId = instId?.Trim() ?? string.Empty;
             string trimmedTransId = transId?.Trim() ?? string.Empty;
+            string targetDocType = !string.IsNullOrWhiteSpace(docType)
+                ? docType.Trim().ToUpperInvariant()
+                : (trimmedSapKey.StartsWith("19:") ? "AP" : "AR");
 
             if (string.IsNullOrWhiteSpace(trimmedSapKey) && string.IsNullOrWhiteSpace(trimmedInstId) && string.IsNullOrWhiteSpace(trimmedTransId))
             {
@@ -1552,8 +1761,12 @@ namespace HangfireTemplate.Services
                     string liveSchema = TryReadHanaCurrentSchema(conn);
                     using (IDisposable hanaDbScope = !string.IsNullOrWhiteSpace(liveSchema) ? TenXLogger.BeginDatabaseScope(liveSchema) : null)
                     {
-                        string query = @"SELECT ""U_SAPID"", ""U_InstId"", ""U_TransID"" FROM ""@TNX_INV_HDR"" 
-                                         WHERE UPPER(TRIM(""U_TYPE"")) = 'AR'
+                        string typeFilter = string.Equals(targetDocType, "AP", StringComparison.OrdinalIgnoreCase)
+                            ? @"UPPER(TRIM(""U_TYPE"")) = 'AP'"
+                            : @"UPPER(TRIM(""U_TYPE"")) = 'AR'";
+
+                        string query = $@"SELECT ""U_SAPID"", ""U_InstId"", ""U_TransID"" FROM ""@TNX_INV_HDR"" 
+                                         WHERE {typeFilter}
                                            AND (UPPER(TRIM(""U_SAPID"")) = UPPER(?) 
                                                 OR UPPER(TRIM(""U_InstId"")) = UPPER(?) 
                                                 OR UPPER(TRIM(""U_TransID"")) = UPPER(?))
@@ -1634,6 +1847,8 @@ namespace HangfireTemplate.Services
             public string DetectionMethod { get; set; }
             public bool UsedLineFallback { get; set; }
             public bool IncludedProcStatus { get; set; }
+            public string Status { get; set; }
+            public string DocStatus { get; set; }
         }
 
         private Task<bool> ParseAndSaveComprehensiveDataToUDO(
@@ -1752,6 +1967,10 @@ namespace HangfireTemplate.Services
                 string createdCode = await _transport.PostUdoAsync(mapped, instId, transactionId, attemptNumber, config, runId);
                 return createdCode != null;
             }
+            catch (ServiceLayerConfigException)
+            {
+                throw;
+            }
             catch (Exception ex)
             {
                 string generalParseErrMsg = "Error mapping comprehensive XML data and posting to SAP Business One Service Layer: " + ex.Message;
@@ -1824,11 +2043,14 @@ namespace HangfireTemplate.Services
                 loginSw.Stop();
                 string errRespBody = ReadWebExceptionBody(ex);
                 string httpStatus = FormatHttpStatus(ex);
+                string sapCode;
+                string sapMessage;
+                TryParseSapError(errRespBody, out sapCode, out sapMessage);
                 string loginErrMsg = $"Service Layer Login Failed ({loginDiag}): {ex.Message} | Response: {errRespBody}";
                 TenXLogger.Error("TaxillaSync", runId, docRef, transactionId, "SL_LOGIN_FAIL",
                     $"HTTP={httpStatus}, elapsedMs={loginSw.ElapsedMilliseconds}, {loginDiag}, response={errRespBody}", ex);
                 WriteLogToFileAsync(transactionId, "ERROR", loginErrMsg, runId, docRef, "SL_LOGIN_FAIL", alreadyLoggedToTenX: true).GetAwaiter().GetResult();
-                throw new Exception(loginErrMsg, ex);
+                throw new ServiceLayerConfigException("ServiceLayerLogin", loginUrl, _tenant?.Id, companyDb, sapCode, loginErrMsg, ex);
             }
 
             _sessionCookieContainer = cookieContainer;
@@ -1849,6 +2071,11 @@ namespace HangfireTemplate.Services
             string runId)
         {
             if (config == null) throw new ArgumentNullException(nameof(config));
+            ConvertAndMapUStatus(oJson);
+            if (mapped?.Payload != null && !ReferenceEquals(mapped.Payload, oJson))
+            {
+                ConvertAndMapUStatus(mapped.Payload);
+            }
             using (IDisposable slDbScope = TenXLogger.CurrentDatabase == null ? TenXLogger.BeginDatabaseScope(ResolveDatabaseName(config)) : null)
             {
                 string docRef = mapped?.DocumentReference ?? instId ?? transactionId;
@@ -1858,6 +2085,7 @@ namespace HangfireTemplate.Services
 
                 ConfigureSecurityProtocols();
                 var cookieContainer = EnsureServiceLayerSession(config, runId, docRef, transactionId);
+                ValidateUdoEndpointPreflight(config.ServiceLayerUrl, udoEndpoint, cookieContainer, _tenant?.Id, ResolveDatabaseName(config), runId);
 
                 // SAFETY CHECK: Re-verify right before POSTing (Check InstId and TransID)
                 string matchedKey;
@@ -1923,12 +2151,29 @@ namespace HangfireTemplate.Services
                         {
                             reqStream.Write(udoPayloadBytes, 0, udoPayloadBytes.Length);
                         }
-                        using (var udoResponse = (HttpWebResponse)retryUdoReq.GetResponse())
-                        using (var sr = new StreamReader(udoResponse.GetResponseStream()))
+                        try
                         {
-                            responseText = sr.ReadToEnd();
+                            using (var udoResponse = (HttpWebResponse)retryUdoReq.GetResponse())
+                            using (var sr = new StreamReader(udoResponse.GetResponseStream()))
+                            {
+                                responseText = sr.ReadToEnd();
+                            }
+                            postSw.Stop();
                         }
-                        postSw.Stop();
+                        catch (WebException retryEx)
+                        {
+                            postSw.Stop();
+                            string retryErrResp = ReadWebExceptionBody(retryEx);
+                            string retrySapCode, retrySapMsg;
+                            TryParseSapError(retryErrResp, out retrySapCode, out retrySapMsg);
+                            if (retrySapCode == "-1002")
+                            {
+                                string tenantId = _tenant?.Id;
+                                string companyDb = (config.CompanyDb ?? string.Empty).Trim();
+                                throw new ServiceLayerConfigException("UdoEndpoint", udoUrl, tenantId, companyDb, retrySapCode, retrySapMsg ?? "Service Not Found", retryEx);
+                            }
+                            throw;
+                        }
                     }
                     else
                     {
@@ -1943,6 +2188,14 @@ namespace HangfireTemplate.Services
                         string udoErrMsg = $"Service Layer UDO POST Failed | DocRef: {mapped.DocumentReference} | DocType: {mapped.DocumentType} | TxID: {transactionId} | Attempt: {attemptNumber} | Endpoint: {udoUrl} | HTTP: {httpStatus} | SAPCode: {sapCode} | SAPMessage: {sapMessage} | ResponseBody: {errRespBody} | SanitizedPayload: {sanitizedPayload}";
                         TenXLogger.Error("TaxillaSync", runId, docRef, transactionId, "SL_POST_FAIL", $"{udoErrMsg} | elapsedMs={postSw.ElapsedMilliseconds}", ex);
                         await WriteLogToFileAsync(transactionId, "ERROR", udoErrMsg, runId, docRef, "SL_POST_FAIL", alreadyLoggedToTenX: true);
+
+                        if (sapCode == "-1002")
+                        {
+                            string tenantId = _tenant?.Id;
+                            string companyDb = (config.CompanyDb ?? string.Empty).Trim();
+                            throw new ServiceLayerConfigException("UdoEndpoint", udoUrl, tenantId, companyDb, sapCode, sapMessage ?? "Service Not Found", ex);
+                        }
+
                         throw new Exception($"Service Layer UDO POST Failed (HTTP {httpStatus}, SAP {sapCode}: {sapMessage})", ex);
                     }
                 }
@@ -2195,18 +2448,21 @@ namespace HangfireTemplate.Services
                 }
             }
 
-            // 3. SBDH DocumentIdentification Type / Standard
+            // 3. SBDH DocumentIdentification Type / Standard / InstanceIdentifier
             string sbdhType = sbdhHeader?.Element(sbdhNs + "DocumentIdentification")?.Element(sbdhNs + "Type")?.Value;
             if (!string.IsNullOrWhiteSpace(sbdhType))
             {
-                if (sbdhType.IndexOf("CreditNote", StringComparison.OrdinalIgnoreCase) >= 0)
+                if (sbdhType.IndexOf("CreditNote", StringComparison.OrdinalIgnoreCase) >= 0
+                    || string.Equals(sbdhType.Trim(), "ARCRN", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(sbdhType.Trim(), "ARCAN", StringComparison.OrdinalIgnoreCase))
                 {
-                    detectionMethod = "SBDH DocumentIdentification/Type (CreditNote)";
+                    detectionMethod = $"SBDH DocumentIdentification/Type ({sbdhType.Trim()})";
                     return DocumentKind.CreditNote;
                 }
-                if (sbdhType.IndexOf("Invoice", StringComparison.OrdinalIgnoreCase) >= 0)
+                if (sbdhType.IndexOf("Invoice", StringComparison.OrdinalIgnoreCase) >= 0
+                    || string.Equals(sbdhType.Trim(), "ARINV", StringComparison.OrdinalIgnoreCase))
                 {
-                    detectionMethod = "SBDH DocumentIdentification/Type (Invoice)";
+                    detectionMethod = $"SBDH DocumentIdentification/Type ({sbdhType.Trim()})";
                     return DocumentKind.Invoice;
                 }
             }
@@ -2217,6 +2473,20 @@ namespace HangfireTemplate.Services
             {
                 detectionMethod = "SBDH DocumentIdentification/Standard (CreditNote)";
                 return DocumentKind.CreditNote;
+            }
+
+            string instId = sbdhHeader?.Element(sbdhNs + "DocumentIdentification")?.Element(sbdhNs + "InstanceIdentifier")?.Value;
+            if (!string.IsNullOrWhiteSpace(instId))
+            {
+                string code = ExtractDocTypeCode(instId);
+                if (string.Equals(code, "ARCRN", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(code, "ARCAN", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(code, "APCRN", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(code, "CRN", StringComparison.OrdinalIgnoreCase))
+                {
+                    detectionMethod = $"SBDH InstanceIdentifier ({code})";
+                    return DocumentKind.CreditNote;
+                }
             }
 
             detectionMethod = "default (Invoice)";
@@ -2411,6 +2681,14 @@ namespace HangfireTemplate.Services
                      ?? root;
 
             string invType = docEl?.Element(cbcNs + "CreditNoteTypeCode")?.Value;
+            if (string.IsNullOrWhiteSpace(invType))
+            {
+                invType = docEl?.Element(cbcNs + "InvoiceTypeCode")?.Value;
+            }
+            if (string.IsNullOrWhiteSpace(invType))
+            {
+                invType = "381";
+            }
             var lines = docEl != null ? docEl.Elements(cacNs + "CreditNoteLine").ToList() : new List<XElement>();
             bool usedLineFallback = false;
             if (lines.Count == 0 && docEl != null)
@@ -2443,6 +2721,38 @@ namespace HangfireTemplate.Services
                 usedLineFallback,
                 isOutbound,
                 sapId);
+        }
+
+        internal static string ParseDocumentTypeCode(
+            string instId,
+            string sbdhDocType,
+            DocumentKind kind,
+            string fallbackDocTypeCode = null)
+        {
+            if (!string.IsNullOrWhiteSpace(instId))
+            {
+                string[] parts = instId.Split('_');
+                if (parts.Length >= 3 && !string.IsNullOrWhiteSpace(parts[1]))
+                {
+                    return parts[1].Trim();
+                }
+                if (parts.Length == 2 && !string.IsNullOrWhiteSpace(parts[0]))
+                {
+                    return parts[0].Trim();
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(sbdhDocType))
+            {
+                return sbdhDocType.Trim();
+            }
+
+            if (!string.IsNullOrWhiteSpace(fallbackDocTypeCode))
+            {
+                return fallbackDocTypeCode.Trim();
+            }
+
+            return kind == DocumentKind.CreditNote ? "CreditNote" : "Invoice";
         }
 
         private static SbdhMetadata ParseSbdhMetadata(XElement sbdhHeader, XNamespace sbdhNs)
@@ -2765,6 +3075,14 @@ namespace HangfireTemplate.Services
                 instId = transactionId;
             }
 
+            string parsedTypeCode = isOutbound
+                ? resolvedDocTypeCode
+                : ParseDocumentTypeCode(sbdh?.InstId, sbdh?.SbdhDocType, kind, resolvedDocTypeCode);
+
+            string typeDocRef = !string.IsNullOrWhiteSpace(instId) ? instId : (invNo ?? transactionId);
+            TenXLogger.Step("TaxillaSync", transactionId, typeDocRef, transactionId, "DOC_TYPE_PARSED",
+                $"parsedType={parsedTypeCode}, instId={instId ?? "-"}, sbdhDocType={sbdh?.SbdhDocType ?? "-"}, fallback={resolvedDocTypeCode}");
+
             var truncatedFields = new List<string>();
             JObject oJson = new JObject();
             SetClampedString(oJson, HeaderFieldMaxLengths, "U_TYPE", resolvedDocTypeCode, truncatedFields);
@@ -2986,7 +3304,9 @@ namespace HangfireTemplate.Services
                 TruncatedFields = truncatedFields,
                 DetectionMethod = detectionMethod,
                 UsedLineFallback = usedLineFallback,
-                IncludedProcStatus = setProcStatus
+                IncludedProcStatus = setProcStatus,
+                Status = docStatus,
+                DocStatus = DOCSTATUS1
             };
         }
 
@@ -3053,9 +3373,43 @@ namespace HangfireTemplate.Services
             return 0m;
         }
 
+        /// <summary>
+        /// Converts and maps U_STATUS to valid SAP UDO header field U_DOCSTATUS,
+        /// handling null/empty fallbacks safely and omitting the invalid raw "U_STATUS" property
+        /// so SAP Business One Service Layer /b1s/v1/TNX_INV_UDO accepts the payload without rejection.
+        /// </summary>
+        internal static void ConvertAndMapUStatus(JObject payload)
+        {
+            if (payload == null) return;
+
+            string status = null;
+            if (payload.TryGetValue("U_STATUS", out JToken statusToken) && statusToken != null)
+            {
+                status = statusToken.ToString();
+            }
+
+            string existingDocStatus = null;
+            if (payload.TryGetValue("U_DOCSTATUS", out JToken docStatusToken) && docStatusToken != null)
+            {
+                existingDocStatus = docStatusToken.ToString();
+            }
+
+            if (!string.IsNullOrWhiteSpace(status))
+            {
+                payload["U_DOCSTATUS"] = status;
+            }
+            else if (string.IsNullOrWhiteSpace(existingDocStatus))
+            {
+                payload["U_DOCSTATUS"] = "SUCCESS";
+            }
+
+            payload.Remove("U_STATUS");
+        }
+
         internal static JObject SanitizePayloadForLog(JObject payload)
         {
             var copy = payload != null ? (JObject)payload.DeepClone() : new JObject();
+            ConvertAndMapUStatus(copy);
             string[] sensitiveKeys = { "Password", "ClientSecret", "AccessToken", "B1SESSION", "ROUTEID", "Authorization" };
             foreach (string key in sensitiveKeys)
             {
@@ -3246,9 +3600,11 @@ namespace HangfireTemplate.Services
             {
                 return _tenant.ResolveRetryStateFilePath();
             }
-            string appDataDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "App_Data");
-            if (!Directory.Exists(appDataDir)) Directory.CreateDirectory(appDataDir);
-            return Path.Combine(appDataDir, "TaxillaRetryState.json");
+            string baseDir = !string.IsNullOrWhiteSpace(LogBaseDirectoryOverride)
+                ? Path.Combine(LogBaseDirectoryOverride, "App_Data")
+                : Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "App_Data");
+            if (!Directory.Exists(baseDir)) Directory.CreateDirectory(baseDir);
+            return Path.Combine(baseDir, "TaxillaRetryState.json");
         }
 
         internal static RetryEligibilityResult CheckRetryEligibility(
@@ -3353,7 +3709,220 @@ namespace HangfireTemplate.Services
             }
         }
 
-        private static Dictionary<string, RetryStateEntry> LoadRetryStatesUnsafe(string stateFilePath)
+        internal static HashSet<string> GetAllowedDocTypes()
+        {
+            string setting = ConfigurationManager.AppSettings["TaxillaAllowedDocTypes"];
+            if (string.IsNullOrWhiteSpace(setting))
+            {
+                setting = "ARINV,ARCRN,ARCAN,APINV,APCRN,INV,CRN";
+            }
+            var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var p in setting.Split(new[] { ',', ';', '|' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string trimmed = p.Trim();
+                if (!string.IsNullOrEmpty(trimmed))
+                {
+                    set.Add(trimmed);
+                }
+            }
+            if (set.Count == 0)
+            {
+                set.Add("ARINV");
+                set.Add("ARCRN");
+                set.Add("ARCAN");
+                set.Add("APINV");
+                set.Add("APCRN");
+                set.Add("INV");
+                set.Add("CRN");
+            }
+            return set;
+        }
+
+        internal static string ExtractDocTypeCode(string instanceIdentifier)
+        {
+            if (string.IsNullOrWhiteSpace(instanceIdentifier)) return string.Empty;
+            var parts = instanceIdentifier.Trim().Split('_');
+            if (parts.Length >= 3)
+            {
+                return parts[1].Trim();
+            }
+            else if (parts.Length == 2)
+            {
+                return parts[0].Trim();
+            }
+            return string.Empty;
+        }
+
+        private static readonly ConcurrentDictionary<string, (DateTime ExpiryUtc, bool IsValid)> _udoPreflightCache =
+            new ConcurrentDictionary<string, (DateTime ExpiryUtc, bool IsValid)>(StringComparer.OrdinalIgnoreCase);
+
+        internal static void ClearUdoPreflightCacheForTesting()
+        {
+            _udoPreflightCache.Clear();
+        }
+
+        internal static bool ValidateUdoEndpointPreflight(
+            string serviceLayerUrl,
+            string udoEndpoint,
+            CookieContainer cookieContainer,
+            string tenantId,
+            string companyDb,
+            string runId)
+        {
+            string cleanEndpoint = (!string.IsNullOrWhiteSpace(udoEndpoint) ? udoEndpoint : DefaultUdoEndpoint).Trim().TrimStart('/');
+            string normalizedBaseUrl = NormalizeServiceLayerBaseUrl(serviceLayerUrl);
+            string cacheKey = $"{(tenantId ?? string.Empty).Trim()}:{(companyDb ?? string.Empty).Trim()}:{cleanEndpoint}";
+
+            if (_udoPreflightCache.TryGetValue(cacheKey, out var entry))
+            {
+                if (DateTime.UtcNow < entry.ExpiryUtc && entry.IsValid)
+                {
+                    return true;
+                }
+            }
+
+            string checkUrl = $"{normalizedBaseUrl}UserObjectsMD('{cleanEndpoint}')";
+            ConfigureSecurityProtocols();
+            var checkRequest = (HttpWebRequest)WebRequest.Create(checkUrl);
+            ApplyHttpTimeouts(checkRequest);
+            checkRequest.Method = "GET";
+            checkRequest.CookieContainer = cookieContainer;
+            checkRequest.ProtocolVersion = HttpVersion.Version10;
+
+            TenXLogger.Step("TaxillaSync", runId, "-", "-", "SL_PREFLIGHT_START", $"endpoint={cleanEndpoint}, checkUrl={checkUrl}");
+            var sw = Stopwatch.StartNew();
+            try
+            {
+                using (var response = (HttpWebResponse)checkRequest.GetResponse())
+                using (var sr = new StreamReader(response.GetResponseStream()))
+                {
+                    string body = sr.ReadToEnd();
+                    sw.Stop();
+                    TenXLogger.Step("TaxillaSync", runId, "-", "-", "SL_PREFLIGHT_OK", $"HTTP={(int)response.StatusCode}, elapsedMs={sw.ElapsedMilliseconds}");
+                    _udoPreflightCache[cacheKey] = (DateTime.UtcNow.AddMinutes(10), true);
+                    return true;
+                }
+            }
+            catch (WebException ex)
+            {
+                sw.Stop();
+                string errRespBody = ReadWebExceptionBody(ex);
+                string httpStatus = FormatHttpStatus(ex);
+                string sapCode;
+                string sapMessage;
+                TryParseSapError(errRespBody, out sapCode, out sapMessage);
+
+                int statusCode = 0;
+                if (ex.Response is HttpWebResponse webResp)
+                {
+                    statusCode = (int)webResp.StatusCode;
+                }
+
+                if (sapCode == "-1002" || statusCode == 404)
+                {
+                    TenXLogger.Error("TaxillaSync", runId, "-", "-", "SL_PREFLIGHT_FAIL",
+                        $"UDO endpoint '{cleanEndpoint}' not exposed in Service Layer. HTTP={httpStatus}, SAPCode={sapCode}, msg={sapMessage}. elapsedMs={sw.ElapsedMilliseconds}");
+                    throw new ServiceLayerConfigException("UdoEndpoint", checkUrl, tenantId, companyDb, sapCode ?? "-1002", sapMessage ?? "Service Not Found", ex);
+                }
+
+                TenXLogger.Warn("TaxillaSync", runId, "-", "-", "SL_PREFLIGHT_WARN",
+                    $"UDO preflight check returned HTTP {httpStatus}, SAP {sapCode}: {sapMessage}");
+                return false;
+            }
+        }
+
+        internal static string SanitizeLastErrorForLog(string rawError)
+        {
+            if (string.IsNullOrWhiteSpace(rawError)) return "-";
+            string clean = rawError.Trim();
+            clean = System.Text.RegularExpressions.Regex.Replace(clean, @"(?i)(password|pwd|secret|token|authorization)\s*[:=]\s*[^\s;,]+", "$1=[REDACTED]");
+            if (clean.Length > 200)
+            {
+                clean = clean.Substring(0, 197) + "...";
+            }
+            return clean;
+        }
+
+        public class RetryResetResult
+        {
+            public string DocumentId { get; set; }
+            public int Attempts { get; set; }
+            public string LastError { get; set; }
+            public DateTime NextRetryUtc { get; set; }
+            public string Action { get; set; }
+        }
+
+        internal static List<RetryResetResult> ResetRetryStates(
+            string stateFilePath,
+            string targetDocId = null,
+            bool onlyFailed = false,
+            bool dryRun = true)
+        {
+            var results = new List<RetryResetResult>();
+            if (string.IsNullOrWhiteSpace(stateFilePath) || !File.Exists(stateFilePath))
+            {
+                return results;
+            }
+
+            object rLock = GetRetryLock(stateFilePath);
+            lock (rLock)
+            {
+                var states = LoadRetryStatesUnsafe(stateFilePath);
+                var toRemove = new List<string>();
+
+                foreach (var kv in states)
+                {
+                    string docId = kv.Key;
+                    var entry = kv.Value;
+
+                    bool matchesDoc = string.IsNullOrWhiteSpace(targetDocId)
+                        || string.Equals(docId, targetDocId, StringComparison.OrdinalIgnoreCase);
+
+                    if (!matchesDoc) continue;
+
+                    bool isFailed = entry.PermanentlyFailed || entry.AttemptCount > 0;
+                    if (onlyFailed && !isFailed)
+                    {
+                        results.Add(new RetryResetResult
+                        {
+                            DocumentId = docId,
+                            Attempts = entry.AttemptCount,
+                            LastError = entry.LastError,
+                            NextRetryUtc = entry.NextRetryUtc,
+                            Action = "SKIPPED_NOT_FAILED"
+                        });
+                        continue;
+                    }
+
+                    results.Add(new RetryResetResult
+                    {
+                        DocumentId = docId,
+                        Attempts = entry.AttemptCount,
+                        LastError = entry.LastError,
+                        NextRetryUtc = entry.NextRetryUtc,
+                        Action = dryRun ? "WOULD_RESET" : "RESET"
+                    });
+
+                    toRemove.Add(docId);
+                }
+
+                if (!dryRun && toRemove.Count > 0)
+                {
+                    string backupPath = $"{stateFilePath}.bak.{DateTime.UtcNow:yyyyMMddHHmmss}";
+                    File.Copy(stateFilePath, backupPath, overwrite: true);
+
+                    foreach (var docId in toRemove)
+                    {
+                        states.Remove(docId);
+                    }
+                    SaveRetryStatesUnsafe(stateFilePath, states);
+                }
+            }
+
+            return results;
+        }
+
+        internal static Dictionary<string, RetryStateEntry> LoadRetryStatesUnsafe(string stateFilePath)
         {
             try
             {

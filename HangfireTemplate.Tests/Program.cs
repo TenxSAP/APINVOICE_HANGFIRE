@@ -187,7 +187,13 @@ namespace HangfireTemplate.Tests
                 ("AllowedDocTypesFilter_SkipsArcan", TestAllowedDocTypesFilter_SkipsArcan),
                 ("ApDuplicateQuery_IgnoresArRows", TestApDuplicateQuery_IgnoresArRows),
                 ("UdoPreflightCache_Ttl10Minutes", TestUdoPreflightCache_Ttl10Minutes),
-                ("RetryReset_DryRunAndApply", TestRetryReset_DryRunAndApply)
+                ("RetryReset_DryRunAndApply", TestRetryReset_DryRunAndApply),
+                ("OrpcPendingDocsSql_SelectsFromOrpcWithObjType19", TestOrpcPendingDocsSql_SelectsFromOrpcWithObjType19),
+                ("OrpcPayloadMapping_SetsUtypeApAndDocTypeCreditNote", TestOrpcPayloadMapping_SetsUtypeApAndDocTypeCreditNote),
+                ("OrpcServiceLayerPatch_And_DirectHanaUpdate_TargetOrpcAndPurchaseCreditNotes", TestOrpcServiceLayerPatch_And_DirectHanaUpdate_TargetOrpcAndPurchaseCreditNotes),
+                ("OrpcDuplicateCheck_MatchesUtypeAp", TestOrpcDuplicateCheck_MatchesUtypeAp),
+                ("AllowedDocTypesFilter_AcceptsApcrnAndArinv", TestAllowedDocTypesFilter_AcceptsApcrnAndArinv),
+                ("ArcanCreditNote_MapsToCreditNoteAnd381", TestArcanCreditNote_MapsToCreditNoteAnd381)
             };
 
             int passed = 0;
@@ -6240,7 +6246,8 @@ namespace HangfireTemplate.Tests
             var allowed = TaxillaSyncManager.GetAllowedDocTypes();
             AssertTrue(allowed.Contains("ARINV"), "ARINV must be allowed");
             AssertTrue(allowed.Contains("ARCRN"), "ARCRN must be allowed");
-            AssertTrue(!allowed.Contains("ARCAN"), "ARCAN must NOT be allowed");
+            AssertTrue(allowed.Contains("ARCAN"), "ARCAN must be allowed");
+            AssertTrue(!allowed.Contains("UNKNOWN"), "UNKNOWN must NOT be allowed");
 
             string tempRoot = Path.Combine(Path.GetTempPath(), $"tenx-filter-{Guid.NewGuid():N}");
             try
@@ -6273,7 +6280,7 @@ namespace HangfireTemplate.Tests
                     CallGetApiHandler = (url, token, runId, docRef, txId) =>
                     {
                         if (url.Contains("instance-identifiers"))
-                            return "{\"response\":[{\"instanceIdentifier\":\"1000685576_ARCAN_12136\",\"transmissionType\":\"inbound\",\"status\":\"SUCCESS\"},{\"instanceIdentifier\":\"1002131702_ARINV_OK\",\"transmissionType\":\"inbound\",\"status\":\"SUCCESS\"}]}";
+                            return "{\"response\":[{\"instanceIdentifier\":\"1000685576_UNKNOWN_12136\",\"transmissionType\":\"inbound\",\"status\":\"SUCCESS\"},{\"instanceIdentifier\":\"1002131702_ARINV_OK\",\"transmissionType\":\"inbound\",\"status\":\"SUCCESS\"}]}";
                         if (url.Contains("transactions/INBOUND"))
                             return "{\"response\":{\"transactionDetailFlow\":[{\"transmissionType\":\"inbound\",\"transactionId\":\"flow-tx-ok\",\"status\":\"SUCCESS\"}]}}";
                         if (url.Contains("transaction-stream"))
@@ -6290,13 +6297,14 @@ namespace HangfireTemplate.Tests
                 var mgr = new TaxillaSyncManager(new FakeConfigProvider(cfg), transport);
                 string res = mgr.SyncAllIncomingDocuments("2026-11-01", "2026-11-12");
 
-                AssertEqual(1, postCalls, "Only 1 doc (ARINV) must be posted; ARCAN must be skipped before processing");
+                AssertEqual(1, postCalls, "Only 1 doc (ARINV) must be posted; UNKNOWN must be skipped before processing");
                 AssertTrue(res.Contains("Processed: 1"), "Summary must report 1 processed");
 
                 string syncLog = Path.Combine(tempRoot, "TaxillaSync", $"{TenXLogger.DatabaseTag}_TaxillaSync_{DateTime.Now:yyyyMMdd}.log");
                 AssertTrue(File.Exists(syncLog), "Sync log must exist");
                 string logContent = File.ReadAllText(syncLog);
                 AssertTrue(logContent.Contains("outcome=SKIPPED_UNSUPPORTED_TYPE, count=1"), "Must log SKIPPED_UNSUPPORTED_TYPE summary count 1");
+                AssertTrue(logContent.Contains("DOC_TYPE_SKIPPED_UNSUPPORTED"), "Must log DOC_TYPE_SKIPPED_UNSUPPORTED warning");
             }
             finally
             {
@@ -6420,6 +6428,110 @@ namespace HangfireTemplate.Tests
             {
                 if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
             }
+        }
+
+        private static void TestOrpcPendingDocsSql_SelectsFromOrpcWithObjType19()
+        {
+            string orpcSql = ARInvoiceSyncManager.GetPendingDocsSql("ORPC");
+            AssertTrue(!string.IsNullOrWhiteSpace(orpcSql), "ORPC SQL must not be empty");
+            AssertTrue(orpcSql.Contains(@"FROM ""ORPC"""), "ORPC SQL must query FROM ORPC");
+            AssertTrue(orpcSql.Contains(@"(""U_XML"" IS NOT NULL AND LENGTH(""U_XML"") > 0)"), "ORPC SQL must check LOB presence via IS NOT NULL and LENGTH > 0");
+            AssertTrue(orpcSql.Contains(@"IFNULL(""U_ARSYNC"", 'N') IN ('N', 'F')"), "ORPC SQL must filter U_ARSYNC in ('N', 'F')");
+            AssertTrue(orpcSql.Contains(@"IFNULL(""CANCELED"", 'N') = 'N'"), "ORPC SQL must filter non-canceled docs");
+            AssertTrue(orpcSql.EndsWith("LIMIT ?"), "ORPC query must end with parameterized LIMIT ?");
+        }
+
+        private static void TestOrpcPayloadMapping_SetsUtypeApAndDocTypeCreditNote()
+        {
+            const string creditNoteXml = @"<?xml version=""1.0"" encoding=""UTF-8"" standalone=""yes""?><StandardBusinessDocument xmlns=""http://www.unece.org/cefact/namespaces/StandardBusinessDocumentHeader""><StandardBusinessDocumentHeader><HeaderVersion>1.0</HeaderVersion><Sender><Identifier Authority=""iso6523-actorid-upis"">0235:100244835300003</Identifier></Sender><Receiver><Identifier Authority=""iso6523-actorid-upis"">0235:1002131702</Identifier></Receiver><DocumentIdentification><Standard>urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2</Standard><TypeVersion>2.1</TypeVersion><InstanceIdentifier>1002131702_ARCRN_17</InstanceIdentifier><Type>CreditNote</Type><CreationDateAndTime>2026-11-05T12:13:50</CreationDateAndTime></DocumentIdentification></StandardBusinessDocumentHeader><CreditNote xmlns=""urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2"" xmlns:cac=""urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"" xmlns:cbc=""urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2""><cbc:CustomizationID>urn:peppol:pint:billing-1@ae-1</cbc:CustomizationID><cbc:ProfileID>urn:peppol:bis:billing</cbc:ProfileID><cbc:ID>1002131702_ARCRN_17</cbc:ID><cbc:UUID>1002131702_ARCRN_17</cbc:UUID><cbc:IssueDate>2026-11-05</cbc:IssueDate><cbc:CreditNoteTypeCode>381</cbc:CreditNoteTypeCode><cbc:DocumentCurrencyCode>AED</cbc:DocumentCurrencyCode><cac:AccountingSupplierParty><cac:Party><cbc:EndpointID schemeID=""0235"">100244835300003</cbc:EndpointID><cac:PartyLegalEntity><cbc:RegistrationName>TEST_MOBH_GROUP_EINV</cbc:RegistrationName></cac:PartyLegalEntity></cac:Party></cac:AccountingSupplierParty><cac:AccountingCustomerParty><cac:Party><cbc:EndpointID schemeID=""0235"">1002131702</cbc:EndpointID><cac:PartyLegalEntity><cbc:RegistrationName>Bin Haider Hospitality</cbc:RegistrationName></cac:PartyLegalEntity></cac:Party></cac:AccountingCustomerParty><cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=""AED"">500.00</cbc:LineExtensionAmount><cbc:PayableAmount currencyID=""AED"">525.00</cbc:PayableAmount></cac:LegalMonetaryTotal><cac:CreditNoteLine><cbc:ID>1</cbc:ID><cbc:CreditedQuantity unitCode=""EA"">1.00</cbc:CreditedQuantity><cbc:LineExtensionAmount currencyID=""AED"">500.00</cbc:LineExtensionAmount></cac:CreditNoteLine></CreditNote></StandardBusinessDocument>";
+
+            var mapped = TaxillaSyncManager.BuildArUdoPayloadFromXml(
+                creditNoteXml,
+                "19:7001",
+                "SUCCESS",
+                "AP",
+                "TNX_INV_DTLCollection",
+                0,
+                setProcStatus: false,
+                sapId: "19:7001");
+
+            AssertEqual("AP", mapped.Payload["U_TYPE"]?.ToString(), "U_TYPE must be AP for ORPC credit memo");
+            AssertEqual("CreditNote", mapped.Payload["U_DocType"]?.ToString(), "U_DocType must be CreditNote for ORPC credit memo");
+            AssertEqual("19:7001", mapped.Payload["U_SAPID"]?.ToString(), "U_SAPID must contain ObjType:DocEntry");
+        }
+
+        private static void TestOrpcServiceLayerPatch_And_DirectHanaUpdate_TargetOrpcAndPurchaseCreditNotes()
+        {
+            string managerSourcePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "HangfireTemplate", "Services", "ARInvoiceSyncManager.cs");
+            if (!File.Exists(managerSourcePath))
+            {
+                managerSourcePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Services", "ARInvoiceSyncManager.cs");
+            }
+            AssertTrue(File.Exists(managerSourcePath), $"ARInvoiceSyncManager.cs must exist at {managerSourcePath}");
+
+            string managerCode = File.ReadAllText(managerSourcePath);
+            AssertTrue(managerCode.Contains(@"PurchaseCreditNotes({doc.DocEntry})"), "Service Layer PATCH must target PurchaseCreditNotes for ORPC");
+            string expectedOrpcUpdate = @"UPDATE """"ORPC"""" SET """"U_ARSYNC"""" = ?, """"U_ARSYNCDT"""" = CURRENT_DATE, """"U_ARSYNCMSG"""" = ? WHERE """"DocEntry"""" = ?";
+            AssertTrue(managerCode.Contains(expectedOrpcUpdate), "Direct HANA update must target ORPC table for A/P Credit Memos");
+        }
+
+        private static void TestOrpcDuplicateCheck_MatchesUtypeAp()
+        {
+            string apSourcePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "HangfireTemplate", "Services", "APINVOICE_SYNC.cs");
+            if (!File.Exists(apSourcePath))
+            {
+                apSourcePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Services", "APINVOICE_SYNC.cs");
+            }
+            AssertTrue(File.Exists(apSourcePath), $"APINVOICE_SYNC.cs must exist at {apSourcePath}");
+
+            string apCode = File.ReadAllText(apSourcePath);
+            AssertTrue(apCode.Contains("19:") && (apCode.Contains("\"\"U_TYPE\"\"") && apCode.Contains("'AP'")),
+                "IsArDocumentDuplicateInternal must check U_TYPE='AP' when targetDocType is AP or sapKey starts with 19:");
+        }
+
+        private static void TestAllowedDocTypesFilter_AcceptsApcrnAndArinv()
+        {
+            var allowed = TaxillaSyncManager.GetAllowedDocTypes();
+            AssertTrue(allowed.Contains("ARINV"), "ARINV must be allowed");
+            AssertTrue(allowed.Contains("ARCRN"), "ARCRN must be allowed");
+            AssertTrue(allowed.Contains("ARCAN"), "ARCAN must be allowed");
+            AssertTrue(allowed.Contains("APINV"), "APINV must be allowed");
+            AssertTrue(allowed.Contains("APCRN"), "APCRN must be allowed");
+            AssertTrue(allowed.Contains("INV"), "INV must be allowed");
+            AssertTrue(allowed.Contains("CRN"), "CRN must be allowed");
+            AssertTrue(!allowed.Contains("UNKNOWN"), "UNKNOWN must NOT be allowed");
+        }
+
+        private static void TestArcanCreditNote_MapsToCreditNoteAnd381()
+        {
+            const string arcanXml = @"<?xml version=""1.0"" encoding=""UTF-8"" standalone=""yes""?><StandardBusinessDocument xmlns=""http://www.unece.org/cefact/namespaces/StandardBusinessDocumentHeader""><StandardBusinessDocumentHeader><HeaderVersion>1.0</HeaderVersion><Sender><Identifier Authority=""iso6523-actorid-upis"">0235:100244835300003</Identifier></Sender><Receiver><Identifier Authority=""iso6523-actorid-upis"">0235:1000010551</Identifier></Receiver><DocumentIdentification><Standard>urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2</Standard><TypeVersion>2.1</TypeVersion><InstanceIdentifier>1000010551_ARCAN_2609071</InstanceIdentifier><Type>CreditNote</Type><CreationDateAndTime>2026-11-20T10:15:00</CreationDateAndTime></DocumentIdentification></StandardBusinessDocumentHeader><CreditNote xmlns=""urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2"" xmlns:cac=""urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"" xmlns:cbc=""urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2""><cbc:CustomizationID>urn:peppol:pint:billing-1@ae-1</cbc:CustomizationID><cbc:ProfileID>urn:peppol:bis:billing</cbc:ProfileID><cbc:ID>1000010551_ARCAN_2609071</cbc:ID><cbc:UUID>1000010551_ARCAN_2609071</cbc:UUID><cbc:IssueDate>2026-11-20</cbc:IssueDate><cbc:CreditNoteTypeCode>381</cbc:CreditNoteTypeCode><cbc:DocumentCurrencyCode>AED</cbc:DocumentCurrencyCode><cac:AccountingSupplierParty><cac:Party><cbc:EndpointID schemeID=""0235"">100244835300003</cbc:EndpointID><cac:PartyLegalEntity><cbc:RegistrationName>SUPPLIER_CO</cbc:RegistrationName></cac:PartyLegalEntity></cac:Party></cac:AccountingSupplierParty><cac:AccountingCustomerParty><cac:Party><cbc:EndpointID schemeID=""0235"">1000010551</cbc:EndpointID><cac:PartyLegalEntity><cbc:RegistrationName>CUSTOMER_CO</cbc:RegistrationName></cac:PartyLegalEntity></cac:Party></cac:AccountingCustomerParty><cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=""AED"">100.00</cbc:LineExtensionAmount><cbc:PayableAmount currencyID=""AED"">105.00</cbc:PayableAmount></cac:LegalMonetaryTotal><cac:CreditNoteLine><cbc:ID>1</cbc:ID><cbc:CreditedQuantity unitCode=""EA"">1.00</cbc:CreditedQuantity><cbc:LineExtensionAmount currencyID=""AED"">100.00</cbc:LineExtensionAmount></cac:CreditNoteLine></CreditNote></StandardBusinessDocument>";
+
+            var mappedInbound = TaxillaSyncManager.BuildUdoPayloadFromXml(
+                arcanXml,
+                "1000010551_ARCAN_2609071",
+                "SUCCESS",
+                "AP",
+                "TNX_INV_DTLCollection",
+                0,
+                setProcStatus: false);
+
+            AssertEqual("CreditNote", mappedInbound.Payload["U_DocType"]?.ToString(), "U_DocType must be CreditNote for ARCAN");
+            AssertEqual("381", mappedInbound.Payload["U_InvType"]?.ToString(), "U_InvType must be 381 for ARCAN");
+            AssertEqual("AP", mappedInbound.Payload["U_TYPE"]?.ToString(), "U_TYPE must be AP for inbound ARCAN");
+            AssertEqual("1000010551_ARCAN_2609071", mappedInbound.Payload["U_InstId"]?.ToString(), "U_InstId must match instance identifier");
+
+            var mappedOutbound = TaxillaSyncManager.BuildArUdoPayloadFromXml(
+                arcanXml,
+                "1000010551_ARCAN_2609071",
+                "SUCCESS",
+                "AR",
+                "TNX_INV_DTLCollection",
+                0,
+                setProcStatus: false);
+
+            AssertEqual("CreditNote", mappedOutbound.Payload["U_DocType"]?.ToString(), "U_DocType must be CreditNote for outbound ARCAN");
+            AssertEqual("381", mappedOutbound.Payload["U_InvType"]?.ToString(), "U_InvType must be 381 for outbound ARCAN");
+            AssertEqual("AR", mappedOutbound.Payload["U_TYPE"]?.ToString(), "U_TYPE must be AR for outbound ARCAN");
         }
 
 

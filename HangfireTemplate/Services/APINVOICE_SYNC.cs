@@ -1044,6 +1044,8 @@ namespace HangfireTemplate.Services
                         if (!string.IsNullOrEmpty(code) && !allowedDocTypes.Contains(code))
                         {
                             pageSkippedUnsupportedType++;
+                            TenXLogger.Warn("TaxillaSync", runId, transactionId ?? "-", transactionId ?? "-", "DOC_TYPE_SKIPPED_UNSUPPORTED",
+                                $"Skipping document '{transactionId}': docTypeCode '{code}' is not in allowed document types list [{string.Join(",", allowedDocTypes)}].");
                             continue;
                         }
                         candidateItems.Add(item);
@@ -1728,12 +1730,15 @@ namespace HangfireTemplate.Services
             }
         }
 
-        internal bool IsArDocumentDuplicateInternal(string sapKey, string instId, string transId, string runId, out string matchedKey)
+        internal bool IsArDocumentDuplicateInternal(string sapKey, string instId, string transId, string runId, out string matchedKey, string docType = null)
         {
             matchedKey = null;
             string trimmedSapKey = sapKey?.Trim() ?? string.Empty;
             string trimmedInstId = instId?.Trim() ?? string.Empty;
             string trimmedTransId = transId?.Trim() ?? string.Empty;
+            string targetDocType = !string.IsNullOrWhiteSpace(docType)
+                ? docType.Trim().ToUpperInvariant()
+                : (trimmedSapKey.StartsWith("19:") ? "AP" : "AR");
 
             if (string.IsNullOrWhiteSpace(trimmedSapKey) && string.IsNullOrWhiteSpace(trimmedInstId) && string.IsNullOrWhiteSpace(trimmedTransId))
             {
@@ -1756,8 +1761,12 @@ namespace HangfireTemplate.Services
                     string liveSchema = TryReadHanaCurrentSchema(conn);
                     using (IDisposable hanaDbScope = !string.IsNullOrWhiteSpace(liveSchema) ? TenXLogger.BeginDatabaseScope(liveSchema) : null)
                     {
-                        string query = @"SELECT ""U_SAPID"", ""U_InstId"", ""U_TransID"" FROM ""@TNX_INV_HDR"" 
-                                         WHERE UPPER(TRIM(""U_TYPE"")) = 'AR'
+                        string typeFilter = string.Equals(targetDocType, "AP", StringComparison.OrdinalIgnoreCase)
+                            ? @"UPPER(TRIM(""U_TYPE"")) = 'AP'"
+                            : @"UPPER(TRIM(""U_TYPE"")) = 'AR'";
+
+                        string query = $@"SELECT ""U_SAPID"", ""U_InstId"", ""U_TransID"" FROM ""@TNX_INV_HDR"" 
+                                         WHERE {typeFilter}
                                            AND (UPPER(TRIM(""U_SAPID"")) = UPPER(?) 
                                                 OR UPPER(TRIM(""U_InstId"")) = UPPER(?) 
                                                 OR UPPER(TRIM(""U_TransID"")) = UPPER(?))
@@ -2439,18 +2448,21 @@ namespace HangfireTemplate.Services
                 }
             }
 
-            // 3. SBDH DocumentIdentification Type / Standard
+            // 3. SBDH DocumentIdentification Type / Standard / InstanceIdentifier
             string sbdhType = sbdhHeader?.Element(sbdhNs + "DocumentIdentification")?.Element(sbdhNs + "Type")?.Value;
             if (!string.IsNullOrWhiteSpace(sbdhType))
             {
-                if (sbdhType.IndexOf("CreditNote", StringComparison.OrdinalIgnoreCase) >= 0)
+                if (sbdhType.IndexOf("CreditNote", StringComparison.OrdinalIgnoreCase) >= 0
+                    || string.Equals(sbdhType.Trim(), "ARCRN", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(sbdhType.Trim(), "ARCAN", StringComparison.OrdinalIgnoreCase))
                 {
-                    detectionMethod = "SBDH DocumentIdentification/Type (CreditNote)";
+                    detectionMethod = $"SBDH DocumentIdentification/Type ({sbdhType.Trim()})";
                     return DocumentKind.CreditNote;
                 }
-                if (sbdhType.IndexOf("Invoice", StringComparison.OrdinalIgnoreCase) >= 0)
+                if (sbdhType.IndexOf("Invoice", StringComparison.OrdinalIgnoreCase) >= 0
+                    || string.Equals(sbdhType.Trim(), "ARINV", StringComparison.OrdinalIgnoreCase))
                 {
-                    detectionMethod = "SBDH DocumentIdentification/Type (Invoice)";
+                    detectionMethod = $"SBDH DocumentIdentification/Type ({sbdhType.Trim()})";
                     return DocumentKind.Invoice;
                 }
             }
@@ -2461,6 +2473,20 @@ namespace HangfireTemplate.Services
             {
                 detectionMethod = "SBDH DocumentIdentification/Standard (CreditNote)";
                 return DocumentKind.CreditNote;
+            }
+
+            string instId = sbdhHeader?.Element(sbdhNs + "DocumentIdentification")?.Element(sbdhNs + "InstanceIdentifier")?.Value;
+            if (!string.IsNullOrWhiteSpace(instId))
+            {
+                string code = ExtractDocTypeCode(instId);
+                if (string.Equals(code, "ARCRN", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(code, "ARCAN", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(code, "APCRN", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(code, "CRN", StringComparison.OrdinalIgnoreCase))
+                {
+                    detectionMethod = $"SBDH InstanceIdentifier ({code})";
+                    return DocumentKind.CreditNote;
+                }
             }
 
             detectionMethod = "default (Invoice)";
@@ -2655,6 +2681,14 @@ namespace HangfireTemplate.Services
                      ?? root;
 
             string invType = docEl?.Element(cbcNs + "CreditNoteTypeCode")?.Value;
+            if (string.IsNullOrWhiteSpace(invType))
+            {
+                invType = docEl?.Element(cbcNs + "InvoiceTypeCode")?.Value;
+            }
+            if (string.IsNullOrWhiteSpace(invType))
+            {
+                invType = "381";
+            }
             var lines = docEl != null ? docEl.Elements(cacNs + "CreditNoteLine").ToList() : new List<XElement>();
             bool usedLineFallback = false;
             if (lines.Count == 0 && docEl != null)
@@ -3680,7 +3714,7 @@ namespace HangfireTemplate.Services
             string setting = ConfigurationManager.AppSettings["TaxillaAllowedDocTypes"];
             if (string.IsNullOrWhiteSpace(setting))
             {
-                setting = "ARINV,ARCRN";
+                setting = "ARINV,ARCRN,ARCAN,APINV,APCRN,INV,CRN";
             }
             var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var p in setting.Split(new[] { ',', ';', '|' }, StringSplitOptions.RemoveEmptyEntries))
@@ -3695,6 +3729,11 @@ namespace HangfireTemplate.Services
             {
                 set.Add("ARINV");
                 set.Add("ARCRN");
+                set.Add("ARCAN");
+                set.Add("APINV");
+                set.Add("APCRN");
+                set.Add("INV");
+                set.Add("CRN");
             }
             return set;
         }

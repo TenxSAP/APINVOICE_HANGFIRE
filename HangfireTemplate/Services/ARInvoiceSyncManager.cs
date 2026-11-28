@@ -279,8 +279,10 @@ namespace HangfireTemplate.Services
             ref int exhausted,
             Action<ArPendingDoc, string, string> flagUpdateOverride = null)
         {
+            bool isApCreditMemo = string.Equals(doc.TableName, "ORPC", StringComparison.OrdinalIgnoreCase) || doc.ObjType == "19";
+            string docTypeCode = isApCreditMemo ? "AP" : "AR";
             string sapKey = $"{doc.ObjType}:{doc.DocEntry}";
-            string retryKey = $"AR:{doc.ObjType}:{doc.DocEntry}";
+            string retryKey = $"{docTypeCode}:{doc.ObjType}:{doc.DocEntry}";
             string docRef = $"{doc.TableName}#{doc.DocNum} (Entry {doc.DocEntry})";
             var docSw = System.Diagnostics.Stopwatch.StartNew();
 
@@ -320,7 +322,7 @@ namespace HangfireTemplate.Services
                     doc.XmlContent,
                     fallbackTransId,
                     "SUCCESS",
-                    "AR",
+                    docTypeCode,
                     config.ChildCollection,
                     0,
                     config.SetProcStatus,
@@ -468,6 +470,20 @@ namespace HangfireTemplate.Services
 
         internal static string GetPendingDocsSql(string tableName)
         {
+            if (string.Equals(tableName, "ORPC", StringComparison.OrdinalIgnoreCase))
+            {
+                return @"
+                SELECT ""DocEntry"", ""DocNum"", ""DocDate"", ""ObjType"", IFNULL(""U_STATUS1"", IFNULL(""U_STATUS"", '')) AS ""STATUS1"", ""U_XML""
+                FROM ""ORPC""
+                WHERE (""U_XML"" IS NOT NULL AND LENGTH(""U_XML"") > 0)
+                  AND IFNULL(""U_ARSYNC"", 'N') IN ('N', 'F')
+                  AND IFNULL(""CANCELED"", 'N') = 'N'
+                  AND (UPPER(IFNULL(""U_STATUS1"", '')) = 'SUCCESS' OR UPPER(IFNULL(""U_STATUS"", '')) = 'SUCCESS')
+                  AND ""DocDate"" >= ?
+                ORDER BY ""DocEntry"" ASC
+                LIMIT ?";
+            }
+
             if (string.Equals(tableName, "ORIN", StringComparison.OrdinalIgnoreCase))
             {
                 return @"
@@ -530,6 +546,19 @@ namespace HangfireTemplate.Services
                 if (list.Count < safeLimit)
                 {
                     ReadDocsFromTable(conn, orinSql, "ORIN", "14", fromDate, safeLimit - list.Count, list);
+                }
+                if (list.Count < safeLimit)
+                {
+                    try
+                    {
+                        string orpcSql = GetPendingDocsSql("ORPC");
+                        ReadDocsFromTable(conn, orpcSql, "ORPC", "19", fromDate, safeLimit - list.Count, list);
+                    }
+                    catch (Exception ex)
+                    {
+                        TenXLogger.Warn("ARSync", runId, "-", "-", "ORPC_FETCH_WARN",
+                            $"Could not read pending ORPC documents: {HanaConnectionFactory.Mask(ex.Message)}. Proceeding with OINV and ORIN.");
+                    }
                 }
             }
 
@@ -752,9 +781,19 @@ namespace HangfireTemplate.Services
         private bool TryPatchServiceLayerDocFlag(ArPendingDoc doc, string syncStatus, string message, CookieContainer cookieContainer, TaxillaConfig config, string runId)
         {
             string serviceLayerUrl = TaxillaSyncManager.NormalizeServiceLayerBaseUrl(config.ServiceLayerUrl);
-            string entityEndpoint = string.Equals(doc.TableName, "ORIN", StringComparison.OrdinalIgnoreCase)
-                ? $"CreditNotes({doc.DocEntry})"
-                : $"Invoices({doc.DocEntry})";
+            string entityEndpoint;
+            if (string.Equals(doc.TableName, "ORPC", StringComparison.OrdinalIgnoreCase) || doc.ObjType == "19")
+            {
+                entityEndpoint = $"PurchaseCreditNotes({doc.DocEntry})";
+            }
+            else if (string.Equals(doc.TableName, "ORIN", StringComparison.OrdinalIgnoreCase) || doc.ObjType == "14")
+            {
+                entityEndpoint = $"CreditNotes({doc.DocEntry})";
+            }
+            else
+            {
+                entityEndpoint = $"Invoices({doc.DocEntry})";
+            }
             string patchUrl = serviceLayerUrl + entityEndpoint;
 
             var patchReq = (HttpWebRequest)WebRequest.Create(patchUrl);
@@ -801,9 +840,19 @@ namespace HangfireTemplate.Services
                     {
                         TenantGuard.ValidateHanaConnection(_tenant, conn);
                     }
-                    string updateSql = string.Equals(doc.TableName, "ORIN", StringComparison.OrdinalIgnoreCase)
-                        ? @"UPDATE ""ORIN"" SET ""U_ARSYNC"" = ?, ""U_ARSYNCDT"" = CURRENT_DATE, ""U_ARSYNCMSG"" = ? WHERE ""DocEntry"" = ?"
-                        : @"UPDATE ""OINV"" SET ""U_ARSYNC"" = ?, ""U_ARSYNCDT"" = CURRENT_DATE, ""U_ARSYNCMSG"" = ? WHERE ""DocEntry"" = ?";
+                    string updateSql;
+                    if (string.Equals(doc.TableName, "ORPC", StringComparison.OrdinalIgnoreCase) || doc.ObjType == "19")
+                    {
+                        updateSql = @"UPDATE ""ORPC"" SET ""U_ARSYNC"" = ?, ""U_ARSYNCDT"" = CURRENT_DATE, ""U_ARSYNCMSG"" = ? WHERE ""DocEntry"" = ?";
+                    }
+                    else if (string.Equals(doc.TableName, "ORIN", StringComparison.OrdinalIgnoreCase))
+                    {
+                        updateSql = @"UPDATE ""ORIN"" SET ""U_ARSYNC"" = ?, ""U_ARSYNCDT"" = CURRENT_DATE, ""U_ARSYNCMSG"" = ? WHERE ""DocEntry"" = ?";
+                    }
+                    else
+                    {
+                        updateSql = @"UPDATE ""OINV"" SET ""U_ARSYNC"" = ?, ""U_ARSYNCDT"" = CURRENT_DATE, ""U_ARSYNCMSG"" = ? WHERE ""DocEntry"" = ?";
+                    }
 
                     using (var cmd = conn.CreateCommand())
                     {

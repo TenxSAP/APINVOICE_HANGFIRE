@@ -180,6 +180,17 @@ namespace HangfireTemplate.Services
                             return false;
                         }
                     }
+
+                    using (var cmd = connection.CreateCommand())
+                    {
+                        cmd.CommandText = "SELECT COUNT(*) FROM CUFD WHERE \"TableID\" = 'ORPC' AND \"AliasID\" IN ('ARSYNC', 'ARSYNCDT', 'ARSYNCMSG')";
+                        int countOrpc = Convert.ToInt32(cmd.ExecuteScalar());
+                        if (countOrpc < 3)
+                        {
+                            TenXLogger.Warn("TenantGuard", "-", "-", "-", "TENANT_ORPC_UDF_MISSING",
+                                $"Tenant '{tenant.Id}': ORPC missing AR UDFs (expected 3, found {countOrpc}). AP Credit Memos from ORPC will be skipped until UDFs are created.");
+                        }
+                    }
                 }
 
                 return true;
