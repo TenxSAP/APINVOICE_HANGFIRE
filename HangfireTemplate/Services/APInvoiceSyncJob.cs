@@ -489,5 +489,111 @@ namespace HangfireTemplate.Services
             }
             return sb.ToString();
         }
+
+        #region TronStride and Single Document Jobs
+
+        [DisableConcurrentExecution(timeoutInSeconds: 1800)]
+        [AutomaticRetry(Attempts = 0)]
+        public void SyncAllIncomingDocuments(int? docEntry)
+        {
+            if (!docEntry.HasValue || docEntry.Value <= 0)
+            {
+                SyncAllIncomingDocuments();
+                return;
+            }
+
+            try
+            {
+                string routing = TronStrideSyncManager.GetRoutingType(docEntry.Value);
+                if (routing == "1")
+                {
+                    var tronManager = new TronStrideSyncManager();
+                    string res = tronManager.SyncSingleDocument(docEntry.Value);
+                    AppendJobLog(res);
+                }
+                else
+                {
+                    IReadOnlyList<TenantContext> tenants = _tenantsProvider();
+                    var primaryTenant = tenants?.FirstOrDefault(t => t.Enabled && t.IsReady) ?? tenants?.FirstOrDefault();
+                    if (primaryTenant != null)
+                    {
+                        var service = _serviceFactory(primaryTenant);
+                        string res = service.SyncAllIncomingDocuments(docEntry);
+                        AppendJobLog(res);
+                    }
+                    else
+                    {
+                        AppendJobLog($"[WARNING] No active tenant found to execute Taxilla sync for DocEntry {docEntry.Value}.");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                AppendJobLog($"[HANGFIRE ERROR] Single document sync failed for DocEntry {docEntry}: {ex.Message}");
+            }
+        }
+
+        [DisableConcurrentExecution(timeoutInSeconds: 1800)]
+        [AutomaticRetry(Attempts = 0)]
+        public void SyncTronStrideAPInvoices(string startDate = null, string endDate = null)
+        {
+            try
+            {
+                var tronManager = new TronStrideSyncManager();
+                string result = tronManager.SyncAPInvoices(startDate, endDate);
+                AppendJobLog(result);
+            }
+            catch (Exception ex)
+            {
+                AppendJobLog($"[HANGFIRE ERROR] TronStride AP Invoice Sync failed: {ex.Message}");
+            }
+        }
+
+        [DisableConcurrentExecution(timeoutInSeconds: 1800)]
+        [AutomaticRetry(Attempts = 0)]
+        public void SyncTronStrideAPCreditMemos(string startDate = null, string endDate = null)
+        {
+            try
+            {
+                var tronManager = new TronStrideSyncManager();
+                string result = tronManager.SyncAPCreditMemos(startDate, endDate);
+                AppendJobLog(result);
+            }
+            catch (Exception ex)
+            {
+                AppendJobLog($"[HANGFIRE ERROR] TronStride AP Credit Memo Sync failed: {ex.Message}");
+            }
+        }
+
+        [DisableConcurrentExecution(timeoutInSeconds: 1800)]
+        [AutomaticRetry(Attempts = 0)]
+        public void SyncTronStrideARInvoices(string startDate = null, string endDate = null)
+        {
+            try
+            {
+                var tronManager = new TronStrideSyncManager();
+                string result = tronManager.SyncARInvoices(startDate, endDate);
+                AppendJobLog(result);
+            }
+            catch (Exception ex)
+            {
+                AppendJobLog($"[HANGFIRE ERROR] TronStride AR Invoices Sync failed: {ex.Message}");
+            }
+        }
+
+        private static void AppendJobLog(string message)
+        {
+            try
+            {
+                string baseDir = HostingEnvironment.MapPath("~/App_Data") ?? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "App_Data");
+                if (!Directory.Exists(baseDir)) Directory.CreateDirectory(baseDir);
+                string path = Path.Combine(baseDir, "APInvoiceSyncLogs.txt");
+                string entry = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {message}{Environment.NewLine}";
+                File.AppendAllText(path, entry);
+            }
+            catch { }
+        }
+
+        #endregion
     }
 }

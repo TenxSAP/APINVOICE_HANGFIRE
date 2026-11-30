@@ -143,5 +143,45 @@ namespace HangfireTemplate.Config
             get => (bool)this["setProcStatus"];
             set => this["setProcStatus"] = value;
         }
+
+        [ConfigurationProperty("provider", IsRequired = false, DefaultValue = null)]
+        public string Provider
+        {
+            get => (string)this["provider"];
+            set => this["provider"] = value;
+        }
+
+        [ConfigurationProperty("routingType", IsRequired = false, DefaultValue = null)]
+        public string RoutingType
+        {
+            get => (string)this["routingType"];
+            set => this["routingType"] = value;
+        }
+
+        [ConfigurationProperty("tronStrideCompanyId", IsRequired = false, DefaultValue = null)]
+        public string TronStrideCompanyId
+        {
+            get => (string)this["tronStrideCompanyId"];
+            set => this["tronStrideCompanyId"] = value;
+        }
+
+        [ConfigurationProperty("tronStrideBaseUrl", IsRequired = false, DefaultValue = null)]
+        public string TronStrideBaseUrl
+        {
+            get => (string)this["tronStrideBaseUrl"];
+            set => this["tronStrideBaseUrl"] = value;
+        }
+
+        [ConfigurationProperty("tronStrideApiKey", IsRequired = false, DefaultValue = null)]
+        public string TronStrideApiKey
+        {
+            get => (string)this["tronStrideApiKey"];
+            set => this["tronStrideApiKey"] = value;
+        }
+
+        protected override bool OnDeserializeUnrecognizedAttribute(string name, string value)
+        {
+            return true;
+        }
     }
 }

@@ -35,6 +35,13 @@ namespace HangfireTemplate.Services
         [Hangfire.DisableConcurrentExecution(timeoutInSeconds: 1800)]
         public string SyncAllIncomingDocuments(System.Threading.CancellationToken cancellationToken)
         {
+            string routing = GetRoutingType(null);
+            if (routing == "1")
+            {
+                var tronManager = new TronStrideSyncManager();
+                return tronManager.SyncAllIncomingDocuments();
+            }
+
             var sb = new StringBuilder();
             string timestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
             string startDate = DateTime.Today.AddDays(-7).ToString("yyyy-MM-dd");
@@ -58,6 +65,43 @@ namespace HangfireTemplate.Services
             }
 
             return sb.ToString().TrimEnd();
+        }
+
+        public string SyncAllIncomingDocuments(int? docEntry)
+        {
+            if (docEntry.HasValue && docEntry.Value > 0)
+            {
+                string routing = GetRoutingType(docEntry.Value);
+                if (routing == "1")
+                {
+                    var tronManager = new TronStrideSyncManager();
+                    return tronManager.SyncAllIncomingDocuments(docEntry.Value);
+                }
+            }
+            return SyncAllIncomingDocuments();
+        }
+
+        public string SyncTronStrideAPInvoices(string startDate = null, string endDate = null)
+        {
+            var tronManager = new TronStrideSyncManager();
+            return tronManager.SyncAPInvoices(startDate, endDate);
+        }
+
+        public string SyncTronStrideAPCreditMemos(string startDate = null, string endDate = null)
+        {
+            var tronManager = new TronStrideSyncManager();
+            return tronManager.SyncAPCreditMemos(startDate, endDate);
+        }
+
+        public string SyncTronStrideARInvoices(string startDate = null, string endDate = null)
+        {
+            var tronManager = new TronStrideSyncManager();
+            return tronManager.SyncARInvoices(startDate, endDate);
+        }
+
+        public string GetRoutingType(int? docEntry = null)
+        {
+            return TronStrideSyncManager.GetRoutingType(docEntry);
         }
 
         public string Post_UAE_Peppol_Invoice(int docEntry)

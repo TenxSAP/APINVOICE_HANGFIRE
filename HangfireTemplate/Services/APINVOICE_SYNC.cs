@@ -847,8 +847,63 @@ namespace HangfireTemplate.Services
         }
 
         [Hangfire.DisableConcurrentExecution(timeoutInSeconds: 1800)]
+        public string SyncAllIncomingDocuments(int? docEntry)
+        {
+            string routing = GetRoutingType(docEntry);
+            if (routing == "1")
+            {
+                var tronManager = new TronStrideSyncManager();
+                return tronManager.SyncAllIncomingDocuments(docEntry);
+            }
+            return SyncAllIncomingDocuments();
+        }
+
+        public string SyncTronStrideAPInvoices(string startDate = null, string endDate = null)
+        {
+            var tronManager = new TronStrideSyncManager();
+            return tronManager.SyncAPInvoices(startDate, endDate);
+        }
+
+        public string SyncTronStrideAPCreditMemos(string startDate = null, string endDate = null)
+        {
+            var tronManager = new TronStrideSyncManager();
+            return tronManager.SyncAPCreditMemos(startDate, endDate);
+        }
+
+        public string SyncTronStrideARInvoices(string startDate = null, string endDate = null)
+        {
+            var tronManager = new TronStrideSyncManager();
+            return tronManager.SyncARInvoices(startDate, endDate);
+        }
+
+        public string GetRoutingType(int? docEntry = null)
+        {
+            if (_tenant != null)
+            {
+                var prev = TenantContext.Current;
+                try
+                {
+                    TenantContext.Current = _tenant;
+                    return TronStrideSyncManager.GetRoutingType(docEntry);
+                }
+                finally
+                {
+                    TenantContext.Current = prev;
+                }
+            }
+            return TronStrideSyncManager.GetRoutingType(docEntry);
+        }
+
+        [Hangfire.DisableConcurrentExecution(timeoutInSeconds: 1800)]
         public string SyncAllIncomingDocuments(CancellationToken cancellationToken)
         {
+            string routing = GetRoutingType(null);
+            if (routing == "1")
+            {
+                var tronManager = new TronStrideSyncManager();
+                return tronManager.SyncAllIncomingDocuments();
+            }
+
             int lookbackDays = _tenant != null && _tenant.LookbackDays > 0 ? _tenant.LookbackDays : GetConfigInt("TaxillaSyncLookbackDays", 30);
             string startDate = DateTime.Today.AddDays(-lookbackDays).ToString("yyyy-MM-dd");
             string endDate = DateTime.Today.ToString("yyyy-MM-dd");
@@ -864,6 +919,13 @@ namespace HangfireTemplate.Services
         [Hangfire.DisableConcurrentExecution(timeoutInSeconds: 1800)]
         public string SyncAllIncomingDocuments(string startDate, string endDate, CancellationToken cancellationToken)
         {
+            string routing = GetRoutingType(null);
+            if (routing == "1")
+            {
+                var tronManager = new TronStrideSyncManager();
+                return tronManager.SyncAllIncomingDocuments(startDate, endDate);
+            }
+
             LastException = null;
             LastFailureStage = null;
             _lastAuthException = null;

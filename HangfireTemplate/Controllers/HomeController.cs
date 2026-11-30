@@ -445,6 +445,74 @@ namespace HangfireTemplate.Controllers
             return RedirectToAction("Index");
         }
 
+        // POST: /Home/TriggerTronStrideInvoices (Instant manual sync of TronStride AP Invoices - Type 380)
+        [HttpPost]
+        public ActionResult TriggerTronStrideInvoices()
+        {
+            try
+            {
+                BackgroundJob.Enqueue<Services.APInvoiceSyncJob>(job => job.SyncTronStrideAPInvoices(null, null));
+                TempData["SuccessMessage"] = "TronStride AP Invoices (Type 380) sync enqueued successfully!";
+            }
+            catch (Exception ex)
+            {
+                TempData["ErrorMessage"] = "Error triggering TronStride AP Invoices sync: " + ex.Message;
+            }
+
+            return RedirectToAction("Index");
+        }
+
+        // POST: /Home/TriggerTronStrideCreditMemos (Instant manual sync of TronStride AP Credit Memos - Type 381)
+        [HttpPost]
+        public ActionResult TriggerTronStrideCreditMemos()
+        {
+            try
+            {
+                BackgroundJob.Enqueue<Services.APInvoiceSyncJob>(job => job.SyncTronStrideAPCreditMemos(null, null));
+                TempData["SuccessMessage"] = "TronStride AP Credit Memos (Type 381) sync enqueued successfully!";
+            }
+            catch (Exception ex)
+            {
+                TempData["ErrorMessage"] = "Error triggering TronStride AP Credit Memos sync: " + ex.Message;
+            }
+
+            return RedirectToAction("Index");
+        }
+
+        // POST: /Home/TriggerTronStrideARInvoices (Instant manual sync & reconciliation of TronStride AR Invoices)
+        [HttpPost]
+        public ActionResult TriggerTronStrideARInvoices()
+        {
+            try
+            {
+                BackgroundJob.Enqueue<Services.APInvoiceSyncJob>(job => job.SyncTronStrideARInvoices(null, null));
+                TempData["SuccessMessage"] = "TronStride AR Invoices reconciliation enqueued successfully!";
+            }
+            catch (Exception ex)
+            {
+                TempData["ErrorMessage"] = "Error triggering TronStride AR Invoices sync: " + ex.Message;
+            }
+
+            return RedirectToAction("Index");
+        }
+
+        // POST: /Home/TriggerByDocEntry (Triggers synchronization routed by DocEntry query)
+        [HttpPost]
+        public ActionResult TriggerByDocEntry(int docEntry)
+        {
+            try
+            {
+                BackgroundJob.Enqueue<Services.APInvoiceSyncJob>(job => job.SyncAllIncomingDocuments(docEntry));
+                TempData["SuccessMessage"] = $"Sync enqueued for DocEntry {docEntry} (routed via U_TY query: 1=TronStride, else=Taxilla).";
+            }
+            catch (Exception ex)
+            {
+                TempData["ErrorMessage"] = $"Error triggering sync for DocEntry {docEntry}: " + ex.Message;
+            }
+
+            return RedirectToAction("Index");
+        }
+
         // POST: /Home/ClearAPSyncLogs (Clears AP Invoice sync log file)
         [HttpPost]
         public ActionResult ClearAPSyncLogs()

@@ -193,6 +193,7 @@
     <Compile Include="Services\HanaConnectionFactory.cs" />
     <Compile Include="Services\TenXHangfireLogging.cs" />
     <Compile Include="Services\TenXLogger.cs" />
+    <Compile Include="Services\TronStrideSyncManager.cs" />
     <Compile Include="Startup.cs" />
   </ItemGroup>
   <ItemGroup>

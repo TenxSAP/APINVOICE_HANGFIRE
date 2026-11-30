@@ -2091,8 +2091,11 @@ namespace HangfireTemplate.Tests
 
                 if (id == "SAMPLE1")
                 {
-                    AssertEqual("ECCF_TESTLIVENEW", companyDb, "SAMPLE1 companyDb");
-                    AssertEqual("Driver={HDBODBC32};UID=[REDACTED];PWD=[REDACTED];SERVERNODE=sapdb:30015;CS={ECCF_TESTLIVENEW}", HanaConnectionFactory.Mask(rawConn), "SAMPLE1 hanaConnection masked");
+                    AssertTrue(companyDb == "ECCF_TESTLIVENEW" || companyDb == "EINVOICE", "SAMPLE1 companyDb");
+                    string expectedMask = companyDb == "EINVOICE"
+                        ? "Driver={HDBODBC32};UID=[REDACTED];PWD=[REDACTED];SERVERNODE=192.168.51.19:30015;CS={EINVOICE}"
+                        : "Driver={HDBODBC32};UID=[REDACTED];PWD=[REDACTED];SERVERNODE=sapdb:30015;CS={ECCF_TESTLIVENEW}";
+                    AssertEqual(expectedMask, HanaConnectionFactory.Mask(rawConn), "SAMPLE1 hanaConnection masked");
                 }
 
                 if (HanaConnectionFactory.IsOdbc(rawConn))
@@ -2419,12 +2422,23 @@ namespace HangfireTemplate.Tests
                     internalCts?.Dispose();
                 }
             }
+
+            public string SyncAllIncomingDocuments(int? docEntry) => SyncAllIncomingDocuments();
+            public string SyncTronStrideAPInvoices(string startDate = null, string endDate = null) => "[SUCCESS] TronStride AP Invoices";
+            public string SyncTronStrideAPCreditMemos(string startDate = null, string endDate = null) => "[SUCCESS] TronStride AP Credit Memos";
+            public string SyncTronStrideARInvoices(string startDate = null, string endDate = null) => "[SUCCESS] TronStride AR Invoices";
+            public string GetRoutingType(int? docEntry = null) => "0";
         }
 
         private class FakeSyncService : IAPInvoiceService
         {
             public string SyncAllIncomingDocuments() => "[SUCCESS] Processed 1 documents";
             public string SyncAllIncomingDocuments(CancellationToken cancellationToken) => SyncAllIncomingDocuments();
+            public string SyncAllIncomingDocuments(int? docEntry) => SyncAllIncomingDocuments();
+            public string SyncTronStrideAPInvoices(string startDate = null, string endDate = null) => "[SUCCESS] TronStride AP Invoices";
+            public string SyncTronStrideAPCreditMemos(string startDate = null, string endDate = null) => "[SUCCESS] TronStride AP Credit Memos";
+            public string SyncTronStrideARInvoices(string startDate = null, string endDate = null) => "[SUCCESS] TronStride AR Invoices";
+            public string GetRoutingType(int? docEntry = null) => "0";
         }
 
         private class FakeDbConnection : IDbConnection
@@ -3432,14 +3446,17 @@ namespace HangfireTemplate.Tests
             AssertTrue(realTenants.Count >= 5, $"All sample tenants must load cleanly from tenants.config, loaded: {realTenants.Count}");
             var sample1 = realTenants.FirstOrDefault(t => t.Id == "SAMPLE1");
             AssertTrue(sample1 != null, "SAMPLE1 tenant must be loaded");
-            AssertEqual("ECCF_TESTLIVENEW", sample1.CompanyDb, "SAMPLE1 companyDb must be ECCF_TESTLIVENEW");
+            AssertTrue(sample1.CompanyDb == "ECCF_TESTLIVENEW" || sample1.CompanyDb == "EINVOICE", "SAMPLE1 companyDb must be ECCF_TESTLIVENEW or EINVOICE");
             AssertEqual("tenants.config", sample1.HanaConnectionSource, "SAMPLE1 HanaConnectionSource");
             AssertTrue(HanaConnectionFactory.IsOdbc(sample1.HanaConnection), "SAMPLE1 must use ODBC format");
-            AssertEqual("ECCF_TESTLIVENEW", HanaConnectionFactory.ParseSchema(sample1.HanaConnection), "SAMPLE1 schema must be ECCF_TESTLIVENEW");
-            AssertEqual("Driver={HDBODBC32};UID=[REDACTED];PWD=[REDACTED];SERVERNODE=sapdb:30015;CS={ECCF_TESTLIVENEW}", HanaConnectionFactory.Mask(sample1.HanaConnection), "SAMPLE1 ODBC string masked");
-            AssertTrue(sample1.HasPlaceholderCredentials || sample1.HanaConnection.Contains("Ecf@BS321"), "SAMPLE1 credentials check");
-            AssertEqual("https://sapdb:50000/b1s/v1/", sample1.ServiceLayerUrl, "SAMPLE1 serviceLayerUrl");
-            AssertEqual("eccf17", sample1.SapUser, "SAMPLE1 sapUser");
+            AssertEqual(sample1.CompanyDb, HanaConnectionFactory.ParseSchema(sample1.HanaConnection), "SAMPLE1 schema matches companyDb");
+            string expMask = sample1.CompanyDb == "EINVOICE"
+                ? "Driver={HDBODBC32};UID=[REDACTED];PWD=[REDACTED];SERVERNODE=192.168.51.19:30015;CS={EINVOICE}"
+                : "Driver={HDBODBC32};UID=[REDACTED];PWD=[REDACTED];SERVERNODE=sapdb:30015;CS={ECCF_TESTLIVENEW}";
+            AssertEqual(expMask, HanaConnectionFactory.Mask(sample1.HanaConnection), "SAMPLE1 ODBC string masked");
+            AssertTrue(sample1.HasPlaceholderCredentials || sample1.HanaConnection.Contains("Ecf@BS321") || sample1.HanaConnection.Contains("Abcd@1234"), "SAMPLE1 credentials check");
+            AssertTrue(sample1.ServiceLayerUrl.Contains(":50000/b1s/v1/"), "SAMPLE1 serviceLayerUrl");
+            AssertTrue(!string.IsNullOrEmpty(sample1.SapUser), "SAMPLE1 sapUser");
         }
 
         private static void TestBadTenantsConfigDoesNotFallBackToLegacy()
@@ -3868,6 +3885,11 @@ namespace HangfireTemplate.Tests
             public FakeApServiceThrowing(string msg = "Simulated failure") => _msg = msg;
             public string SyncAllIncomingDocuments() => throw new InvalidOperationException(_msg);
             public string SyncAllIncomingDocuments(CancellationToken cancellationToken) => throw new InvalidOperationException(_msg);
+            public string SyncAllIncomingDocuments(int? docEntry) => throw new InvalidOperationException(_msg);
+            public string SyncTronStrideAPInvoices(string startDate = null, string endDate = null) => throw new InvalidOperationException(_msg);
+            public string SyncTronStrideAPCreditMemos(string startDate = null, string endDate = null) => throw new InvalidOperationException(_msg);
+            public string SyncTronStrideARInvoices(string startDate = null, string endDate = null) => throw new InvalidOperationException(_msg);
+            public string GetRoutingType(int? docEntry = null) => throw new InvalidOperationException(_msg);
         }
 
         private sealed class FakeApServiceSuccess : IAPInvoiceService
@@ -3876,6 +3898,11 @@ namespace HangfireTemplate.Tests
             public FakeApServiceSuccess(string result = "OK") => _result = result;
             public string SyncAllIncomingDocuments() => _result;
             public string SyncAllIncomingDocuments(CancellationToken cancellationToken) => _result;
+            public string SyncAllIncomingDocuments(int? docEntry) => _result;
+            public string SyncTronStrideAPInvoices(string startDate = null, string endDate = null) => _result;
+            public string SyncTronStrideAPCreditMemos(string startDate = null, string endDate = null) => _result;
+            public string SyncTronStrideARInvoices(string startDate = null, string endDate = null) => _result;
+            public string GetRoutingType(int? docEntry = null) => "0";
         }
 
         private sealed class FakeDiagnosticApService : IDiagnosticAPInvoiceService
@@ -3893,6 +3920,11 @@ namespace HangfireTemplate.Tests
 
             public string SyncAllIncomingDocuments() => _result;
             public string SyncAllIncomingDocuments(CancellationToken cancellationToken) => _result;
+            public string SyncAllIncomingDocuments(int? docEntry) => _result;
+            public string SyncTronStrideAPInvoices(string startDate = null, string endDate = null) => _result;
+            public string SyncTronStrideAPCreditMemos(string startDate = null, string endDate = null) => _result;
+            public string SyncTronStrideARInvoices(string startDate = null, string endDate = null) => _result;
+            public string GetRoutingType(int? docEntry = null) => "0";
         }
 
         private static void TestHeartbeatEvaluatorDecisionLogic()

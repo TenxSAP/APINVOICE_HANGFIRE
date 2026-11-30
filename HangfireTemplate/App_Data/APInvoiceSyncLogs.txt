@@ -1,5 +1,5 @@
-[2026-11-20 00:54:10] [TENANT_ROSTER] Configured Tenants (20):
-  - [SAMPLE1] (DB: ECCF_TESTLIVENEW) Enabled=True, Inbound AP=AP, Outbound AR=True
+[2026-11-30 15:29:20] [TENANT_ROSTER] Configured Tenants (20):
+  - [SAMPLE1] (DB: EINVOICE) Enabled=True, Inbound AP=AP, Outbound AR=True
   - [SAMPLE2] (DB: SAMPLE_DB2) Enabled=False, Inbound AP=AP, Outbound AR=False
   - [SAMPLE3] (DB: SAMPLE_DB3) Enabled=False, Inbound AP=AP, Outbound AR=False
   - [SAMPLE4] (DB: SAMPLE_DB4) Enabled=False, Inbound AP=AP, Outbound AR=False
@@ -19,8 +19,8 @@
   - [SAMPLE18] (DB: SAMPLE_DB18) Enabled=False, Inbound AP=AP, Outbound AR=False
   - [SAMPLE19] (DB: SAMPLE_DB19) Enabled=False, Inbound AP=AR, Outbound AR=False
   - [SAMPLE20] (DB: SAMPLE_DB20) Enabled=False, Inbound AP=AP, Outbound AR=False
-[2026-11-20 15:13:25] [TENANT_ROSTER] Configured Tenants (20):
-  - [SAMPLE1] (DB: ECCF_TESTLIVENEW) Enabled=True, Inbound AP=AP, Outbound AR=True
+[2026-11-30 15:37:42] [TENANT_ROSTER] Configured Tenants (20):
+  - [SAMPLE1] (DB: EINVOICE) Enabled=True, Inbound AP=AP, Outbound AR=True
   - [SAMPLE2] (DB: SAMPLE_DB2) Enabled=False, Inbound AP=AP, Outbound AR=False
   - [SAMPLE3] (DB: SAMPLE_DB3) Enabled=False, Inbound AP=AP, Outbound AR=False
   - [SAMPLE4] (DB: SAMPLE_DB4) Enabled=False, Inbound AP=AP, Outbound AR=False
@@ -40,8 +40,8 @@
   - [SAMPLE18] (DB: SAMPLE_DB18) Enabled=False, Inbound AP=AP, Outbound AR=False
   - [SAMPLE19] (DB: SAMPLE_DB19) Enabled=False, Inbound AP=AR, Outbound AR=False
   - [SAMPLE20] (DB: SAMPLE_DB20) Enabled=False, Inbound AP=AP, Outbound AR=False
-[2026-11-29 00:19:36] [TENANT_ROSTER] Configured Tenants (20):
-  - [SAMPLE1] (DB: ECCF_TESTLIVENEW) Enabled=True, Inbound AP=AP, Outbound AR=True
+[2026-11-30 15:52:27] [TENANT_ROSTER] Configured Tenants (20):
+  - [SAMPLE1] (DB: EINVOICE) Enabled=True, Inbound AP=AP, Outbound AR=True
   - [SAMPLE2] (DB: SAMPLE_DB2) Enabled=False, Inbound AP=AP, Outbound AR=False
   - [SAMPLE3] (DB: SAMPLE_DB3) Enabled=False, Inbound AP=AP, Outbound AR=False
   - [SAMPLE4] (DB: SAMPLE_DB4) Enabled=False, Inbound AP=AP, Outbound AR=False
@@ -61,8 +61,8 @@
   - [SAMPLE18] (DB: SAMPLE_DB18) Enabled=False, Inbound AP=AP, Outbound AR=False
   - [SAMPLE19] (DB: SAMPLE_DB19) Enabled=False, Inbound AP=AR, Outbound AR=False
   - [SAMPLE20] (DB: SAMPLE_DB20) Enabled=False, Inbound AP=AP, Outbound AR=False
-[2026-11-29 00:22:50] [TENANT_ROSTER] Configured Tenants (20):
-  - [SAMPLE1] (DB: ECCF_TESTLIVENEW) Enabled=True, Inbound AP=AP, Outbound AR=True
+[2026-11-30 15:55:19] [TENANT_ROSTER] Configured Tenants (20):
+  - [SAMPLE1] (DB: EINVOICE) Enabled=True, Inbound AP=AP, Outbound AR=True
   - [SAMPLE2] (DB: SAMPLE_DB2) Enabled=False, Inbound AP=AP, Outbound AR=False
   - [SAMPLE3] (DB: SAMPLE_DB3) Enabled=False, Inbound AP=AP, Outbound AR=False
   - [SAMPLE4] (DB: SAMPLE_DB4) Enabled=False, Inbound AP=AP, Outbound AR=False
@@ -82,8 +82,8 @@
   - [SAMPLE18] (DB: SAMPLE_DB18) Enabled=False, Inbound AP=AP, Outbound AR=False
   - [SAMPLE19] (DB: SAMPLE_DB19) Enabled=False, Inbound AP=AR, Outbound AR=False
   - [SAMPLE20] (DB: SAMPLE_DB20) Enabled=False, Inbound AP=AP, Outbound AR=False
-[2026-11-29 00:27:02] [TENANT_ROSTER] Configured Tenants (20):
-  - [SAMPLE1] (DB: ECCF_TESTLIVENEW) Enabled=True, Inbound AP=AP, Outbound AR=True
+[2026-11-30 16:14:46] [TENANT_ROSTER] Configured Tenants (20):
+  - [SAMPLE1] (DB: EINVOICE) Enabled=True, Inbound AP=AP, Outbound AR=True
   - [SAMPLE2] (DB: SAMPLE_DB2) Enabled=False, Inbound AP=AP, Outbound AR=False
   - [SAMPLE3] (DB: SAMPLE_DB3) Enabled=False, Inbound AP=AP, Outbound AR=False
   - [SAMPLE4] (DB: SAMPLE_DB4) Enabled=False, Inbound AP=AP, Outbound AR=False
@@ -103,45 +103,284 @@
   - [SAMPLE18] (DB: SAMPLE_DB18) Enabled=False, Inbound AP=AP, Outbound AR=False
   - [SAMPLE19] (DB: SAMPLE_DB19) Enabled=False, Inbound AP=AR, Outbound AR=False
   - [SAMPLE20] (DB: SAMPLE_DB20) Enabled=False, Inbound AP=AP, Outbound AR=False
-[2026-11-29 01:13:15] [TENANT_ROSTER] Configured Tenants (20):
-  - [SAMPLE1] (DB: ECCF_TESTLIVENEW) Enabled=True, Inbound AP=AP, Outbound AR=True
-  - [SAMPLE2] (DB: SAMPLE_DB2) Enabled=False, Inbound AP=AP, Outbound AR=False
-  - [SAMPLE3] (DB: SAMPLE_DB3) Enabled=False, Inbound AP=AP, Outbound AR=False
-  - [SAMPLE4] (DB: SAMPLE_DB4) Enabled=False, Inbound AP=AP, Outbound AR=False
-  - [SAMPLE5] (DB: SAMPLE_DB5) Enabled=False, Inbound AP=AP, Outbound AR=False
-  - [SAMPLE6] (DB: SAMPLE_DB6) Enabled=False, Inbound AP=AP, Outbound AR=True
-  - [SAMPLE7] (DB: SAMPLE_DB7) Enabled=False, Inbound AP=AR, Outbound AR=False
-  - [SAMPLE8] (DB: SAMPLE_DB8) Enabled=False, Inbound AP=AP, Outbound AR=True
-  - [SAMPLE9] (DB: SAMPLE_DB9) Enabled=False, Inbound AP=AR, Outbound AR=False
-  - [SAMPLE10] (DB: SAMPLE_DB10) Enabled=False, Inbound AP=AP, Outbound AR=False
-  - [SAMPLE11] (DB: SAMPLE_DB11) Enabled=False, Inbound AP=AR, Outbound AR=False
-  - [SAMPLE12] (DB: SAMPLE_DB12) Enabled=False, Inbound AP=AP, Outbound AR=False
-  - [SAMPLE13] (DB: SAMPLE_DB13) Enabled=False, Inbound AP=AR, Outbound AR=False
-  - [SAMPLE14] (DB: SAMPLE_DB14) Enabled=False, Inbound AP=AP, Outbound AR=False
-  - [SAMPLE15] (DB: SAMPLE_DB15) Enabled=False, Inbound AP=AR, Outbound AR=False
-  - [SAMPLE16] (DB: SAMPLE_DB16) Enabled=False, Inbound AP=AP, Outbound AR=False
-  - [SAMPLE17] (DB: SAMPLE_DB17) Enabled=False, Inbound AP=AR, Outbound AR=False
-  - [SAMPLE18] (DB: SAMPLE_DB18) Enabled=False, Inbound AP=AP, Outbound AR=False
-  - [SAMPLE19] (DB: SAMPLE_DB19) Enabled=False, Inbound AP=AR, Outbound AR=False
-  - [SAMPLE20] (DB: SAMPLE_DB20) Enabled=False, Inbound AP=AP, Outbound AR=False
-[2026-11-29 12:16:24] [TENANT_ROSTER] Configured Tenants (20):
-  - [SAMPLE1] (DB: ECCF_TESTLIVENEW) Enabled=True, Inbound AP=AP, Outbound AR=True
-  - [SAMPLE2] (DB: SAMPLE_DB2) Enabled=False, Inbound AP=AP, Outbound AR=False
-  - [SAMPLE3] (DB: SAMPLE_DB3) Enabled=False, Inbound AP=AP, Outbound AR=False
-  - [SAMPLE4] (DB: SAMPLE_DB4) Enabled=False, Inbound AP=AP, Outbound AR=False
-  - [SAMPLE5] (DB: SAMPLE_DB5) Enabled=False, Inbound AP=AP, Outbound AR=False
-  - [SAMPLE6] (DB: SAMPLE_DB6) Enabled=False, Inbound AP=AP, Outbound AR=True
-  - [SAMPLE7] (DB: SAMPLE_DB7) Enabled=False, Inbound AP=AR, Outbound AR=False
-  - [SAMPLE8] (DB: SAMPLE_DB8) Enabled=False, Inbound AP=AP, Outbound AR=True
-  - [SAMPLE9] (DB: SAMPLE_DB9) Enabled=False, Inbound AP=AR, Outbound AR=False
-  - [SAMPLE10] (DB: SAMPLE_DB10) Enabled=False, Inbound AP=AP, Outbound AR=False
-  - [SAMPLE11] (DB: SAMPLE_DB11) Enabled=False, Inbound AP=AR, Outbound AR=False
-  - [SAMPLE12] (DB: SAMPLE_DB12) Enabled=False, Inbound AP=AP, Outbound AR=False
-  - [SAMPLE13] (DB: SAMPLE_DB13) Enabled=False, Inbound AP=AR, Outbound AR=False
-  - [SAMPLE14] (DB: SAMPLE_DB14) Enabled=False, Inbound AP=AP, Outbound AR=False
-  - [SAMPLE15] (DB: SAMPLE_DB15) Enabled=False, Inbound AP=AR, Outbound AR=False
-  - [SAMPLE16] (DB: SAMPLE_DB16) Enabled=False, Inbound AP=AP, Outbound AR=False
-  - [SAMPLE17] (DB: SAMPLE_DB17) Enabled=False, Inbound AP=AR, Outbound AR=False
-  - [SAMPLE18] (DB: SAMPLE_DB18) Enabled=False, Inbound AP=AP, Outbound AR=False
-  - [SAMPLE19] (DB: SAMPLE_DB19) Enabled=False, Inbound AP=AR, Outbound AR=False
-  - [SAMPLE20] (DB: SAMPLE_DB20) Enabled=False, Inbound AP=AP, Outbound AR=False
+[2026-11-30 16:15:15] [TxID: INV/2026/00015] [WARNING] Skipping TronStride Doc 'INV/2026/00015' (ID: 81179, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:15:15] [TxID: RINV/2026/00007] [WARNING] Skipping TronStride Doc 'RINV/2026/00007' (ID: 80566, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:15:15] [TxID: RINV/2026/00006] [WARNING] Skipping TronStride Doc 'RINV/2026/00006' (ID: 80565, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:15:31] [TxID: RINV/2026/00004] [ERROR] Service Layer UDO POST Failed: The remote server returned an error: (400) Bad Request. | Response: {
+   "error" : {
+      "code" : -1016,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Invalid value in field (ODBC -1016)"
+      }
+   }
+}
+
+[2026-11-30 16:15:31] [TxID: RINV/2026/00004] [ERROR] Error mapping TronStride XML data and posting to SAP Business One Service Layer: Service Layer UDO POST Failed: The remote server returned an error: (400) Bad Request. | Response: {
+   "error" : {
+      "code" : -1016,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Invalid value in field (ODBC -1016)"
+      }
+   }
+}
+
+[2026-11-30 16:15:31] [TxID: RINV/2026/00004] [ERROR] Error processing TronStride document RINV/2026/00004 (ID: 80564): Error mapping TronStride XML data and posting to SAP Business One Service Layer: Service Layer UDO POST Failed: The remote server returned an error: (400) Bad Request. | Response: {
+   "error" : {
+      "code" : -1016,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Invalid value in field (ODBC -1016)"
+      }
+   }
+}
+
+[2026-11-30 16:15:41] [TxID: INV/2026/00014] [ERROR] Service Layer UDO POST Failed: The remote server returned an error: (400) Bad Request. | Response: {
+   "error" : {
+      "code" : -1016,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Invalid value in field (ODBC -1016)"
+      }
+   }
+}
+
+[2026-11-30 16:15:41] [TxID: INV/2026/00014] [ERROR] Error mapping TronStride XML data and posting to SAP Business One Service Layer: Service Layer UDO POST Failed: The remote server returned an error: (400) Bad Request. | Response: {
+   "error" : {
+      "code" : -1016,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Invalid value in field (ODBC -1016)"
+      }
+   }
+}
+
+[2026-11-30 16:15:41] [TxID: INV/2026/00014] [ERROR] Error processing TronStride document INV/2026/00014 (ID: 80563): Error mapping TronStride XML data and posting to SAP Business One Service Layer: Service Layer UDO POST Failed: The remote server returned an error: (400) Bad Request. | Response: {
+   "error" : {
+      "code" : -1016,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Invalid value in field (ODBC -1016)"
+      }
+   }
+}
+
+[2026-11-30 16:15:41] [TxID: RINV/2026/00003] [WARNING] Skipping TronStride Doc 'RINV/2026/00003' (ID: 79981, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:15:41] [TxID: INV/2026/00013] [WARNING] Skipping TronStride Doc 'INV/2026/00013' (ID: 79980, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:15:41] [TxID: RINVW/2026/16220] [WARNING] Skipping TronStride Doc 'RINVW/2026/16220' (ID: 79979, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:15:41] [TxID: INVW/2026/108034] [WARNING] Skipping TronStride Doc 'INVW/2026/108034' (ID: 79978, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:15:41] [TxID: RINV/2026/00002] [WARNING] Skipping TronStride Doc 'RINV/2026/00002' (ID: 79973, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:15:42] [TxID: INV/2026/00012] [WARNING] Skipping TronStride Doc 'INV/2026/00012' (ID: 79972, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:15:42] [TxID: INVW/2026/108029] [WARNING] Skipping TronStride Doc 'INVW/2026/108029' (ID: 76625, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:15:42] [TxID: SI-000018] [WARNING] Skipping TronStride Doc 'SI-000018' (ID: 75759, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:15:42] [TxID: SI-000017] [WARNING] Skipping TronStride Doc 'SI-000017' (ID: 75758, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:15:42] [TxID: SI-000016] [WARNING] Skipping TronStride Doc 'SI-000016' (ID: 75757, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:15:42] [TxID: SI-000015] [WARNING] Skipping TronStride Doc 'SI-000015' (ID: 75755, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:15:42] [TxID: SI-000014] [WARNING] Skipping TronStride Doc 'SI-000014' (ID: 75035, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:15:42] [TxID: INVW/2026/108024] [WARNING] Skipping TronStride Doc 'INVW/2026/108024' (ID: 75032, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:15:42] [TxID: SI-000013] [WARNING] Skipping TronStride Doc 'SI-000013' (ID: 75031, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:15:42] [TxID: SI-000012] [WARNING] Skipping TronStride Doc 'SI-000012' (ID: 75029, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:15:42] [TxID: SI-000011] [WARNING] Skipping TronStride Doc 'SI-000011' (ID: 75026, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:15:42] [TxID: INV-0037] [WARNING] Skipping TronStride Doc 'INV-0037' (ID: 75012, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:15:42] [TxID: INV-0025] [WARNING] Skipping TronStride Doc 'INV-0025' (ID: 74684, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:15:42] [TxID: CN-0026] [WARNING] Skipping TronStride Doc 'CN-0026' (ID: 74683, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:15:42] [TxID: XBINV-11190854-SELF] [WARNING] Skipping TronStride Doc 'XBINV-11190854-SELF' (ID: 74363, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:15:42] [TxID: XBINV-11190850-SELF] [WARNING] Skipping TronStride Doc 'XBINV-11190850-SELF' (ID: 74299, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:15:42] [TxID: XBINV-11190849-SELF] [WARNING] Skipping TronStride Doc 'XBINV-11190849-SELF' (ID: 74286, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:15:42] [TxID: XBINV-11190843-SELF] [WARNING] Skipping TronStride Doc 'XBINV-11190843-SELF' (ID: 74283, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:15:42] [TxID: EIT/2026/00009] [WARNING] Skipping TronStride Doc 'EIT/2026/00009' (ID: 73483, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:15:42] [TxID: CN-0036] [WARNING] Skipping TronStride Doc 'CN-0036' (ID: 73001, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:15:42] [TxID: INV-0022] [WARNING] Skipping TronStride Doc 'INV-0022' (ID: 73000, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:15:43] [TxID: INV-0033] [WARNING] Skipping TronStride Doc 'INV-0033' (ID: 72999, Type: 480) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:15:43] [TxID: INV-0031] [WARNING] Skipping TronStride Doc 'INV-0031' (ID: 72998, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:15:43] [TxID: INV-0032] [WARNING] Skipping TronStride Doc 'INV-0032' (ID: 72997, Type: 480) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:15:43] [TxID: INV-0030] [WARNING] Skipping TronStride Doc 'INV-0030' (ID: 72996, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:15:58] [TxID: WTS/25/22963] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 85 (DocType: 380)
+[2026-11-30 16:16:12] [TxID: WTS/26/22996] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 86 (DocType: 380)
+[2026-11-30 16:16:12] [TxID: CN-0029] [WARNING] Skipping TronStride Doc 'CN-0029' (ID: 72000, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:12] [TxID: INV-0021] [WARNING] Skipping TronStride Doc 'INV-0021' (ID: 71999, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:12] [TxID: INV-0020] [WARNING] Skipping TronStride Doc 'INV-0020' (ID: 71998, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:12] [TxID: INV-0019] [WARNING] Skipping TronStride Doc 'INV-0019' (ID: 71997, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:12] [TxID: INV-0018] [WARNING] Skipping TronStride Doc 'INV-0018' (ID: 71996, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:13] [TxID: INV/2026/00011] [WARNING] Skipping TronStride Doc 'INV/2026/00011' (ID: 71968, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:13] [TxID: LTST/2026/00048] [WARNING] Skipping TronStride Doc 'LTST/2026/00048' (ID: 71960, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:13] [TxID: LTST/2026/00046] [WARNING] Skipping TronStride Doc 'LTST/2026/00046' (ID: 71661, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:13] [TxID: LTST/2026/00045] [WARNING] Skipping TronStride Doc 'LTST/2026/00045' (ID: 71344, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:13] [TxID: test_testcase_ftz_invoice] [WARNING] Skipping TronStride Doc 'test_testcase_ftz_invoice' (ID: 71310, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:13] [TxID: test_testcase_ftz_credit_note] [WARNING] Skipping TronStride Doc 'test_testcase_ftz_credit_note' (ID: 71158, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:13] [TxID: RINVW/2026/16217] [WARNING] Skipping TronStride Doc 'RINVW/2026/16217' (ID: 68676, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:13] [TxID: INVW/2026/108013] [WARNING] Skipping TronStride Doc 'INVW/2026/108013' (ID: 68672, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:13] [TxID: EIT/2026/00007] [WARNING] Skipping TronStride Doc 'EIT/2026/00007' (ID: 67720, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:13] [TxID: RINVW/2026/16212] [WARNING] Skipping TronStride Doc 'RINVW/2026/16212' (ID: 65611, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:13] [TxID: INVW/2026/108009] [WARNING] Skipping TronStride Doc 'INVW/2026/108009' (ID: 65610, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:13] [TxID: RINVW/2026/16211] [WARNING] Skipping TronStride Doc 'RINVW/2026/16211' (ID: 65439, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:13] [TxID: INVW/2026/108008] [WARNING] Skipping TronStride Doc 'INVW/2026/108008' (ID: 65437, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:13] [TxID: REIT/2026/00003] [WARNING] Skipping TronStride Doc 'REIT/2026/00003' (ID: 64998, Type: 81) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:13] [TxID: EIT/2026/00005] [WARNING] Skipping TronStride Doc 'EIT/2026/00005' (ID: 64997, Type: 480) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:13] [TxID: REIT/2026/00001] [WARNING] Skipping TronStride Doc 'REIT/2026/00001' (ID: 64996, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:13] [TxID: EIT/2026/00003] [WARNING] Skipping TronStride Doc 'EIT/2026/00003' (ID: 64995, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:13] [TxID: EIT/2026/00002] [WARNING] Skipping TronStride Doc 'EIT/2026/00002' (ID: 64994, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:13] [TxID: EIT/2026/00001] [WARNING] Skipping TronStride Doc 'EIT/2026/00001' (ID: 64993, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:13] [TxID: INV/2026/00010] [WARNING] Skipping TronStride Doc 'INV/2026/00010' (ID: 64703, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:13] [TxID: LTST/2026/00044] [WARNING] Skipping TronStride Doc 'LTST/2026/00044' (ID: 64700, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:14] [TxID: RLTST/2026/00007] [WARNING] Skipping TronStride Doc 'RLTST/2026/00007' (ID: 64688, Type: 81) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:14] [TxID: LTST/2026/00043] [WARNING] Skipping TronStride Doc 'LTST/2026/00043' (ID: 64686, Type: 480) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:14] [TxID: DXB-PC10726] [WARNING] Skipping TronStride Doc 'DXB-PC10726' (ID: 64673, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:14] [TxID: DXB-PC10725] [WARNING] Skipping TronStride Doc 'DXB-PC10725' (ID: 64665, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:14] [TxID: INV/2026/00009] [WARNING] Skipping TronStride Doc 'INV/2026/00009' (ID: 64192, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:14] [TxID: LTST/2026/00042] [WARNING] Skipping TronStride Doc 'LTST/2026/00042' (ID: 64190, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:14] [TxID: LTST/2026/00041] [WARNING] Skipping TronStride Doc 'LTST/2026/00041' (ID: 64189, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:14] [TxID: RLTST/2026/00005] [WARNING] Skipping TronStride Doc 'RLTST/2026/00005' (ID: 64188, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:14] [TxID: RLTST/2026/00006] [WARNING] Skipping TronStride Doc 'RLTST/2026/00006' (ID: 64187, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:14] [TxID: LTST/2026/00039] [WARNING] Skipping TronStride Doc 'LTST/2026/00039' (ID: 64186, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:14] [TxID: LTST/2026/00032] [WARNING] Skipping TronStride Doc 'LTST/2026/00032' (ID: 64185, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:14] [TxID: LTST/2026/00029] [WARNING] Skipping TronStride Doc 'LTST/2026/00029' (ID: 64184, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:14] [TxID: LTST/2026/00028] [WARNING] Skipping TronStride Doc 'LTST/2026/00028' (ID: 64183, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:14] [TxID: LTST/2026/00026] [WARNING] Skipping TronStride Doc 'LTST/2026/00026' (ID: 64182, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:14] [TxID: LTST/2026/00024] [WARNING] Skipping TronStride Doc 'LTST/2026/00024' (ID: 64181, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:14] [TxID: LTST/2026/00022] [WARNING] Skipping TronStride Doc 'LTST/2026/00022' (ID: 64180, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:14] [TxID: LTST/2026/00020] [WARNING] Skipping TronStride Doc 'LTST/2026/00020' (ID: 64179, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:14] [TxID: LTST/2026/00018] [WARNING] Skipping TronStride Doc 'LTST/2026/00018' (ID: 64178, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:14] [TxID: LTST/2026/00040] [WARNING] Skipping TronStride Doc 'LTST/2026/00040' (ID: 64177, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:14] [TxID: RLTST/2026/00004] [WARNING] Skipping TronStride Doc 'RLTST/2026/00004' (ID: 64176, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:16:22] [TxID: LTST/2026/00033] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 87 (DocType: 380)
+[2026-11-30 16:16:30] [TxID: LTST/2026/00030] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 88 (DocType: 380)
+[2026-11-30 16:16:37] [TxID: LTST/2026/00027] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 89 (DocType: 380)
+[2026-11-30 16:16:44] [TxID: LTST/2026/00025] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 90 (DocType: 380)
+[2026-11-30 16:16:53] [TxID: LTST/2026/00023] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 91 (DocType: 380)
+[2026-11-30 16:17:00] [TxID: LTST/2026/00021] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 92 (DocType: 380)
+[2026-11-30 16:17:07] [TxID: LTST/2026/00019] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 93 (DocType: 380)
+[2026-11-30 16:17:16] [TxID: DXB-PS123118] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 94 (DocType: 380)
+[2026-11-30 16:17:27] [TxID: DXB-PS123117] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 95 (DocType: 380)
+[2026-11-30 16:17:40] [TxID: DXB-PS123116] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 96 (DocType: 380)
+[2026-11-30 16:17:51] [TxID: DXB-PS123115] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 97 (DocType: 380)
+[2026-11-30 16:17:59] [TxID: DXB-PS123114] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 98 (DocType: 380)
+[2026-11-30 16:18:06] [TxID: DXB-PS123113] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 99 (DocType: 380)
+[2026-11-30 16:18:13] [TxID: DXB-PS123112] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 100 (DocType: 380)
+[2026-11-30 16:18:19] [TxID: DXB-PS123111] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 101 (DocType: 380)
+[2026-11-30 16:18:26] [TxID: DXB-PS123110] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 102 (DocType: 380)
+[2026-11-30 16:18:33] [TxID: DXB-PS123109] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 103 (DocType: 380)
+[2026-11-30 16:18:45] [TxID: DXB-PS123108] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 104 (DocType: 380)
+[2026-11-30 16:18:57] [TxID: 26/HMT/PSI-00259] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 105 (DocType: 380)
+[2026-11-30 16:19:04] [TxID: PSCM/26/00015] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 106 (DocType: 381)
+[2026-11-30 16:19:11] [TxID: 26/HMT/PSI-00257] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 107 (DocType: 380)
+[2026-11-30 16:19:19] [TxID: PSCM/26/00013] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 108 (DocType: 381)
+[2026-11-30 16:19:26] [TxID: 26/HMT/PSI-00255] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 109 (DocType: 380)
+[2026-11-30 16:19:33] [TxID: DXB-PS123098] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 110 (DocType: 380)
+[2026-11-30 16:19:39] [TxID: DXB-PS123099] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 111 (DocType: 380)
+[2026-11-30 16:19:47] [TxID: DXB-PS123097] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 112 (DocType: 380)
+[2026-11-30 16:19:54] [TxID: RINVW/2026/16210] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 113 (DocType: 381)
+[2026-11-30 16:20:01] [TxID: 26/HMT/PSI-00254] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 114 (DocType: 380)
+[2026-11-30 16:20:08] [TxID: INVW/2026/108006] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 115 (DocType: 380)
+[2026-11-30 16:20:15] [TxID: PSCM/26/00012] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 116 (DocType: 381)
+[2026-11-30 16:20:22] [TxID: 26/HMT/PSI-00253] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 117 (DocType: 380)
+[2026-11-30 16:20:29] [TxID: TRN-8521162] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 118 (DocType: 380)
+[2026-11-30 16:20:36] [TxID: RINVW/2026/16209] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 119 (DocType: 381)
+[2026-11-30 16:20:45] [TxID: 2261111127] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 120 (DocType: 380)
+[2026-11-30 16:20:55] [TxID: 2261111128] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 121 (DocType: 380)
+[2026-11-30 16:21:03] [TxID: 2261111123] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 122 (DocType: 380)
+[2026-11-30 16:21:18] [TxID: DXB-PS123103] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 123 (DocType: 380)
+[2026-11-30 16:21:25] [TxID: RINVW/2026/16208] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 124 (DocType: 380)
+[2026-11-30 16:21:32] [TxID: INVW/2026/108003] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 125 (DocType: 380)
+[2026-11-30 16:21:39] [TxID: INVW/2026/108002] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 126 (DocType: 380)
+[2026-11-30 16:21:46] [TxID: 2261111122] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 127 (DocType: 380)
+[2026-11-30 16:21:53] [TxID: 2261500014] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 128 (DocType: 381)
+[2026-11-30 16:22:00] [TxID: 2261111121] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 129 (DocType: 380)
+[2026-11-30 16:22:07] [TxID: INVW/2026/100867] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 130 (DocType: 380)
+[2026-11-30 16:22:14] [TxID: DXB-PS123102] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 131 (DocType: 380)
+[2026-11-30 16:22:25] [TxID: 26/HMT/PSI-00252] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 132 (DocType: 380)
+[2026-11-30 16:22:32] [TxID: 2261111112] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 133 (DocType: 380)
+[2026-11-30 16:22:39] [TxID: 2261111117] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 134 (DocType: 380)
+[2026-11-30 16:22:47] [TxID: 2261111120] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 135 (DocType: 380)
+[2026-11-30 16:22:55] [TxID: 26/HMT/PSI-00251] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 136 (DocType: 380)
+[2026-11-30 16:23:02] [TxID: DXB-PS123101] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 137 (DocType: 380)
+[2026-11-30 16:23:09] [TxID: DXB-PS123100] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 138 (DocType: 380)
+[2026-11-30 16:23:16] [TxID: INVS/2026/53374] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 139 (DocType: 380)
+[2026-11-30 16:23:29] [TxID: INVS/2026/53373] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 140 (DocType: 380)
+[2026-11-30 16:23:36] [TxID: test14oct01] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 141 (DocType: 380)
+[2026-11-30 16:23:36] [TxID: DXB-PS123096] [WARNING] Skipping TronStride Doc 'DXB-PS123096' (ID: 55457, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:23:45] [TxID: SH-LM-19] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 142 (DocType: 380)
+[2026-11-30 16:23:54] [TxID: DXB-PS123095] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 143 (DocType: 380)
+[2026-11-30 16:24:01] [TxID: DXB-PS123094] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 144 (DocType: 380)
+[2026-11-30 16:24:10] [TxID: DXB-PS123093] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 145 (DocType: 380)
+[2026-11-30 16:24:24] [TxID: DXB-PS123092] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 146 (DocType: 380)
+[2026-11-30 16:24:31] [TxID: DXB-PS123091] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 147 (DocType: 380)
+[2026-11-30 16:24:38] [TxID: esy-001] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 148 (DocType: 380)
+[2026-11-30 16:24:44] [TxID: SH-LM-18] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 149 (DocType: 380)
+[2026-11-30 16:24:51] [TxID: SH-LM-16] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 150 (DocType: 380)
+[2026-11-30 16:24:58] [TxID: DXB-PS123090] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 151 (DocType: 380)
+[2026-11-30 16:25:04] [TxID: GENERAL] [WARNING] TronStride AP Invoice Sync is already running. Skipping concurrent execution.
+[2026-11-30 16:25:04] [WARNING] TronStride AP Invoice Sync is already running. Skipping concurrent execution.
+[2026-11-30 16:25:05] [TxID: CRN-2026-0103] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 152 (DocType: 381)
+[2026-11-30 16:25:12] [TxID: PPI-2026-0103] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 153 (DocType: 380)
+[2026-11-30 16:25:19] [TxID: PMS-2026-0103] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 154 (DocType: 380)
+[2026-11-30 16:25:25] [TxID: AGB-2026-0103] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 155 (DocType: 380)
+[2026-11-30 16:25:32] [TxID: SUM-2026-0103] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 156 (DocType: 380)
+[2026-11-30 16:25:39] [TxID: ECM-2026-0103] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 157 (DocType: 380)
+[2026-11-30 16:25:46] [TxID: FTZ-2026-0103] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 158 (DocType: 380)
+[2026-11-30 16:25:52] [TxID: COM-2026-0103] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 159 (DocType: 380)
+[2026-11-30 16:26:00] [TxID: SBI-2026-0103] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 160 (DocType: 380)
+[2026-11-30 16:26:06] [TxID: DBN-2026-0103] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 161 (DocType: 380)
+[2026-11-30 16:26:13] [TxID: GCR-2026-0103] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 162 (DocType: 381)
+[2026-11-30 16:26:20] [TxID: SBC-2026-0103] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 163 (DocType: 381)
+[2026-11-30 16:26:27] [TxID: CSU-2026-0103] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 164 (DocType: 380)
+[2026-11-30 16:26:34] [TxID: OOS-2026-0103] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 165 (DocType: 480)
+[2026-11-30 16:26:40] [TxID: PMS-2026-0202] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 166 (DocType: 380)
+[2026-11-30 16:26:47] [TxID: DBN-2026-0203] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 167 (DocType: 380)
+[2026-11-30 16:26:54] [TxID: SBC-2026-0203] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 168 (DocType: 381)
+[2026-11-30 16:27:01] [TxID: CRN-2026-0203] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 169 (DocType: 381)
+[2026-11-30 16:27:15] [TxID: GCR-2026-0203] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 170 (DocType: 381)
+[2026-11-30 16:27:22] [TxID: OOS-2026-0202] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 171 (DocType: 480)
+[2026-11-30 16:27:29] [TxID: FTZ-2026-0202] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 172 (DocType: 380)
+[2026-11-30 16:27:36] [TxID: CSU-2026-0202] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 173 (DocType: 380)
+[2026-11-30 16:27:43] [TxID: COM-2026-0202] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 174 (DocType: 380)
+[2026-11-30 16:27:52] [TxID: ECM-2026-0202] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 175 (DocType: 380)
+[2026-11-30 16:27:58] [TxID: PPI-2026-0202] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 176 (DocType: 380)
+[2026-11-30 16:28:05] [TxID: SUM-2026-0202] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 177 (DocType: 380)
+[2026-11-30 16:28:14] [TxID: SBI-2026-0202] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 178 (DocType: 380)
+[2026-11-30 16:28:23] [TxID: AGB-2026-0202] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 179 (DocType: 380)
+[2026-11-30 16:28:31] [TxID: COM-2026-0102] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 180 (DocType: 380)
+[2026-11-30 16:28:38] [TxID: ECM-2026-0102] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 181 (DocType: 380)
+[2026-11-30 16:28:45] [TxID: OOS-2026-0102] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 182 (DocType: 480)
+[2026-11-30 16:28:52] [TxID: AGB-2026-0102] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 183 (DocType: 380)
+[2026-11-30 16:29:03] [TxID: CSU-2026-0102] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 184 (DocType: 380)
+[2026-11-30 16:29:10] [TxID: FTZ-2026-0102] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 185 (DocType: 380)
+[2026-11-30 16:29:17] [TxID: SBI-2026-0102] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 186 (DocType: 380)
+[2026-11-30 16:29:24] [TxID: SUM-2026-0102] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 187 (DocType: 380)
+[2026-11-30 16:29:30] [TxID: PMS-2026-0102] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 188 (DocType: 380)
+[2026-11-30 16:29:37] [TxID: PPI-2026-0102] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 189 (DocType: 380)
+[2026-11-30 16:29:45] [TxID: PPI-2026-0101] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 190 (DocType: 380)
+[2026-11-30 16:29:52] [TxID: COM-2026-0101] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 191 (DocType: 380)
+[2026-11-30 16:29:58] [TxID: SBI-2026-0101] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 192 (DocType: 380)
+[2026-11-30 16:30:05] [TxID: DXB-PS123087] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 193 (DocType: 380)
+[2026-11-30 16:30:20] [TxID: CSU-2026-0001] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 194 (DocType: 380)
+[2026-11-30 16:30:27] [TxID: PPI-2026-0001] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 195 (DocType: 380)
+[2026-11-30 16:30:34] [TxID: AGB-2026-0001] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 196 (DocType: 380)
+[2026-11-30 16:30:41] [TxID: SUM-2026-0001] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 197 (DocType: 380)
+[2026-11-30 16:30:48] [TxID: COM-2026-0001] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 198 (DocType: 380)
+[2026-11-30 16:30:55] [TxID: CRN-2026-0001] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 199 (DocType: 381)
+[2026-11-30 16:31:03] [TxID: PMS-2026-0001] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 200 (DocType: 380)
+[2026-11-30 16:31:10] [TxID: SBC-2026-0001] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 201 (DocType: 381)
+[2026-11-30 16:31:17] [TxID: GCR-2026-0001] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 202 (DocType: 381)
+[2026-11-30 16:31:23] [TxID: DBN-2026-0001] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 203 (DocType: 380)
+[2026-11-30 16:31:24] [TxID: GENERAL] [WARNING] TronStride AP Credit Memo Sync is already running. Skipping concurrent execution.
+[2026-11-30 16:31:24] [WARNING] TronStride AP Credit Memo Sync is already running. Skipping concurrent execution.
+[2026-11-30 16:31:31] [TxID: GENERAL] [WARNING] TronStride AR Document Sync is already actively running. Skipping concurrent execution.
+[2026-11-30 16:31:31] [WARNING] TronStride AR Document Sync is already actively running. Skipping concurrent execution.
+[2026-11-30 16:31:32] [TxID: SBI-2026-0002] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 204 (DocType: 380)
+[2026-11-30 16:31:43] [TxID: ECM-2026-0001] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 205 (DocType: 380)
+[2026-11-30 16:31:50] [TxID: FTZ-2026-0001] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 206 (DocType: 380)
+[2026-11-30 16:31:57] [TxID: OOS-2026-0001] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 207 (DocType: 480)
+[2026-11-30 16:32:07] [TxID: CN-2026-0001] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 208 (DocType: 381)
+[2026-11-30 16:32:14] [TxID: SH-LM-17] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 209 (DocType: 380)
+[2026-11-30 16:32:21] [TxID: SH-LM-15] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 210 (DocType: 380)
+[2026-11-30 16:32:29] [TxID: SH-LM-14] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 211 (DocType: 380)
+[2026-11-30 16:32:36] [TxID: AbhiTest/09/23/02] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 212 (DocType: 380)
+[2026-11-30 16:32:44] [TxID: SH-LM-12] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 213 (DocType: 380)
+[2026-11-30 16:32:51] [TxID: SH-LM-11] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 214 (DocType: 380)
+[2026-11-30 16:32:58] [TxID: SH-LM-10] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 215 (DocType: 380)
+[2026-11-30 16:33:05] [TxID: SH-LM-09] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 216 (DocType: 380)
+[2026-11-30 16:33:12] [TxID: lam-2024-002] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 217 (DocType: 381)
+[2026-11-30 16:33:19] [TxID: SH-LM-08] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 218 (DocType: 380)
+[2026-11-30 16:33:19] [TxID: GENERAL] [SUCCESS] TronStride Document Sync Completed for range 2026-09-01 to 2026-11-30. Processed: 134, Skipped (Duplicates/Errors): 82.

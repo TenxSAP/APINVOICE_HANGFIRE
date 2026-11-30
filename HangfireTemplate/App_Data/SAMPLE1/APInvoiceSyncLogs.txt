@@ -1770,3 +1770,42 @@
 [2026-11-29 12:16:47] [DATABASE: ECCF_TESTLIVENEW] [TxID: 343c4024-239e-44df-8960-40e0daf3ee4a] [SUCCESS] UDO created successfully. DocEntry/Code: 132
 [2026-11-29 12:16:47] [DATABASE: ECCF_TESTLIVENEW] [TxID: GENERAL] [SUCCESS] Document Sync Completed for range 2026-08-31 to 2026-11-29. Processed: 4, Failed: 0, Skipped (Duplicates): 53, Deferred (Backoff): 0, Permanently Failed: 0.
 [2026-11-29 12:16:47] [DATABASE: ECCF_TESTLIVENEW] [STATUS: SUCCESS] [SUCCESS] Document Sync Completed for range 2026-08-31 to 2026-11-29. Processed: 4, Failed: 0, Skipped (Duplicates): 53, Deferred (Backoff): 0, Permanently Failed: 0.
+[2026-11-30 12:50:20] [DATABASE: ECCF_TESTLIVENEW] [TxID: GENERAL] [ERROR] [Connection] Sync Error: ERROR [08S01] [SAP AG][LIBODBCHDB DLL][HDBODBC] Communication link failure;-10709 Connection failed (RTE:[89001] Cannot resolve host name 'sapdb' rc=11001: No such host is known.  (sapdb:30015))
+[2026-11-30 12:50:20] [DATABASE: ECCF_TESTLIVENEW] [STATUS: ERROR] [ERROR] [Connection] Sync Error: ERROR [08S01] [SAP AG][LIBODBCHDB DLL][HDBODBC] Communication link failure;-10709 Connection failed (RTE:[89001] Cannot resolve host name 'sapdb' rc=11001: No such host is known.  (sapdb:30015))
+[2026-11-30 12:52:05] [DATABASE: ECCF_TESTLIVENEW] [TxID: GENERAL] [ERROR] [Connection] Sync Error: ERROR [08S01] [SAP AG][LIBODBCHDB DLL][HDBODBC] Communication link failure;-10709 Connection failed (RTE:[89001] Cannot resolve host name 'sapdb' rc=11001: No such host is known.  (sapdb:30015))
+[2026-11-30 12:52:05] [DATABASE: ECCF_TESTLIVENEW] [STATUS: ERROR] [ERROR] [Connection] Sync Error: ERROR [08S01] [SAP AG][LIBODBCHDB DLL][HDBODBC] Communication link failure;-10709 Connection failed (RTE:[89001] Cannot resolve host name 'sapdb' rc=11001: No such host is known.  (sapdb:30015))
+[2026-11-30 12:58:00] [DATABASE: ECCF_TESTLIVENEW] [TxID: GENERAL] [ERROR] [Connection] Sync Error: ERROR [08S01] [SAP AG][LIBODBCHDB DLL][HDBODBC] Communication link failure;-10709 Connection failed (RTE:[89001] Cannot resolve host name 'sapdb' rc=11001: No such host is known.  (sapdb:30015))
+[2026-11-30 12:58:00] [DATABASE: ECCF_TESTLIVENEW] [STATUS: ERROR] [ERROR] [Connection] Sync Error: ERROR [08S01] [SAP AG][LIBODBCHDB DLL][HDBODBC] Communication link failure;-10709 Connection failed (RTE:[89001] Cannot resolve host name 'sapdb' rc=11001: No such host is known.  (sapdb:30015))
+[2026-11-30 13:00:22] [DATABASE: ECCF_TESTLIVENEW] [TxID: GENERAL] [ERROR] [Connection] Sync Error: ERROR [08S01] [SAP AG][LIBODBCHDB DLL][HDBODBC] Communication link failure;-10709 Connection failed (RTE:[89001] Cannot resolve host name 'sapdb' rc=11001: No such host is known.  (sapdb:30015))
+[2026-11-30 13:00:22] [DATABASE: ECCF_TESTLIVENEW] [STATUS: ERROR] [ERROR] [Connection] Sync Error: ERROR [08S01] [SAP AG][LIBODBCHDB DLL][HDBODBC] Communication link failure;-10709 Connection failed (RTE:[89001] Cannot resolve host name 'sapdb' rc=11001: No such host is known.  (sapdb:30015))
+[2026-11-30 15:10:14] [DATABASE: ECCF_TESTLIVENEW] [TxID: GENERAL] [ERROR] [Connection] Sync Error: ERROR [08S01] [SAP AG][LIBODBCHDB DLL][HDBODBC] Communication link failure;-10709 Connection failed (RTE:[89001] Cannot resolve host name 'sapdb' rc=11001: No such host is known.  (sapdb:30015))
+[2026-11-30 15:10:14] [DATABASE: ECCF_TESTLIVENEW] [STATUS: ERROR] [ERROR] [Connection] Sync Error: ERROR [08S01] [SAP AG][LIBODBCHDB DLL][HDBODBC] Communication link failure;-10709 Connection failed (RTE:[89001] Cannot resolve host name 'sapdb' rc=11001: No such host is known.  (sapdb:30015))
+[2026-11-30 15:40:12] [DATABASE: EINVOICE] [TxID: GENERAL] [ERROR] [Connection] Sync Error: ERROR [HY000] [SAP AG][LIBODBCHDB DLL][HDBODBC] General error;-10719 Connect failed (invalid SERVERNODE '192.168.51.19:30015:30015')
+ERROR [HY000] [SAP AG][LIBODBCHDB DLL][HDBODBC] General error;-10719 Connect failed (invalid SERVERNODE '192.168.51.19:30015:30015')
+[2026-11-30 15:40:12] [DATABASE: EINVOICE] [STATUS: ERROR] [ERROR] [Connection] Sync Error: ERROR [HY000] [SAP AG][LIBODBCHDB DLL][HDBODBC] General error;-10719 Connect failed (invalid SERVERNODE '192.168.51.19:30015:30015')
+ERROR [HY000] [SAP AG][LIBODBCHDB DLL][HDBODBC] General error;-10719 Connect failed (invalid SERVERNODE '192.168.51.19:30015:30015')
+[2026-11-30 15:52:28] [DATABASE: EINVOICE] [TxID: CONFIG] [INFO] Loaded Taxilla/SAP config sources: BaseUrl from derived from TokenUrl; ChildCollection from tenant:SAMPLE1; ClientId from @TNX_INVF.U_USM; ClientSecret from @TNX_INVF.U_BPI; CompanyDb from tenant:SAMPLE1; DocTypeCode from tenant:SAMPLE1; PostUrl from @TNX_INVF.U_CPL; SapPassword from tenant:SAMPLE1; SapUser from tenant:SAMPLE1; ServiceLayerUrl from tenant:SAMPLE1; TokenUrl from @TNX_INVF.U_UTA; UdoEndpoint from tenant:SAMPLE1
+[2026-11-30 15:52:28] [DATABASE: EINVOICE] [TxID: AUTH] [ERROR] Taxilla Token Acquisition Failed: The remote server returned an error: (400) Bad Request. | ResponseHeaders: Status: 400 Bad Request
+Connection: keep-alive
+Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Resource-Policy: same-origin
+X-Permitted-Cross-Domain-Policies: none
+Cross-Origin-Embedder-Policy: require-corp
+Content-Length: 53
+Content-Type: application/json;charset=UTF-8
+Date: Mon, 30 Nov 2026 10:22:28 GMT | Body: {"message":"invalid_client : Invalid client details"}
+[2026-11-30 15:52:28] [DATABASE: EINVOICE] [TxID: GENERAL] [ERROR] Taxilla Auth Failed. (WebException: The remote server returned an error: (400) Bad Request.)
+[2026-11-30 15:52:28] [DATABASE: EINVOICE] [STATUS: ERROR] [ERROR] Taxilla Auth Failed. (WebException: The remote server returned an error: (400) Bad Request.)
+[2026-11-30 15:56:02] [DATABASE: EINVOICE] [TxID: CONFIG] [INFO] Loaded Taxilla/SAP config sources: BaseUrl from derived from TokenUrl; ChildCollection from tenant:SAMPLE1; ClientId from @TNX_INVF.U_USM; ClientSecret from @TNX_INVF.U_BPI; CompanyDb from tenant:SAMPLE1; DocTypeCode from tenant:SAMPLE1; PostUrl from @TNX_INVF.U_CPL; SapPassword from tenant:SAMPLE1; SapUser from tenant:SAMPLE1; ServiceLayerUrl from tenant:SAMPLE1; TokenUrl from @TNX_INVF.U_UTA; UdoEndpoint from tenant:SAMPLE1
+[2026-11-30 15:56:02] [DATABASE: EINVOICE] [TxID: AUTH] [ERROR] Taxilla Token Acquisition Failed: The remote server returned an error: (400) Bad Request. | ResponseHeaders: Status: 400 Bad Request
+Connection: keep-alive
+Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Resource-Policy: same-origin
+X-Permitted-Cross-Domain-Policies: none
+Cross-Origin-Embedder-Policy: require-corp
+Content-Length: 53
+Content-Type: application/json;charset=UTF-8
+Date: Mon, 30 Nov 2026 10:26:02 GMT | Body: {"message":"invalid_client : Invalid client details"}
+[2026-11-30 15:56:02] [DATABASE: EINVOICE] [TxID: GENERAL] [ERROR] Taxilla Auth Failed. (WebException: The remote server returned an error: (400) Bad Request.)
+[2026-11-30 15:56:02] [DATABASE: EINVOICE] [STATUS: ERROR] [ERROR] Taxilla Auth Failed. (WebException: The remote server returned an error: (400) Bad Request.)
+[2026-11-30 16:33:19] [DATABASE: EINVOICE] [STATUS: TIMEOUT] TENANT_TIMEOUT tenant=SAMPLE1 - Exceeded timeout cap of 240s (remaining cycle budget: 539s); current document completed and sync stopped cooperatively. [SUCCESS] TronStride Document Sync Completed for range 2026-09-01 to 2026-11-30. Processed: 134, Skipped (Duplicates/Errors): 82.

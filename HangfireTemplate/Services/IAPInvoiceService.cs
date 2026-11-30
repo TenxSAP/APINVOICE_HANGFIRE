@@ -11,6 +11,11 @@ namespace HangfireTemplate.Services
     {
         string SyncAllIncomingDocuments();
         string SyncAllIncomingDocuments(CancellationToken cancellationToken);
+        string SyncAllIncomingDocuments(int? docEntry);
+        string SyncTronStrideAPInvoices(string startDate = null, string endDate = null);
+        string SyncTronStrideAPCreditMemos(string startDate = null, string endDate = null);
+        string SyncTronStrideARInvoices(string startDate = null, string endDate = null);
+        string GetRoutingType(int? docEntry = null);
     }
 
     /// <summary>

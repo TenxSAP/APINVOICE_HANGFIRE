@@ -40,10 +40,39 @@
                             <i class="fa-solid fa-cloud-arrow-down me-1"></i> Sync AP Invoices Now
                         </button>
                     }
+                    @using (Html.BeginForm("TriggerTronStrideInvoices", "Home", FormMethod.Post, new { @class = "d-inline" }))
+                    {
+                        <button type="submit" class="btn btn-primary fw-semibold" @(Model.IsStopped ? "disabled" : "")>
+                            <i class="fa-solid fa-file-invoice me-1"></i> TronStride Invoices (380)
+                        </button>
+                    }
+                    @using (Html.BeginForm("TriggerTronStrideCreditMemos", "Home", FormMethod.Post, new { @class = "d-inline" }))
+                    {
+                        <button type="submit" class="btn btn-info text-white fw-semibold" @(Model.IsStopped ? "disabled" : "")>
+                            <i class="fa-solid fa-file-invoice-dollar me-1"></i> TronStride Credit Memos (381)
+                        </button>
+                    }
+                    @using (Html.BeginForm("TriggerTronStrideARInvoices", "Home", FormMethod.Post, new { @class = "d-inline" }))
+                    {
+                        <button type="submit" class="btn btn-warning text-dark fw-semibold" @(Model.IsStopped ? "disabled" : "")>
+                            <i class="fa-solid fa-file-export me-1"></i> TronStride AR Invoices
+                        </button>
+                    }
                     <a href="/hangfire" target="_blank" class="btn btn-outline-dark fw-semibold">
                         <i class="fa-solid fa-gauge me-1"></i> Hangfire Dashboard &raquo;
                     </a>
                 </div>
+            </div>
+            <!-- DocEntry Routing Trigger Form -->
+            <div class="mt-3 pt-3 border-top">
+                @using (Html.BeginForm("TriggerByDocEntry", "Home", FormMethod.Post, new { @class = "d-flex align-items-center gap-2 flex-wrap" }))
+                {
+                    <label class="fw-semibold text-secondary mb-0 small">Trigger by SAP DocEntry / TronStride ID:</label>
+                    <input type="number" name="docEntry" class="form-control form-control-sm" style="width: 170px;" placeholder="e.g. 54741 or 1001" required @(Model.IsStopped ? "disabled" : "") />
+                    <button type="submit" class="btn btn-sm btn-outline-secondary fw-semibold" @(Model.IsStopped ? "disabled" : "")>
+                        <i class="fa-solid fa-play me-1"></i> Query &amp; Trigger Single Doc
+                    </button>
+                }
             </div>
         </div>
     </div>
