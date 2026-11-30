@@ -2983,6 +2983,12 @@ namespace HangfireTemplate.Services
             string stateRf = docEl.Element(cacNs + "StatementDocumentReference")?.Element(cbcNs + "ID")?.Value;
             string projRf = docEl.Element(cacNs + "ProjectReference")?.Element(cbcNs + "ID")?.Value;
             string origRf = docEl.Element(cacNs + "OriginatorDocumentReference")?.Element(cbcNs + "ID")?.Value;
+            if (kind == DocumentKind.CreditNote && string.IsNullOrWhiteSpace(origRf))
+            {
+                origRf = docEl.Element(cacNs + "BillingReference")?
+                              .Element(cacNs + "InvoiceDocumentReference")?
+                              .Element(cbcNs + "ID")?.Value;
+            }
             string contRf = docEl.Element(cacNs + "ContractDocumentReference")?.Element(cbcNs + "ID")?.Value;
 
             var xmlSupplierPartyNode = docEl.Element(cacNs + "AccountingSupplierParty")?.Element(cacNs + "Party");

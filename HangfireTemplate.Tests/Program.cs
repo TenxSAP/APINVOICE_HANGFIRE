@@ -193,7 +193,8 @@ namespace HangfireTemplate.Tests
                 ("OrpcServiceLayerPatch_And_DirectHanaUpdate_TargetOrpcAndPurchaseCreditNotes", TestOrpcServiceLayerPatch_And_DirectHanaUpdate_TargetOrpcAndPurchaseCreditNotes),
                 ("OrpcDuplicateCheck_MatchesUtypeAp", TestOrpcDuplicateCheck_MatchesUtypeAp),
                 ("InboundUnparseableDoc_LogsWarningAndStoresErrorStatus", TestInboundUnparseableDoc_LogsWarningAndStoresErrorStatus),
-                ("ArcanCreditNote_MapsToCreditNoteAnd381", TestArcanCreditNote_MapsToCreditNoteAnd381)
+                ("ArcanCreditNote_MapsToCreditNoteAnd381", TestArcanCreditNote_MapsToCreditNoteAnd381),
+                ("PeppolIdExtractionAndNormalization_NeverSubstitutesTrn", TestPeppolIdExtractionAndNormalization_NeverSubstitutesTrn)
             };
 
             int passed = 0;
@@ -6520,6 +6521,70 @@ namespace HangfireTemplate.Tests
             AssertEqual("CreditNote", mappedOutbound.Payload["U_DocType"]?.ToString(), "U_DocType must be CreditNote for outbound ARCAN");
             AssertEqual("381", mappedOutbound.Payload["U_InvType"]?.ToString(), "U_InvType must be 381 for outbound ARCAN");
             AssertEqual("AR", mappedOutbound.Payload["U_TYPE"]?.ToString(), "U_TYPE must be AR for outbound ARCAN");
+        }
+
+        private static string NormalizePeppolIdForTest(string raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return string.Empty;
+            string clean = raw.Trim();
+            int colonIdx = clean.IndexOf(':');
+            if (colonIdx >= 0 && colonIdx + 1 < clean.Length)
+            {
+                clean = clean.Substring(colonIdx + 1).Trim();
+            }
+            return clean.Replace(" ", "").ToUpperInvariant();
+        }
+
+        private static void TestPeppolIdExtractionAndNormalization_NeverSubstitutesTrn()
+        {
+            AssertEqual("1000654010", NormalizePeppolIdForTest("0235:1000654010"), "Prefix 0235: must be stripped");
+            AssertEqual("1000654010", NormalizePeppolIdForTest(" 1000654010 "), "No prefix must be trimmed cleanly");
+            AssertEqual(string.Empty, NormalizePeppolIdForTest(""), "Empty must remain empty");
+            AssertEqual(string.Empty, NormalizePeppolIdForTest("   "), "Whitespace must normalize to empty");
+            AssertEqual(string.Empty, NormalizePeppolIdForTest(null), "Null must normalize to empty");
+            AssertTrue(!string.Equals(NormalizePeppolIdForTest("100065401000003"), "1000654010", StringComparison.OrdinalIgnoreCase),
+                "15-digit TRN-only value must not match 10-digit Peppol ID");
+
+            const string xmlWithTrnInEndpoint = @"<?xml version=""1.0"" encoding=""UTF-8""?>
+<StandardBusinessDocument xmlns=""http://www.unece.org/cefact/namespaces/StandardBusinessDocumentHeader"">
+  <StandardBusinessDocumentHeader>
+    <HeaderVersion>1.0</HeaderVersion>
+    <Sender><Identifier Authority=""iso6523-actorid-upis"">0235:1000654010</Identifier></Sender>
+    <Receiver><Identifier Authority=""iso6523-actorid-upis"">0235:1000010551</Identifier></Receiver>
+    <DocumentIdentification>
+      <Standard>urn:oasis:names:specification:ubl:schema:xsd:Invoice-2</Standard>
+      <TypeVersion>2.1</TypeVersion>
+      <InstanceIdentifier>1000010551_AP_999</InstanceIdentifier>
+      <Type>Invoice</Type>
+    </DocumentIdentification>
+  </StandardBusinessDocumentHeader>
+  <Invoice xmlns=""urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"" xmlns:cac=""urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"" xmlns:cbc=""urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"">
+    <cbc:ID>1000010551_AP_999</cbc:ID>
+    <cbc:UUID>11111111-1111-4111-8111-111111111111</cbc:UUID>
+    <cbc:IssueDate>2026-11-30</cbc:IssueDate>
+    <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>
+    <cbc:DocumentCurrencyCode>AED</cbc:DocumentCurrencyCode>
+    <cac:AccountingSupplierParty><cac:Party>
+      <cbc:EndpointID schemeID=""0235"">100065401000003</cbc:EndpointID>
+      <cac:PartyTaxScheme><cbc:CompanyID>100065401000003</cbc:CompanyID><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme>
+      <cac:PartyLegalEntity><cbc:RegistrationName>HCC_SUPPLIER</cbc:RegistrationName></cac:PartyLegalEntity>
+    </cac:Party></cac:AccountingSupplierParty>
+    <cac:AccountingCustomerParty><cac:Party>
+      <cbc:EndpointID schemeID=""0235"">1000010551</cbc:EndpointID>
+      <cac:PartyTaxScheme><cbc:CompanyID>100001055100003</cbc:CompanyID><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme>
+      <cac:PartyLegalEntity><cbc:RegistrationName>OWN_CO</cbc:RegistrationName></cac:PartyLegalEntity>
+    </cac:Party></cac:AccountingCustomerParty>
+    <cac:LegalMonetaryTotal><cbc:PayableAmount currencyID=""AED"">105.00</cbc:PayableAmount></cac:LegalMonetaryTotal>
+    <cac:InvoiceLine><cbc:ID>1</cbc:ID><cbc:InvoicedQuantity unitCode=""EA"">1</cbc:InvoicedQuantity><cbc:LineExtensionAmount currencyID=""AED"">100.00</cbc:LineExtensionAmount></cac:InvoiceLine>
+  </Invoice>
+</StandardBusinessDocument>";
+
+            var mapped = TaxillaSyncManager.BuildUdoPayloadFromXml(xmlWithTrnInEndpoint, "tx-peppol-1", "SUCCESS", "AP", "TNX_INV_DTLCollection", 0, false);
+            AssertEqual("0235:1000654010", mapped.Payload["U_SenderId"]?.ToString(), "U_SenderId must preserve SBDH Sender");
+            AssertEqual("100065401000003", mapped.Payload["U_SupEndpt"]?.ToString(), "U_SupEndpt must preserve XML EndpointID");
+            AssertEqual("1000654010", NormalizePeppolIdForTest(mapped.Payload["U_SenderId"]?.ToString()), "Extracted Peppol ID from U_SenderId must be 10-digit");
+            AssertTrue(!string.Equals(NormalizePeppolIdForTest(mapped.Payload["U_SupEndpt"]?.ToString()), "1000654010", StringComparison.OrdinalIgnoreCase),
+                "TRN in U_SupEndpt must not be treated as 10-digit Peppol ID");
         }
 
 
