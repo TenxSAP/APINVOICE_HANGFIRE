@@ -124,3 +124,24 @@
   - [SAMPLE18] (DB: SAMPLE_DB18) Enabled=False, Inbound AP=AP, Outbound AR=False
   - [SAMPLE19] (DB: SAMPLE_DB19) Enabled=False, Inbound AP=AR, Outbound AR=False
   - [SAMPLE20] (DB: SAMPLE_DB20) Enabled=False, Inbound AP=AP, Outbound AR=False
+[2026-11-29 12:16:24] [TENANT_ROSTER] Configured Tenants (20):
+  - [SAMPLE1] (DB: ECCF_TESTLIVENEW) Enabled=True, Inbound AP=AP, Outbound AR=True
+  - [SAMPLE2] (DB: SAMPLE_DB2) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE3] (DB: SAMPLE_DB3) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE4] (DB: SAMPLE_DB4) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE5] (DB: SAMPLE_DB5) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE6] (DB: SAMPLE_DB6) Enabled=False, Inbound AP=AP, Outbound AR=True
+  - [SAMPLE7] (DB: SAMPLE_DB7) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE8] (DB: SAMPLE_DB8) Enabled=False, Inbound AP=AP, Outbound AR=True
+  - [SAMPLE9] (DB: SAMPLE_DB9) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE10] (DB: SAMPLE_DB10) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE11] (DB: SAMPLE_DB11) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE12] (DB: SAMPLE_DB12) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE13] (DB: SAMPLE_DB13) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE14] (DB: SAMPLE_DB14) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE15] (DB: SAMPLE_DB15) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE16] (DB: SAMPLE_DB16) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE17] (DB: SAMPLE_DB17) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE18] (DB: SAMPLE_DB18) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE19] (DB: SAMPLE_DB19) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE20] (DB: SAMPLE_DB20) Enabled=False, Inbound AP=AP, Outbound AR=False

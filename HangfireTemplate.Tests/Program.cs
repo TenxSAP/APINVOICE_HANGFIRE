@@ -184,7 +184,7 @@ namespace HangfireTemplate.Tests
                 ("ArPayloadOmitsUStatusAndRetainsUDocStatus", TestArPayloadOmitsUStatusAndRetainsUDocStatus),
                 ("ServiceLayerConfigException_UdoEndpoint_AbortsWithoutRetry", TestServiceLayerConfigException_UdoEndpoint_AbortsWithoutRetry),
                 ("NormalDocumentFailure_RecordsRetry", TestNormalDocumentFailure_RecordsRetry),
-                ("AllowedDocTypesFilter_SkipsArcan", TestAllowedDocTypesFilter_SkipsArcan),
+                ("InboundNoDocumentDroppedByPrefix", TestInboundNoDocumentDroppedByPrefix),
                 ("ApDuplicateQuery_IgnoresArRows", TestApDuplicateQuery_IgnoresArRows),
                 ("UdoPreflightCache_Ttl10Minutes", TestUdoPreflightCache_Ttl10Minutes),
                 ("RetryReset_DryRunAndApply", TestRetryReset_DryRunAndApply),
@@ -192,7 +192,7 @@ namespace HangfireTemplate.Tests
                 ("OrpcPayloadMapping_SetsUtypeApAndDocTypeCreditNote", TestOrpcPayloadMapping_SetsUtypeApAndDocTypeCreditNote),
                 ("OrpcServiceLayerPatch_And_DirectHanaUpdate_TargetOrpcAndPurchaseCreditNotes", TestOrpcServiceLayerPatch_And_DirectHanaUpdate_TargetOrpcAndPurchaseCreditNotes),
                 ("OrpcDuplicateCheck_MatchesUtypeAp", TestOrpcDuplicateCheck_MatchesUtypeAp),
-                ("AllowedDocTypesFilter_AcceptsApcrnAndArinv", TestAllowedDocTypesFilter_AcceptsApcrnAndArinv),
+                ("InboundUnparseableDoc_LogsWarningAndStoresErrorStatus", TestInboundUnparseableDoc_LogsWarningAndStoresErrorStatus),
                 ("ArcanCreditNote_MapsToCreditNoteAnd381", TestArcanCreditNote_MapsToCreditNoteAnd381)
             };
 
@@ -6235,27 +6235,15 @@ namespace HangfireTemplate.Tests
             }
         }
 
-        private static void TestAllowedDocTypesFilter_SkipsArcan()
+        private static void TestInboundNoDocumentDroppedByPrefix()
         {
-            // ExtractDocTypeCode verification
-            AssertEqual("ARINV", TaxillaSyncManager.ExtractDocTypeCode("1000654010_ARINV_170766"), "3-part identifier extraction");
-            AssertEqual("ARCAN", TaxillaSyncManager.ExtractDocTypeCode("1000685576_ARCAN_12136"), "ARCAN extraction");
-            AssertEqual("ARCRN", TaxillaSyncManager.ExtractDocTypeCode("ARCRN_12345"), "2-part identifier extraction");
-
-            // Allowed doc types set
-            var allowed = TaxillaSyncManager.GetAllowedDocTypes();
-            AssertTrue(allowed.Contains("ARINV"), "ARINV must be allowed");
-            AssertTrue(allowed.Contains("ARCRN"), "ARCRN must be allowed");
-            AssertTrue(allowed.Contains("ARCAN"), "ARCAN must be allowed");
-            AssertTrue(!allowed.Contains("UNKNOWN"), "UNKNOWN must NOT be allowed");
-
-            string tempRoot = Path.Combine(Path.GetTempPath(), $"tenx-filter-{Guid.NewGuid():N}");
+            string tempRoot = Path.Combine(Path.GetTempPath(), $"tenx-noprefixdrop-{Guid.NewGuid():N}");
             try
             {
                 TenXLogger.ConfigureForTests(tempRoot);
                 TaxillaSyncManager.LogBaseDirectoryOverride = tempRoot;
 
-                const string sampleXml = @"<Invoice xmlns=""urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"" xmlns:cbc=""urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"" xmlns:cac=""urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2""><cbc:ID>1002131702_ARINV_OK</cbc:ID><cbc:IssueDate>2026-11-11</cbc:IssueDate><cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode><cbc:DocumentCurrencyCode>AED</cbc:DocumentCurrencyCode><cac:LegalMonetaryTotal><cbc:PayableAmount currencyID=""AED"">10.00</cbc:PayableAmount></cac:LegalMonetaryTotal><cac:InvoiceLine><cbc:ID>1</cbc:ID><cbc:InvoicedQuantity unitCode=""EA"">1</cbc:InvoicedQuantity><cbc:LineExtensionAmount currencyID=""AED"">10.00</cbc:LineExtensionAmount><cac:Item><cbc:Name>Test</cbc:Name></cac:Item><cac:Price><cbc:PriceAmount currencyID=""AED"">10.00</cbc:PriceAmount></cac:Price></cac:InvoiceLine></Invoice>";
+                const string sampleXml = @"<Invoice xmlns=""urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"" xmlns:cbc=""urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"" xmlns:cac=""urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2""><cbc:ID>1002131702_DOC_OK</cbc:ID><cbc:IssueDate>2026-11-11</cbc:IssueDate><cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode><cbc:DocumentCurrencyCode>AED</cbc:DocumentCurrencyCode><cac:LegalMonetaryTotal><cbc:PayableAmount currencyID=""AED"">10.00</cbc:PayableAmount></cac:LegalMonetaryTotal><cac:InvoiceLine><cbc:ID>1</cbc:ID><cbc:InvoicedQuantity unitCode=""EA"">1</cbc:InvoicedQuantity><cbc:LineExtensionAmount currencyID=""AED"">10.00</cbc:LineExtensionAmount><cac:Item><cbc:Name>Test</cbc:Name></cac:Item><cac:Price><cbc:PriceAmount currencyID=""AED"">10.00</cbc:PriceAmount></cac:Price></cac:InvoiceLine></Invoice>";
 
                 var cfg = new TaxillaConfig
                 {
@@ -6275,14 +6263,15 @@ namespace HangfireTemplate.Tests
                 };
 
                 int postCalls = 0;
+                var postedDocIds = new List<string>();
                 var transport = new FakeSyncTransport(sampleXml)
                 {
                     CallGetApiHandler = (url, token, runId, docRef, txId) =>
                     {
                         if (url.Contains("instance-identifiers"))
-                            return "{\"response\":[{\"instanceIdentifier\":\"1000685576_UNKNOWN_12136\",\"transmissionType\":\"inbound\",\"status\":\"SUCCESS\"},{\"instanceIdentifier\":\"1002131702_ARINV_OK\",\"transmissionType\":\"inbound\",\"status\":\"SUCCESS\"}]}";
+                            return @"{""response"":[{""instanceIdentifier"":""1000685576_CUSTOM_12136"",""transmissionType"":""inbound"",""status"":""SUCCESS""},{""instanceIdentifier"":""1002131702_ARINV_OK"",""transmissionType"":""inbound"",""status"":""SUCCESS""},{""instanceIdentifier"":""1000010551_ARCAN_2609071"",""transmissionType"":""inbound"",""status"":""SUCCESS""}]}";
                         if (url.Contains("transactions/INBOUND"))
-                            return "{\"response\":{\"transactionDetailFlow\":[{\"transmissionType\":\"inbound\",\"transactionId\":\"flow-tx-ok\",\"status\":\"SUCCESS\"}]}}";
+                            return @"{""response"":{""transactionDetailFlow"":[{""transmissionType"":""inbound"",""transactionId"":""flow-tx-" + txId + @""",""status"":""SUCCESS""}]}}";
                         if (url.Contains("transaction-stream"))
                             return sampleXml;
                         return string.Empty;
@@ -6290,21 +6279,19 @@ namespace HangfireTemplate.Tests
                     PostUdoHandler = (mapped, instId, transactionId, attemptNumber, config, runId) =>
                     {
                         postCalls++;
-                        return System.Threading.Tasks.Task.FromResult("1001");
+                        postedDocIds.Add(transactionId);
+                        return System.Threading.Tasks.Task.FromResult("100" + postCalls);
                     }
                 };
 
                 var mgr = new TaxillaSyncManager(new FakeConfigProvider(cfg), transport);
                 string res = mgr.SyncAllIncomingDocuments("2026-11-01", "2026-11-12");
 
-                AssertEqual(1, postCalls, "Only 1 doc (ARINV) must be posted; UNKNOWN must be skipped before processing");
-                AssertTrue(res.Contains("Processed: 1"), "Summary must report 1 processed");
-
-                string syncLog = Path.Combine(tempRoot, "TaxillaSync", $"{TenXLogger.DatabaseTag}_TaxillaSync_{DateTime.Now:yyyyMMdd}.log");
-                AssertTrue(File.Exists(syncLog), "Sync log must exist");
-                string logContent = File.ReadAllText(syncLog);
-                AssertTrue(logContent.Contains("outcome=SKIPPED_UNSUPPORTED_TYPE, count=1"), "Must log SKIPPED_UNSUPPORTED_TYPE summary count 1");
-                AssertTrue(logContent.Contains("DOC_TYPE_SKIPPED_UNSUPPORTED"), "Must log DOC_TYPE_SKIPPED_UNSUPPORTED warning");
+                AssertEqual(3, postCalls, "All 3 documents with various prefixes must be posted without prefix filtering");
+                AssertTrue(res.Contains("Processed: 3"), "Summary must report 3 processed");
+                AssertTrue(postedDocIds.Any(id => id.Contains("1000685576_CUSTOM_12136")), "CUSTOM prefix document must be processed");
+                AssertTrue(postedDocIds.Any(id => id.Contains("1002131702_ARINV_OK")), "ARINV prefix document must be processed");
+                AssertTrue(postedDocIds.Any(id => id.Contains("1000010551_ARCAN_2609071")), "ARCAN prefix document must be processed");
             }
             finally
             {
@@ -6489,17 +6476,18 @@ namespace HangfireTemplate.Tests
                 "IsArDocumentDuplicateInternal must check U_TYPE='AP' when targetDocType is AP or sapKey starts with 19:");
         }
 
-        private static void TestAllowedDocTypesFilter_AcceptsApcrnAndArinv()
+        private static void TestInboundUnparseableDoc_LogsWarningAndStoresErrorStatus()
         {
-            var allowed = TaxillaSyncManager.GetAllowedDocTypes();
-            AssertTrue(allowed.Contains("ARINV"), "ARINV must be allowed");
-            AssertTrue(allowed.Contains("ARCRN"), "ARCRN must be allowed");
-            AssertTrue(allowed.Contains("ARCAN"), "ARCAN must be allowed");
-            AssertTrue(allowed.Contains("APINV"), "APINV must be allowed");
-            AssertTrue(allowed.Contains("APCRN"), "APCRN must be allowed");
-            AssertTrue(allowed.Contains("INV"), "INV must be allowed");
-            AssertTrue(allowed.Contains("CRN"), "CRN must be allowed");
-            AssertTrue(!allowed.Contains("UNKNOWN"), "UNKNOWN must NOT be allowed");
+            string invalidXml = "<invalid><corrupt xml";
+            var errorPayload = TaxillaSyncManager.BuildErrorUdoPayload(invalidXml, "TEST_ERR_DOC_001", "Invalid XML structure", "AP", "TNX_INV_DTLCollection");
+
+            AssertEqual("Unknown", errorPayload.DocumentType, "DocumentType must be Unknown for unparseable doc");
+            AssertEqual("ERROR", errorPayload.Payload["U_DOCSTATUS"]?.ToString(), "U_DOCSTATUS must be ERROR");
+            AssertEqual("ERROR", errorPayload.Payload["U_STATUS"]?.ToString(), "U_STATUS must be ERROR");
+            AssertEqual("ERROR", errorPayload.Payload["U_STATUS1"]?.ToString(), "U_STATUS1 must be ERROR");
+            AssertEqual("TEST_ERR_DOC_001", errorPayload.Payload["U_InstId"]?.ToString(), "U_InstId must match transactionId");
+            AssertTrue((errorPayload.Payload["U_LASTERR"]?.ToString() ?? "").Contains("Invalid XML structure"), "U_LASTERR must record the parse error reason");
+            AssertEqual("AP", errorPayload.Payload["U_TYPE"]?.ToString(), "U_TYPE must default to AP");
         }
 
         private static void TestArcanCreditNote_MapsToCreditNoteAnd381()

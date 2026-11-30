@@ -1032,30 +1032,8 @@ namespace HangfireTemplate.Services
                     TenXLogger.Step("TaxillaSync", runId, "LIST_PAGE", $"page={pagingState}, url={listUrl}, itemCount={itemCount}, elapsedMs={pageSw.ElapsedMilliseconds}");
                     if (items == null || items.Count == 0) break;
 
-                    // Filter allowed document types before duplicate checking or processing
-                    var allowedDocTypes = GetAllowedDocTypes();
-                    var candidateItems = new List<JObject>();
-                    int pageSkippedUnsupportedType = 0;
-
-                    foreach (JObject item in items)
-                    {
-                        string transactionId = item["instanceIdentifier"]?.ToString();
-                        string code = ExtractDocTypeCode(transactionId);
-                        if (!string.IsNullOrEmpty(code) && !allowedDocTypes.Contains(code))
-                        {
-                            pageSkippedUnsupportedType++;
-                            TenXLogger.Warn("TaxillaSync", runId, transactionId ?? "-", transactionId ?? "-", "DOC_TYPE_SKIPPED_UNSUPPORTED",
-                                $"Skipping document '{transactionId}': docTypeCode '{code}' is not in allowed document types list [{string.Join(",", allowedDocTypes)}].");
-                            continue;
-                        }
-                        candidateItems.Add(item);
-                    }
-
-                    if (pageSkippedUnsupportedType > 0)
-                    {
-                        totalSkippedUnsupportedType += pageSkippedUnsupportedType;
-                    }
-
+                    // Process every document returned by Taxilla API without prefix-based filtering
+                    var candidateItems = items != null ? items.OfType<JObject>().ToList() : new List<JObject>();
                     if (candidateItems.Count == 0) continue;
 
                     // Preflight UDO endpoint check is validated on demand before post via cached ValidateUdoEndpointPreflight
@@ -1611,9 +1589,8 @@ namespace HangfireTemplate.Services
                     using (IDisposable hanaDbScope = !string.IsNullOrWhiteSpace(liveSchema) ? TenXLogger.BeginDatabaseScope(liveSchema) : null)
                     {
                         var inPlaceholders = string.Join(", ", ids.Select((_, idx) => "?"));
-                        string query = $@"SELECT ""U_InstId"", ""U_TransID"" FROM ""@TNX_INV_HDR"" 
-                                         WHERE ""U_TYPE"" = 'AP' AND (UPPER(TRIM(""U_InstId"")) IN ({inPlaceholders}) 
-                                            OR UPPER(TRIM(""U_TransID"")) IN ({inPlaceholders}))";
+                        string query = $@"SELECT ""U_InstId"" FROM ""@TNX_INV_HDR"" 
+                                         WHERE ""U_TYPE"" = 'AP' AND UPPER(TRIM(""U_InstId"")) IN ({inPlaceholders})";
 
                         using (IDbCommand cmd = conn.CreateCommand())
                         {
@@ -1622,25 +1599,15 @@ namespace HangfireTemplate.Services
                             {
                                 HanaConnectionFactory.AddParameter(cmd, "pInst" + i, ids[i]);
                             }
-                            for (int i = 0; i < ids.Count; i++)
-                            {
-                                HanaConnectionFactory.AddParameter(cmd, "pTrans" + i, ids[i]);
-                            }
 
                             using (var reader = cmd.ExecuteReader())
                             {
                                 while (reader.Read())
                                 {
                                     string dbInst = reader.IsDBNull(0) ? string.Empty : reader.GetString(0)?.Trim();
-                                    string dbTrans = reader.IsDBNull(1) ? string.Empty : reader.GetString(1)?.Trim();
-
                                     if (!string.IsNullOrEmpty(dbInst))
                                     {
                                         result[dbInst] = "U_InstId";
-                                    }
-                                    if (!string.IsNullOrEmpty(dbTrans))
-                                    {
-                                        result[dbTrans] = "U_TransID";
                                     }
                                 }
                             }
@@ -1685,29 +1652,22 @@ namespace HangfireTemplate.Services
                     string liveSchema = TryReadHanaCurrentSchema(conn);
                     using (IDisposable hanaDbScope = !string.IsNullOrWhiteSpace(liveSchema) ? TenXLogger.BeginDatabaseScope(liveSchema) : null)
                     {
-                        // Check strictly if documentId matches U_InstId or U_TransID for AP type only
-                        string query = @"SELECT ""U_InstId"", ""U_TransID"" FROM ""@TNX_INV_HDR"" 
-                                         WHERE ""U_TYPE"" = 'AP' AND (UPPER(TRIM(""U_InstId"")) = UPPER(?) 
-                                            OR UPPER(TRIM(""U_TransID"")) = UPPER(?))
+                        // Dedupe on U_InstId only for AP type
+                        string query = @"SELECT ""U_InstId"" FROM ""@TNX_INV_HDR"" 
+                                         WHERE ""U_TYPE"" = 'AP' AND UPPER(TRIM(""U_InstId"")) = UPPER(?)
                                          LIMIT 1";
 
                         using (IDbCommand cmd = conn.CreateCommand())
                         {
                             cmd.CommandText = query;
                             HanaConnectionFactory.AddParameter(cmd, "p1", trimmedId);
-                            HanaConnectionFactory.AddParameter(cmd, "p2", trimmedId);
 
                             using (var reader = cmd.ExecuteReader())
                             {
                                 bool isDup = reader.Read();
                                 if (isDup)
                                 {
-                                    string dbInstId = reader.IsDBNull(0) ? string.Empty : reader.GetString(0)?.Trim();
-                                    string dbTransId = reader.IsDBNull(1) ? string.Empty : reader.GetString(1)?.Trim();
-                                    if (string.Equals(dbInstId, trimmedId, StringComparison.OrdinalIgnoreCase))
-                                        matchedKey = "U_InstId";
-                                    else
-                                        matchedKey = "U_TransID";
+                                    matchedKey = "U_InstId";
                                 }
                                 sw.Stop();
                                 TenXLogger.Step("TaxillaSync", runId, trimmedId, trimmedId, "DOC_DUPLICATE_CHECK",
@@ -1881,15 +1841,29 @@ namespace HangfireTemplate.Services
                 bool setProcStatus = config != null && config.SetProcStatus;
                 int maxXmlLength = GetConfigInt("TaxillaMaxXmlLength", DefaultMaxXmlLength, allowZero: true);
 
-                MappedUdoPayload mapped = BuildUdoPayloadFromXml(
-                    xmlContent,
-                    transactionId,
-                    docStatus,
-                    docTypeCode,
-                    childCollectionName,
-                    maxXmlLength,
-                    setProcStatus
-                );
+                MappedUdoPayload mapped;
+                try
+                {
+                    mapped = BuildUdoPayloadFromXml(
+                        xmlContent,
+                        transactionId,
+                        docStatus,
+                        docTypeCode,
+                        childCollectionName,
+                        maxXmlLength,
+                        setProcStatus
+                    );
+                }
+                catch (Exception parseEx)
+                {
+                    TenXLogger.Warn("TaxillaSync", runId, docRefHint, transactionId, "DOC_UNPARSEABLE",
+                        $"Document '{transactionId}' cannot be recognised or parsed: {parseEx.Message}");
+                    await WriteLogToFileAsync(transactionId, "WARNING",
+                        $"Document '{transactionId}' cannot be recognised or parsed: {parseEx.Message}. Storing with error status in UDO.",
+                        runId, docRefHint, "DOC_UNPARSEABLE", alreadyLoggedToTenX: true);
+
+                    mapped = BuildErrorUdoPayload(xmlContent, transactionId, parseEx.Message, docTypeCode, childCollectionName);
+                }
 
                 string docRef = !string.IsNullOrWhiteSpace(mapped.DocumentReference) ? mapped.DocumentReference : docRefHint;
                 TenXLogger.Step("TaxillaSync", runId, docRef, transactionId, "DOC_KIND_DETECTED",
@@ -1930,7 +1904,7 @@ namespace HangfireTemplate.Services
                     $"U_TYPE={mapped.Payload["U_TYPE"]}, U_DocType={mapped.Payload["U_DocType"]}, U_InvType={mapped.Payload["U_InvType"]}, U_PROCSTS={(mapped.IncludedProcStatus ? "N" : "omitted")}, lines={mapped.LineCount}, clamped=[{string.Join(", ", mapped.TruncatedFields)}], payloadChars={jsonText.Length}");
 
                 // Pre-POST Safety Assertion: Ensure U_SupName and U_CstName match the XML party blocks
-                if (!string.Equals(mapped.Payload["U_TYPE"]?.ToString(), "AR", StringComparison.OrdinalIgnoreCase))
+                if (mapped.DocumentType != "Unknown" && !string.Equals(mapped.Payload["U_TYPE"]?.ToString(), "AR", StringComparison.OrdinalIgnoreCase))
                 {
                     XDocument parsedXmlForAssert = XDocument.Parse(xmlContent);
                     var assertRoot = parsedXmlForAssert.Root;
@@ -2377,6 +2351,55 @@ namespace HangfireTemplate.Services
                 : BuildInvoicePayload(xdoc, xmlContent, transactionId, docStatus, docTypeCode, childCollectionName, maxXmlLength, setProcStatus, detectionMethod);
         }
 
+        internal static MappedUdoPayload BuildErrorUdoPayload(
+            string xmlContent,
+            string transactionId,
+            string reason,
+            string docTypeCode = DefaultTaxillaDocTypeCode,
+            string childCollectionName = DefaultUdoChildCollection)
+        {
+            if (string.IsNullOrWhiteSpace(childCollectionName))
+            {
+                childCollectionName = DefaultUdoChildCollection;
+            }
+            string resolvedDocTypeCode = string.IsNullOrWhiteSpace(docTypeCode) ? DefaultTaxillaDocTypeCode : docTypeCode.Trim().ToUpperInvariant();
+            if (resolvedDocTypeCode != "AR" && resolvedDocTypeCode != "AP")
+            {
+                resolvedDocTypeCode = DefaultTaxillaDocTypeCode;
+            }
+
+            var oJson = new JObject
+            {
+                ["U_DocType"] = "Unknown",
+                ["U_DOCSTATUS"] = "ERROR",
+                ["U_STATUS"] = "ERROR",
+                ["U_STATUS1"] = "ERROR",
+                ["U_LASTERR"] = reason != null && reason.Length > 254 ? reason.Substring(0, 254) : (reason ?? "Unparseable XML"),
+                ["U_InstId"] = transactionId ?? "",
+                ["U_TransID"] = transactionId ?? "",
+                ["U_TYPE"] = resolvedDocTypeCode,
+                ["U_InvDate"] = DateTime.Today.ToString("yyyy-MM-dd"),
+                [childCollectionName] = new JArray()
+            };
+
+            if (!string.IsNullOrEmpty(xmlContent))
+            {
+                oJson["U_XML"] = xmlContent;
+            }
+
+            return new MappedUdoPayload
+            {
+                Payload = oJson,
+                DocumentReference = transactionId,
+                InstanceId = transactionId,
+                DocumentType = "Unknown",
+                DetectionMethod = "unparseable-error-fallback",
+                IsCreditNote = false,
+                LineCount = 0,
+                TruncatedFields = new List<string>()
+            };
+        }
+
         internal static MappedUdoPayload BuildArUdoPayloadFromXml(
             string xmlContent,
             string transactionId,
@@ -2448,19 +2471,16 @@ namespace HangfireTemplate.Services
                 }
             }
 
-            // 3. SBDH DocumentIdentification Type / Standard / InstanceIdentifier
+            // 3. SBDH DocumentIdentification Type / Standard
             string sbdhType = sbdhHeader?.Element(sbdhNs + "DocumentIdentification")?.Element(sbdhNs + "Type")?.Value;
             if (!string.IsNullOrWhiteSpace(sbdhType))
             {
-                if (sbdhType.IndexOf("CreditNote", StringComparison.OrdinalIgnoreCase) >= 0
-                    || string.Equals(sbdhType.Trim(), "ARCRN", StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(sbdhType.Trim(), "ARCAN", StringComparison.OrdinalIgnoreCase))
+                if (sbdhType.IndexOf("CreditNote", StringComparison.OrdinalIgnoreCase) >= 0)
                 {
                     detectionMethod = $"SBDH DocumentIdentification/Type ({sbdhType.Trim()})";
                     return DocumentKind.CreditNote;
                 }
-                if (sbdhType.IndexOf("Invoice", StringComparison.OrdinalIgnoreCase) >= 0
-                    || string.Equals(sbdhType.Trim(), "ARINV", StringComparison.OrdinalIgnoreCase))
+                if (sbdhType.IndexOf("Invoice", StringComparison.OrdinalIgnoreCase) >= 0)
                 {
                     detectionMethod = $"SBDH DocumentIdentification/Type ({sbdhType.Trim()})";
                     return DocumentKind.Invoice;
@@ -2468,24 +2488,17 @@ namespace HangfireTemplate.Services
             }
 
             string sbdhStd = sbdhHeader?.Element(sbdhNs + "DocumentIdentification")?.Element(sbdhNs + "Standard")?.Value;
-            if (!string.IsNullOrWhiteSpace(sbdhStd)
-                && sbdhStd.IndexOf("CreditNote", StringComparison.OrdinalIgnoreCase) >= 0)
+            if (!string.IsNullOrWhiteSpace(sbdhStd))
             {
-                detectionMethod = "SBDH DocumentIdentification/Standard (CreditNote)";
-                return DocumentKind.CreditNote;
-            }
-
-            string instId = sbdhHeader?.Element(sbdhNs + "DocumentIdentification")?.Element(sbdhNs + "InstanceIdentifier")?.Value;
-            if (!string.IsNullOrWhiteSpace(instId))
-            {
-                string code = ExtractDocTypeCode(instId);
-                if (string.Equals(code, "ARCRN", StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(code, "ARCAN", StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(code, "APCRN", StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(code, "CRN", StringComparison.OrdinalIgnoreCase))
+                if (sbdhStd.IndexOf("CreditNote", StringComparison.OrdinalIgnoreCase) >= 0)
                 {
-                    detectionMethod = $"SBDH InstanceIdentifier ({code})";
+                    detectionMethod = "SBDH DocumentIdentification/Standard (CreditNote)";
                     return DocumentKind.CreditNote;
+                }
+                if (sbdhStd.IndexOf("Invoice", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    detectionMethod = "SBDH DocumentIdentification/Standard (Invoice)";
+                    return DocumentKind.Invoice;
                 }
             }
 
@@ -2570,6 +2583,14 @@ namespace HangfireTemplate.Services
                      ?? root;
 
             string invType = docEl?.Element(cbcNs + "InvoiceTypeCode")?.Value;
+            if (string.IsNullOrWhiteSpace(invType))
+            {
+                invType = docEl?.Element(cbcNs + "CreditNoteTypeCode")?.Value;
+            }
+            if (string.IsNullOrWhiteSpace(invType))
+            {
+                invType = "380";
+            }
             var lines = docEl != null ? docEl.Elements(cacNs + "InvoiceLine").ToList() : new List<XElement>();
             bool usedLineFallback = false;
             if (lines.Count == 0 && docEl != null)
@@ -2879,6 +2900,31 @@ namespace HangfireTemplate.Services
             string resolvedDocTypeCode = string.IsNullOrWhiteSpace(docTypeCode)
                 ? (isOutbound ? "AR" : DefaultTaxillaDocTypeCode)
                 : docTypeCode.Trim().ToUpperInvariant();
+
+            if (!isOutbound)
+            {
+                string currentTenantId = HangfireTemplate.Config.TenantContext.Current?.Id;
+                if (!string.IsNullOrWhiteSpace(currentTenantId))
+                {
+                    string cleanTenant = currentTenantId.Trim();
+                    string sId = sbdh.SenderId ?? "";
+                    string rId = sbdh.ReceiverId ?? "";
+                    bool matchesSender = sId.Equals(cleanTenant, StringComparison.OrdinalIgnoreCase)
+                        || sId.EndsWith(":" + cleanTenant, StringComparison.OrdinalIgnoreCase);
+                    bool matchesReceiver = rId.Equals(cleanTenant, StringComparison.OrdinalIgnoreCase)
+                        || rId.EndsWith(":" + cleanTenant, StringComparison.OrdinalIgnoreCase);
+
+                    if (matchesSender && !matchesReceiver)
+                    {
+                        resolvedDocTypeCode = "AR";
+                    }
+                    else if (matchesReceiver && !matchesSender)
+                    {
+                        resolvedDocTypeCode = "AP";
+                    }
+                }
+            }
+
             if (resolvedDocTypeCode != "AR" && resolvedDocTypeCode != "AP")
             {
                 TenXLogger.Warn("TaxillaSync", "-", "-", transactionId, "DOC_MAP",
@@ -3707,35 +3753,6 @@ namespace HangfireTemplate.Services
                     SaveRetryStatesUnsafe(stateFilePath, states);
                 }
             }
-        }
-
-        internal static HashSet<string> GetAllowedDocTypes()
-        {
-            string setting = ConfigurationManager.AppSettings["TaxillaAllowedDocTypes"];
-            if (string.IsNullOrWhiteSpace(setting))
-            {
-                setting = "ARINV,ARCRN,ARCAN,APINV,APCRN,INV,CRN";
-            }
-            var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var p in setting.Split(new[] { ',', ';', '|' }, StringSplitOptions.RemoveEmptyEntries))
-            {
-                string trimmed = p.Trim();
-                if (!string.IsNullOrEmpty(trimmed))
-                {
-                    set.Add(trimmed);
-                }
-            }
-            if (set.Count == 0)
-            {
-                set.Add("ARINV");
-                set.Add("ARCRN");
-                set.Add("ARCAN");
-                set.Add("APINV");
-                set.Add("APCRN");
-                set.Add("INV");
-                set.Add("CRN");
-            }
-            return set;
         }
 
         internal static string ExtractDocTypeCode(string instanceIdentifier)
