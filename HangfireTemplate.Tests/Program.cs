@@ -193,7 +193,13 @@ namespace HangfireTemplate.Tests
                 ("OrpcServiceLayerPatch_And_DirectHanaUpdate_TargetOrpcAndPurchaseCreditNotes", TestOrpcServiceLayerPatch_And_DirectHanaUpdate_TargetOrpcAndPurchaseCreditNotes),
                 ("OrpcDuplicateCheck_MatchesUtypeAp", TestOrpcDuplicateCheck_MatchesUtypeAp),
                 ("InboundUnparseableDoc_LogsWarningAndStoresErrorStatus", TestInboundUnparseableDoc_LogsWarningAndStoresErrorStatus),
-                ("ArcanCreditNote_MapsToCreditNoteAnd381", TestArcanCreditNote_MapsToCreditNoteAnd381)
+                ("ArcanCreditNote_MapsToCreditNoteAnd381", TestArcanCreditNote_MapsToCreditNoteAnd381),
+                ("TronStride_TenantConfigPropagationAndRoutingResolution", TestTronStride_TenantConfigPropagationAndRoutingResolution),
+                ("TronStride_PerTenantAndDirectionSemaphoreIsolation", TestTronStride_PerTenantAndDirectionSemaphoreIsolation),
+                ("TronStride_ArSyncJobRunsAutomaticallyForTronStrideAndSkipsForTaxilla", TestTronStride_ArSyncJobRunsAutomaticallyForTronStrideAndSkipsForTaxilla),
+                ("TronStride_ApCancellationAndRoutingScope", TestTronStride_ApCancellationAndRoutingScope),
+                ("TronStride_TnxInvfDynamicFieldResolution", TestTronStride_TnxInvfDynamicFieldResolution),
+                ("TronStride_ReconciliationHelpersAndTableRouting", TestTronStride_ReconciliationHelpersAndTableRouting)
             };
 
             int passed = 0;
@@ -2091,10 +2097,12 @@ namespace HangfireTemplate.Tests
 
                 if (id == "SAMPLE1")
                 {
-                    AssertTrue(companyDb == "ECCF_TESTLIVENEW" || companyDb == "EINVOICE", "SAMPLE1 companyDb");
-                    string expectedMask = companyDb == "EINVOICE"
-                        ? "Driver={HDBODBC32};UID=[REDACTED];PWD=[REDACTED];SERVERNODE=192.168.51.19:30015;CS={EINVOICE}"
-                        : "Driver={HDBODBC32};UID=[REDACTED];PWD=[REDACTED];SERVERNODE=sapdb:30015;CS={ECCF_TESTLIVENEW}";
+                    AssertTrue(companyDb == "ECCF_TESTLIVENEW" || companyDb == "EINVOICE" || companyDb == "Z_TESTEINVOICE", "SAMPLE1 companyDb");
+                    string expectedMask = companyDb == "ECCF_TESTLIVENEW"
+                        ? "Driver={HDBODBC32};UID=[REDACTED];PWD=[REDACTED];SERVERNODE=sapdb:30015;CS={ECCF_TESTLIVENEW}"
+                        : companyDb == "Z_TESTEINVOICE"
+                            ? "Driver={HDBODBC32};UID=[REDACTED];PWD=[REDACTED];SERVERNODE=192.168.1.43:30015;CS={Z_TESTEINVOICE}"
+                            : $"Driver={{HDBODBC32}};UID=[REDACTED];PWD=[REDACTED];SERVERNODE=192.168.1.43:30015;CS={{{companyDb}}}";
                     AssertEqual(expectedMask, HanaConnectionFactory.Mask(rawConn), "SAMPLE1 hanaConnection masked");
                 }
 
@@ -3446,13 +3454,15 @@ namespace HangfireTemplate.Tests
             AssertTrue(realTenants.Count >= 5, $"All sample tenants must load cleanly from tenants.config, loaded: {realTenants.Count}");
             var sample1 = realTenants.FirstOrDefault(t => t.Id == "SAMPLE1");
             AssertTrue(sample1 != null, "SAMPLE1 tenant must be loaded");
-            AssertTrue(sample1.CompanyDb == "ECCF_TESTLIVENEW" || sample1.CompanyDb == "EINVOICE", "SAMPLE1 companyDb must be ECCF_TESTLIVENEW or EINVOICE");
+            AssertTrue(sample1.CompanyDb == "ECCF_TESTLIVENEW" || sample1.CompanyDb == "EINVOICE" || sample1.CompanyDb == "Z_TESTEINVOICE", "SAMPLE1 companyDb must be ECCF_TESTLIVENEW, EINVOICE, or Z_TESTEINVOICE");
             AssertEqual("tenants.config", sample1.HanaConnectionSource, "SAMPLE1 HanaConnectionSource");
             AssertTrue(HanaConnectionFactory.IsOdbc(sample1.HanaConnection), "SAMPLE1 must use ODBC format");
             AssertEqual(sample1.CompanyDb, HanaConnectionFactory.ParseSchema(sample1.HanaConnection), "SAMPLE1 schema matches companyDb");
-            string expMask = sample1.CompanyDb == "EINVOICE"
-                ? "Driver={HDBODBC32};UID=[REDACTED];PWD=[REDACTED];SERVERNODE=192.168.51.19:30015;CS={EINVOICE}"
-                : "Driver={HDBODBC32};UID=[REDACTED];PWD=[REDACTED];SERVERNODE=sapdb:30015;CS={ECCF_TESTLIVENEW}";
+            string expMask = sample1.CompanyDb == "ECCF_TESTLIVENEW"
+                ? "Driver={HDBODBC32};UID=[REDACTED];PWD=[REDACTED];SERVERNODE=sapdb:30015;CS={ECCF_TESTLIVENEW}"
+                : sample1.CompanyDb == "Z_TESTEINVOICE"
+                    ? "Driver={HDBODBC32};UID=[REDACTED];PWD=[REDACTED];SERVERNODE=192.168.1.43:30015;CS={Z_TESTEINVOICE}"
+                    : $"Driver={{HDBODBC32}};UID=[REDACTED];PWD=[REDACTED];SERVERNODE=192.168.1.43:30015;CS={{{sample1.CompanyDb}}}";
             AssertEqual(expMask, HanaConnectionFactory.Mask(sample1.HanaConnection), "SAMPLE1 ODBC string masked");
             AssertTrue(sample1.HasPlaceholderCredentials || sample1.HanaConnection.Contains("Ecf@BS321") || sample1.HanaConnection.Contains("Abcd@1234"), "SAMPLE1 credentials check");
             AssertTrue(sample1.ServiceLayerUrl.Contains(":50000/b1s/v1/"), "SAMPLE1 serviceLayerUrl");
@@ -6552,6 +6562,294 @@ namespace HangfireTemplate.Tests
             AssertEqual("CreditNote", mappedOutbound.Payload["U_DocType"]?.ToString(), "U_DocType must be CreditNote for outbound ARCAN");
             AssertEqual("381", mappedOutbound.Payload["U_InvType"]?.ToString(), "U_InvType must be 381 for outbound ARCAN");
             AssertEqual("AR", mappedOutbound.Payload["U_TYPE"]?.ToString(), "U_TYPE must be AR for outbound ARCAN");
+        }
+
+        private static void TestTronStride_TenantConfigPropagationAndRoutingResolution()
+        {
+            var section = new TenantsSection();
+            section.Tenants.Add(new TenantElement
+            {
+                Id = "TRON1",
+                Enabled = true,
+                CompanyDb = "DB_TRON1",
+                HanaConnection = "Server=127.0.0.1:30015;UserName=SYSTEM;Password=Secret123;CurrentSchema=DB_TRON1;",
+                ServiceLayerUrl = "https://127.0.0.1:50000/b1s/v1/",
+                SapUser = "manager",
+                SapPassword = "Secret123",
+                DocTypeCode = "AP",
+                ArSyncEnabled = true,
+                Provider = "TronStride",
+                TronStrideBaseUrl = "https://tron.test.local/",
+                TronStrideApiKey = "TEST_KEY_1",
+                TronStrideCompanyId = "999"
+            });
+            section.Tenants.Add(new TenantElement
+            {
+                Id = "TAX1",
+                Enabled = true,
+                CompanyDb = "DB_TAX1",
+                HanaConnection = "Server=127.0.0.1:30015;UserName=SYSTEM;Password=Secret123;CurrentSchema=DB_TAX1;",
+                ServiceLayerUrl = "https://127.0.0.1:50000/b1s/v1/",
+                SapUser = "manager",
+                SapPassword = "Secret123",
+                DocTypeCode = "AP",
+                ArSyncEnabled = true,
+                Provider = "Taxilla"
+            });
+
+            var prev = TenantContext.Current;
+            try
+            {
+                TenantRegistry.ResetForTesting();
+                var loaded = TenantRegistry.LoadTenants(
+                    sectionProvider: () => section,
+                    appSettingReader: k => k == "TenantLoopEnabled" ? "true" : null,
+                    connectionStringReader: _ => null);
+
+                var tron = loaded.First(t => t.Id == "TRON1");
+                var tax = loaded.First(t => t.Id == "TAX1");
+
+                AssertEqual("TronStride", tron.Provider, "Provider must propagate to TenantContext");
+                AssertEqual("https://tron.test.local", tron.TronStrideBaseUrl, "TronStrideBaseUrl must propagate and trim trailing slash");
+                AssertEqual("TEST_KEY_1", tron.TronStrideApiKey, "TronStrideApiKey must propagate to TenantContext");
+                AssertEqual("999", tron.TronStrideCompanyId, "TronStrideCompanyId must propagate to TenantContext");
+
+                TenantContext.Current = tron;
+                AssertEqual("1", TronStrideSyncManager.GetRoutingType(null), "TronStride provider must route to 1");
+                var tronMgr = new TronStrideSyncManager();
+                AssertEqual("https://tron.test.local", tronMgr.BaseUrl, "TronStrideSyncManager must resolve BaseUrl from TenantContext");
+                AssertEqual("TEST_KEY_1", tronMgr.ApiKey, "TronStrideSyncManager must resolve ApiKey from TenantContext");
+                AssertEqual("999", tronMgr.CompanyId, "TronStrideSyncManager must resolve CompanyId from TenantContext");
+
+                TenantContext.Current = tax;
+                AssertEqual("0", TronStrideSyncManager.GetRoutingType(null), "Taxilla provider must route to 0");
+            }
+            finally
+            {
+                TenantContext.Current = prev;
+                TenantRegistry.ResetForTesting();
+            }
+        }
+
+        private static void TestTronStride_PerTenantAndDirectionSemaphoreIsolation()
+        {
+            var apT1 = TronStrideSyncManager.GetSyncSemaphore("AP", "TEST_T1");
+            var arT1 = TronStrideSyncManager.GetSyncSemaphore("AR", "TEST_T1");
+            var apT2 = TronStrideSyncManager.GetSyncSemaphore("AP", "TEST_T2");
+
+            AssertTrue(apT1.Wait(0), "First AP acquisition for TEST_T1 must succeed");
+            try
+            {
+                AssertTrue(!apT1.Wait(0), "Concurrent AP acquisition for same tenant TEST_T1 must be blocked");
+                AssertTrue(arT1.Wait(0), "AR acquisition for TEST_T1 must not be blocked by AP");
+                arT1.Release();
+                AssertTrue(apT2.Wait(0), "AP acquisition for TEST_T2 must not be blocked by TEST_T1");
+                apT2.Release();
+            }
+            finally
+            {
+                apT1.Release();
+            }
+        }
+
+        private static void TestTronStride_ArSyncJobRunsAutomaticallyForTronStrideAndSkipsForTaxilla()
+        {
+            SyncControlService.ResetCacheForTesting();
+            TenantFailureTracker.ResetAll();
+            TenantRotationManager.ResetForTesting();
+
+            var tronTenant = new TenantContext(
+                "TRONAR1", true, "DB_TRONAR1", "Server=h:30015;CurrentSchema=DB_TRONAR1;", "https://sl/b1s/v1/",
+                "u", "p", "AP", arSyncEnabled: true, lookbackDays: 30, batchSize: 50, timeoutMinutes: 4,
+                provider: "TronStride");
+            var taxTenant = new TenantContext(
+                "TAXAR1", true, "DB_TAXAR1", "Server=h:30015;CurrentSchema=DB_TAXAR1;", "https://sl/b1s/v1/",
+                "u", "p", "AP", arSyncEnabled: true, lookbackDays: 30, batchSize: 50, timeoutMinutes: 4,
+                provider: "Taxilla");
+
+            var tronExecuted = new List<string>();
+            var taxArFactoryCalled = new List<string>();
+            var job = new ARInvoiceSyncJob(
+                tenantsProvider: () => new List<TenantContext> { tronTenant, taxTenant },
+                serviceFactory: t => { taxArFactoryCalled.Add(t.Id); return null; },
+                tronStrideArSyncFactory: (t, ct) =>
+                {
+                    tronExecuted.Add(t.Id);
+                    return "[SUCCESS] TronStride AR synced 2 docs";
+                });
+
+            job.SyncAllArDocuments();
+
+            AssertEqual(1, tronExecuted.Count, "TronStride AR sync must execute automatically for TronStride tenant only");
+            AssertEqual("TRONAR1", tronExecuted[0], "Only TRONAR1 should run TronStride AR sync");
+            AssertTrue(!taxArFactoryCalled.Contains("TRONAR1"), "Taxilla AR service must NOT run for TronStride tenant");
+
+            var lastRun = TenantRunHistoryTracker.GetLastRun("TRONAR1");
+            AssertTrue(lastRun != null, "TRONAR1 run history must be recorded");
+            AssertEqual("SUCCESS", lastRun.Status, "TRONAR1 status must be SUCCESS");
+
+            // Failure propagation when TronStride AR sync returns [ERROR]
+            var failingJob = new ARInvoiceSyncJob(
+                tenantsProvider: () => new List<TenantContext> { tronTenant },
+                serviceFactory: _ => null,
+                tronStrideArSyncFactory: (t, ct) => "[ERROR] TronStride AR API unreachable");
+
+            AssertThrows<InvalidOperationException>(() => failingJob.SyncAllArDocuments(),
+                "ARInvoiceSyncJob must fail cycle when only TronStride AR tenant returns [ERROR]");
+            AssertEqual("ERROR", TenantRunHistoryTracker.GetLastRun("TRONAR1")?.Status, "Failed TronStride AR run must record ERROR");
+        }
+
+        private static void TestTronStride_ApCancellationAndRoutingScope()
+        {
+            var tronTenant = new TenantContext(
+                "TRONSCOPE1", true, "DB_TRONSCOPE1", "Server=h:30015;CurrentSchema=DB_TRONSCOPE1;", "https://sl/b1s/v1/",
+                "u", "p", "AP", arSyncEnabled: false, lookbackDays: 30, batchSize: 50, timeoutMinutes: 4,
+                provider: "TronStride", tronStrideBaseUrl: "http://127.0.0.1:1", tronStrideApiKey: "k", tronStrideCompanyId: "1");
+
+            var mgr = new TaxillaSyncManager(tronTenant);
+            AssertEqual("1", mgr.GetRoutingType(null), "TaxillaSyncManager.GetRoutingType must resolve 1 for TronStride tenant even when TenantContext.Current is null");
+            AssertTrue(TenantContext.Current == null, "GetRoutingType must restore previous TenantContext.Current");
+
+            using (var cts = new CancellationTokenSource())
+            {
+                cts.Cancel();
+                string res = mgr.SyncAllIncomingDocuments("2026-01-01", "2026-01-02", cts.Token);
+                AssertTrue(res != null && (res.StartsWith("[SUCCESS]") || res.StartsWith("[WARNING]")),
+                    $"Canceled TronStride sync should exit cleanly, got: {res}");
+            }
+        }
+
+        private static void TestTronStride_TnxInvfDynamicFieldResolution()
+        {
+            // 1. Test DB (Z_TESTEINVOICE) prefers Test profile IDs over Live profile IDs, ignores unrelated U_APID, and resolves U_CPL + U_APIK
+            var testRow = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["U_CPL"] = "https://sandbox.tron.local/external/api/v1/eInvoiceEntry",
+                ["U_APIK"] = "dynamic-api-key-1",
+                ["U_APID"] = "35PwhAE1OrstbMBv6PQDACZkH6",
+                ["U_ABPID"] = "712",
+                ["U_LBPID"] = "UAE_LIVE_B2B_ID",
+                ["U_BPI"] = "B2C_PWD_OR_ID"
+            };
+            TronStrideSyncManager.ResolveTronStrideFieldsFromRecord(
+                testRow, "Z_TESTEINVOICE",
+                out string postUrl1, out string baseUrl1, out string apiKey1, out string cmpId1, out string src1);
+            AssertEqual("https://sandbox.tron.local/external/api/v1/eInvoiceEntry", postUrl1, "PostUrl from U_CPL");
+            AssertEqual("https://sandbox.tron.local", baseUrl1, "BaseUrl derived from U_CPL");
+            AssertEqual("dynamic-api-key-1", apiKey1, "ApiKey from U_APIK");
+            AssertEqual("712", cmpId1, "Test DB must ignore U_APID and select UAE Test B2B U_ABPID");
+            AssertEqual("@TNX_INVF.U_ABPID", src1, "Source must report @TNX_INVF.U_ABPID");
+
+            // 2. Live DB (with live URL) prefers Live profile IDs (U_LBPID / U_LIPU)
+            var liveRow = new Dictionary<string, string>(testRow, StringComparer.OrdinalIgnoreCase)
+            {
+                ["U_CPL"] = "https://api.tron.local/external/api/v1/eInvoiceEntry"
+            };
+            TronStrideSyncManager.ResolveTronStrideFieldsFromRecord(
+                liveRow, "LIVE_EINVOICE",
+                out _, out _, out _, out string cmpIdLive, out string srcLive);
+            AssertEqual("UAE_LIVE_B2B_ID", cmpIdLive, "Live DB must select UAE Live B2B U_LBPID");
+            AssertEqual("@TNX_INVF.U_LBPID", srcLive, "Source must report @TNX_INVF.U_LBPID");
+
+            // 3. Individual fallback across U_IPU, U_LIPU, U_BPIDB, U_BPID, and U_BPI
+            var ipuRow = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["U_CPL"] = "https://api.tron.local",
+                ["U_APIK"] = "k",
+                ["U_IPU"] = "UAE_TEST_B2C"
+            };
+            TronStrideSyncManager.ResolveTronStrideFieldsFromRecord(ipuRow, "Z_TESTEINVOICE", out _, out _, out _, out string cmpIpu, out _);
+            AssertEqual("UAE_TEST_B2C", cmpIpu, "Must resolve U_IPU");
+
+            var lipuRow = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["U_CPL"] = "https://api.tron.local",
+                ["U_APIK"] = "k",
+                ["U_LIPU"] = "UAE_LIVE_B2C"
+            };
+            TronStrideSyncManager.ResolveTronStrideFieldsFromRecord(lipuRow, "LIVE_DB", out _, out _, out _, out string cmpLipu, out _);
+            AssertEqual("UAE_LIVE_B2C", cmpLipu, "Must resolve U_LIPU");
+
+            var ksaB2bRow = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["U_CPL"] = "https://api.tron.local",
+                ["U_APIK"] = "k",
+                ["U_BPIDB"] = "KSA_TEST_B2B"
+            };
+            TronStrideSyncManager.ResolveTronStrideFieldsFromRecord(ksaB2bRow, "Z_TESTEINVOICE", out _, out _, out _, out string cmpKsaB2b, out _);
+            AssertEqual("KSA_TEST_B2B", cmpKsaB2b, "Must resolve U_BPIDB");
+
+            var ksaB2cRow = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["U_CPL"] = "https://api.tron.local",
+                ["U_APIK"] = "k",
+                ["U_BPID"] = "KSA_TEST_B2C"
+            };
+            TronStrideSyncManager.ResolveTronStrideFieldsFromRecord(ksaB2cRow, "Z_TESTEINVOICE", out _, out _, out _, out string cmpKsaB2c, out _);
+            AssertEqual("KSA_TEST_B2C", cmpKsaB2c, "Must resolve U_BPID");
+
+            var bpiRow = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["U_CPL"] = "https://api.tron.local",
+                ["U_APIK"] = "k",
+                ["U_BPI"] = "FALLBACK_BPI"
+            };
+            TronStrideSyncManager.ResolveTronStrideFieldsFromRecord(bpiRow, "Z_TESTEINVOICE", out _, out _, out _, out string cmpBpi, out _);
+            AssertEqual("FALLBACK_BPI", cmpBpi, "Must resolve U_BPI fallback");
+        }
+
+        private static void TestTronStride_ReconciliationHelpersAndTableRouting()
+        {
+            AssertEqual("OPCH", TronStrideSyncManager.ResolveSapTargetTable("AP", "380"), "AP 380 must target OPCH");
+            AssertEqual("ORPC", TronStrideSyncManager.ResolveSapTargetTable("AP", "381"), "AP 381 must target ORPC");
+            AssertEqual("OINV", TronStrideSyncManager.ResolveSapTargetTable("AR", "380"), "AR 380 must target OINV");
+            AssertEqual("ORIN", TronStrideSyncManager.ResolveSapTargetTable("AR", "381"), "AR 381 must target ORIN");
+
+            TronStrideSyncManager.EvaluateSapFinancialMatch(1575.00m, 1575.004m, out string okStatus, out decimal okVar);
+            AssertEqual("MATCHED", okStatus, "Amounts within 0.01 tolerance must match");
+            AssertEqual("0", okVar.ToString(System.Globalization.CultureInfo.InvariantCulture), "Matched variance must be zero");
+
+            TronStrideSyncManager.EvaluateSapFinancialMatch(1690.50m, 1600.00m, out string varStatus, out decimal varAmt);
+            AssertEqual("VARIANCE(90.5)", varStatus, "Variance amount must be reported cleanly");
+            AssertEqual("90.50", varAmt.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture), "Variance delta must match");
+
+            string summary = TronStrideSyncManager.BuildReconciliationSummary("ACKNOWLEDGED", "ACKNOWLEDGED", null, "MATCHED", 0m);
+            AssertEqual("STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: MATCHED", summary, "Summary format must match expected layout");
+
+            string longErr = new string('E', 300);
+            string clampedSummary = TronStrideSyncManager.BuildReconciliationSummary("VALIDATION_FAILED", "NOT_INITIATED", longErr, "VARIANCE(10)", 10m);
+            AssertTrue(clampedSummary.Length <= 200, $"Summary must fit @TNX_INV_HDR.U_RECONSTS (200 chars), actual: {clampedSummary.Length}");
+
+            // U_SupCmpId must map Peppol ID instead of TRN
+            AssertEqual(
+                "0235:1000016046",
+                TronStrideSyncManager.ResolveSupplierPeppolId("0235:1000016046", "0235:1000016046", "0235", "100260167000003", "100260167000003", "100260167000003"),
+                "U_SupCmpId must pick supplierParticipantId Peppol ID over TRN");
+            AssertEqual(
+                "0235:1000692515",
+                TronStrideSyncManager.ResolveSupplierPeppolId(null, "0235:1000692515", "0235", "100231311000003", "100231311000003", "100231311000003"),
+                "U_SupCmpId must fall back to SBDH Sender Identifier");
+            AssertEqual(
+                "0235:1000692515",
+                TronStrideSyncManager.ResolveSupplierPeppolId(null, null, "0235", "1000692515", "100231311000003", "100231311000003"),
+                "U_SupCmpId must combine EndpointID scheme when EndpointID is non-TRN");
+            AssertEqual(
+                "",
+                TronStrideSyncManager.ResolveSupplierPeppolId(null, null, "0235", "100260167000003", "100260167000003", "100260167000003"),
+                "U_SupCmpId must not fall back to TRN when only TRN is present");
+
+            // U_SupEndpt / U_CstEndpt must resolve Peppol endpoint instead of supplier TRN (prevents Add-On reconciliation conflict)
+            TronStrideSyncManager.ResolveEndpointAndScheme("0235:1000016046", "0235:1000016046", "100260167000003", "0235", "100260167000003", out string sch1, out string ep1);
+            AssertEqual("0235", sch1, "Scheme must split from supplierParticipantId");
+            AssertEqual("1000016046", ep1, "Endpoint must override TRN in EndpointID with supplierParticipantId");
+
+            TronStrideSyncManager.ResolveEndpointAndScheme(null, "0235:1000016046", "100260167000003", "0235", "100260167000003", out string sch2, out string ep2);
+            AssertEqual("0235", sch2, "Scheme must fall back to SBDH Sender when EndpointID equals VAT TRN");
+            AssertEqual("1000016046", ep2, "Endpoint must fall back to SBDH Sender when EndpointID equals VAT TRN");
+
+            TronStrideSyncManager.ResolveEndpointAndScheme(null, null, "1000692515", "0235", "100231311000003", out string sch3, out string ep3);
+            AssertEqual("0235", sch3, "Scheme must preserve raw scheme when EndpointID differs from VAT TRN");
+            AssertEqual("1000692515", ep3, "Endpoint must preserve valid non-TRN EndpointID");
         }
 
 

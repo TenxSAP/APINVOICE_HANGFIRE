@@ -504,27 +504,37 @@ namespace HangfireTemplate.Services
 
             try
             {
-                string routing = TronStrideSyncManager.GetRoutingType(docEntry.Value);
-                if (routing == "1")
+                IReadOnlyList<TenantContext> tenants = _tenantsProvider();
+                var primaryTenant = tenants?.FirstOrDefault(t => t.Enabled && t.IsReady) ?? tenants?.FirstOrDefault();
+
+                string routing;
+                var prevContext = TenantContext.Current;
+                if (primaryTenant != null) TenantContext.Current = primaryTenant;
+                try
                 {
-                    var tronManager = new TronStrideSyncManager();
-                    string res = tronManager.SyncSingleDocument(docEntry.Value);
+                    routing = TronStrideSyncManager.GetRoutingType(docEntry.Value);
+                    if (routing == "1")
+                    {
+                        var tronManager = new TronStrideSyncManager();
+                        string res = tronManager.SyncSingleDocument(docEntry.Value);
+                        AppendJobLog(res);
+                        return;
+                    }
+                }
+                finally
+                {
+                    TenantContext.Current = prevContext;
+                }
+
+                if (primaryTenant != null)
+                {
+                    var service = _serviceFactory(primaryTenant);
+                    string res = service.SyncAllIncomingDocuments(docEntry);
                     AppendJobLog(res);
                 }
                 else
                 {
-                    IReadOnlyList<TenantContext> tenants = _tenantsProvider();
-                    var primaryTenant = tenants?.FirstOrDefault(t => t.Enabled && t.IsReady) ?? tenants?.FirstOrDefault();
-                    if (primaryTenant != null)
-                    {
-                        var service = _serviceFactory(primaryTenant);
-                        string res = service.SyncAllIncomingDocuments(docEntry);
-                        AppendJobLog(res);
-                    }
-                    else
-                    {
-                        AppendJobLog($"[WARNING] No active tenant found to execute Taxilla sync for DocEntry {docEntry.Value}.");
-                    }
+                    AppendJobLog($"[WARNING] No active tenant found to execute Taxilla sync for DocEntry {docEntry.Value}.");
                 }
             }
             catch (Exception ex)
@@ -537,47 +547,58 @@ namespace HangfireTemplate.Services
         [AutomaticRetry(Attempts = 0)]
         public void SyncTronStrideAPInvoices(string startDate = null, string endDate = null)
         {
-            try
-            {
-                var tronManager = new TronStrideSyncManager();
-                string result = tronManager.SyncAPInvoices(startDate, endDate);
-                AppendJobLog(result);
-            }
-            catch (Exception ex)
-            {
-                AppendJobLog($"[HANGFIRE ERROR] TronStride AP Invoice Sync failed: {ex.Message}");
-            }
+            RunManualTronStrideForEnabledTenants("AP Invoice Sync", mgr => mgr.SyncAPInvoices(startDate, endDate));
         }
 
         [DisableConcurrentExecution(timeoutInSeconds: 1800)]
         [AutomaticRetry(Attempts = 0)]
         public void SyncTronStrideAPCreditMemos(string startDate = null, string endDate = null)
         {
-            try
-            {
-                var tronManager = new TronStrideSyncManager();
-                string result = tronManager.SyncAPCreditMemos(startDate, endDate);
-                AppendJobLog(result);
-            }
-            catch (Exception ex)
-            {
-                AppendJobLog($"[HANGFIRE ERROR] TronStride AP Credit Memo Sync failed: {ex.Message}");
-            }
+            RunManualTronStrideForEnabledTenants("AP Credit Memo Sync", mgr => mgr.SyncAPCreditMemos(startDate, endDate));
         }
 
         [DisableConcurrentExecution(timeoutInSeconds: 1800)]
         [AutomaticRetry(Attempts = 0)]
         public void SyncTronStrideARInvoices(string startDate = null, string endDate = null)
         {
+            RunManualTronStrideForEnabledTenants("AR Invoices Sync", mgr => mgr.SyncARInvoices(startDate, endDate));
+        }
+
+        private void RunManualTronStrideForEnabledTenants(string label, Func<TronStrideSyncManager, string> action)
+        {
             try
             {
-                var tronManager = new TronStrideSyncManager();
-                string result = tronManager.SyncARInvoices(startDate, endDate);
-                AppendJobLog(result);
+                var tenants = _tenantsProvider()?
+                    .Where(t => t != null && t.Enabled &&
+                                (string.Equals(t.Provider, "TronStride", StringComparison.OrdinalIgnoreCase) ||
+                                 string.Equals(t.RoutingType, "1", StringComparison.OrdinalIgnoreCase)))
+                    .ToList();
+
+                if (tenants != null && tenants.Count > 0)
+                {
+                    foreach (var tenant in tenants)
+                    {
+                        var prev = TenantContext.Current;
+                        TenantContext.Current = tenant;
+                        try
+                        {
+                            string result = action(new TronStrideSyncManager());
+                            AppendJobLog($"[{tenant.Id} / {tenant.CompanyDb}] {result}");
+                        }
+                        finally
+                        {
+                            TenantContext.Current = prev;
+                        }
+                    }
+                    return;
+                }
+
+                string fallbackResult = action(new TronStrideSyncManager());
+                AppendJobLog(fallbackResult);
             }
             catch (Exception ex)
             {
-                AppendJobLog($"[HANGFIRE ERROR] TronStride AR Invoices Sync failed: {ex.Message}");
+                AppendJobLog($"[HANGFIRE ERROR] TronStride {label} failed: {ex.Message}");
             }
         }
 

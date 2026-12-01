@@ -23,18 +23,28 @@ namespace HangfireTemplate.Services
     {
         private readonly Func<IReadOnlyList<TenantContext>> _tenantsProvider;
         private readonly Func<TenantContext, ARInvoiceSyncManager> _serviceFactory;
+        private readonly Func<TenantContext, CancellationToken, string> _tronStrideArSyncFactory;
 
         public ARInvoiceSyncJob()
-            : this(null, null)
+            : this(null, null, null)
         {
         }
 
         public ARInvoiceSyncJob(
             Func<IReadOnlyList<TenantContext>> tenantsProvider = null,
             Func<TenantContext, ARInvoiceSyncManager> serviceFactory = null)
+            : this(tenantsProvider, serviceFactory, null)
+        {
+        }
+
+        internal ARInvoiceSyncJob(
+            Func<IReadOnlyList<TenantContext>> tenantsProvider,
+            Func<TenantContext, ARInvoiceSyncManager> serviceFactory,
+            Func<TenantContext, CancellationToken, string> tronStrideArSyncFactory)
         {
             _tenantsProvider = tenantsProvider ?? (() => TenantRegistry.LoadTenants());
             _serviceFactory = serviceFactory ?? (tenant => new ARInvoiceSyncManager(tenant));
+            _tronStrideArSyncFactory = tronStrideArSyncFactory;
         }
 
         [DisableConcurrentExecution(timeoutInSeconds: 0)]
@@ -233,31 +243,49 @@ namespace HangfireTemplate.Services
 
                         using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(effectiveTimeoutSec)))
                         {
-                            var service = _serviceFactory(tenant);
-                            if (service == null)
+                            bool isTronStrideTenant = string.Equals(TronStrideSyncManager.GetRoutingType(null), "1", StringComparison.Ordinal);
+                            var service = isTronStrideTenant ? null : _serviceFactory(tenant);
+
+                            if (service == null && !isTronStrideTenant)
                             {
                                 status = "SUCCESS";
                                 message = "No service configured";
                             }
                             else
                             {
-                                string result = service.SyncAllArDocuments(cts.Token);
+                                string result = (!isTronStrideTenant && service != null)
+                                    ? service.SyncAllArDocuments(cts.Token)
+                                    : null;
+                                string tronResult = null;
+                                if (isTronStrideTenant && !cts.IsCancellationRequested)
+                                {
+                                    tronResult = _tronStrideArSyncFactory != null
+                                        ? _tronStrideArSyncFactory(tenant, cts.Token)
+                                        : new TronStrideSyncManager().SyncARInvoices(null, null, cts.Token);
+                                }
                                 tSw.Stop();
 
-                                message = result;
+                                bool arFailed = result != null && (result.StartsWith("ABORTED", StringComparison.OrdinalIgnoreCase) || result.StartsWith("FAILED", StringComparison.OrdinalIgnoreCase));
+                                bool arNotReady = result != null && result.StartsWith("NOT_READY", StringComparison.OrdinalIgnoreCase);
+                                bool tronFailed = tronResult != null && tronResult.StartsWith("[ERROR]", StringComparison.OrdinalIgnoreCase);
+
+                                message = string.IsNullOrEmpty(tronResult)
+                                    ? result
+                                    : (string.IsNullOrEmpty(result) ? tronResult : $"{result} | TronStride: {tronResult}");
+
                                 if (cts.IsCancellationRequested)
                                 {
                                     status = "TIMEOUT";
-                                    message = $"TENANT_TIMEOUT tenant={tenant.Id} - Exceeded timeout cap of {effectiveTimeoutSec}s (remaining cycle budget: {remainingBudgetSec}s); current document completed and AR sync stopped cooperatively. " + result;
+                                    message = $"TENANT_TIMEOUT tenant={tenant.Id} - Exceeded timeout cap of {effectiveTimeoutSec}s (remaining cycle budget: {remainingBudgetSec}s); current document completed and AR sync stopped cooperatively. " + message;
                                     TenXLogger.Warn("Hangfire", tenant.Id, "-", "-", "TENANT_TIMEOUT", message);
                                     TenantFailureTracker.RecordFailure(tenant.Id, new TimeoutException(message), "AR_SYNC");
                                 }
-                                else if (result != null && (result.StartsWith("ABORTED", StringComparison.OrdinalIgnoreCase) || result.StartsWith("FAILED", StringComparison.OrdinalIgnoreCase)))
+                                else if (arFailed || tronFailed)
                                 {
                                     status = "ERROR";
-                                    TenantFailureTracker.RecordFailure(tenant.Id, new Exception(result), "AR_SYNC");
+                                    TenantFailureTracker.RecordFailure(tenant.Id, new Exception(message), "AR_SYNC");
                                 }
-                                else if (result != null && result.StartsWith("NOT_READY", StringComparison.OrdinalIgnoreCase))
+                                else if (arNotReady && string.IsNullOrEmpty(tronResult))
                                 {
                                     status = "SKIPPED";
                                 }

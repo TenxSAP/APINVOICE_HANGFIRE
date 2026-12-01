@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Configuration;
 using System.Data;
@@ -29,14 +30,35 @@ namespace HangfireTemplate.Services
     /// - Dynamic routing evaluation via U_TY check (1 = TronStride, 0 = Taxilla)
     /// - Zero hardcoded credentials: fully dynamic configuration resolution with precedence:
     ///   1. Tenant config (tenants.config attributes or active TenantContext)
-    ///   2. HANA table @TNX_INVF (U_CPL, U_APIK, U_APID where LOWER(U_CPL) LIKE '%tronstride%' OR '%aigentrix%')
+    ///   2. HANA table @TNX_INVF (U_CPL, U_APIK, and Company/Profile IDs: U_APID, U_ABPID, U_IPU, U_LBPID, U_LIPU, U_BPID, U_BPIDB, U_BPI)
     ///   3. Web.config appSettings fallback (TronStrideBaseUrl, TronStrideApiKey, TronStrideCompanyId)
     /// </summary>
     public class TronStrideSyncManager
     {
-        private static readonly SemaphoreSlim _syncSemaphore = new SemaphoreSlim(1, 1);
+        private static readonly ConcurrentDictionary<string, SemaphoreSlim> _syncSemaphores =
+            new ConcurrentDictionary<string, SemaphoreSlim>(StringComparer.OrdinalIgnoreCase);
+
+        internal static SemaphoreSlim GetSyncSemaphore(string scope, string tenantId = null)
+        {
+            string tid = !string.IsNullOrWhiteSpace(tenantId)
+                ? tenantId.Trim()
+                : (!string.IsNullOrWhiteSpace(TenantContext.Current?.Id) ? TenantContext.Current.Id.Trim() : "__DEFAULT__");
+            string key = $"{scope}:{tid}";
+            return _syncSemaphores.GetOrAdd(key, _ => new SemaphoreSlim(1, 1));
+        }
+
+        private static IDisposable BeginTenantLogScopeIfNeeded()
+        {
+            var cur = TenantContext.Current;
+            if (cur != null && string.IsNullOrEmpty(TenXLogger.CurrentTenantId))
+            {
+                return TenXLogger.BeginTenantScope(cur.Id, cur.CompanyDb);
+            }
+            return null;
+        }
 
         public string BaseUrl { get; set; }
+        public string PostUrl { get; set; }
         public string ApiKey { get; set; }
         public string CompanyId { get; set; }
 
@@ -77,7 +99,17 @@ namespace HangfireTemplate.Services
                 var cur = TenantContext.Current;
                 if (cur != null)
                 {
-                    ReadFromTenantsConfig(cur.Id, out tenantUrl, out tenantKey, out tenantCmpId);
+                    if (!string.IsNullOrWhiteSpace(cur.TronStrideBaseUrl)) tenantUrl = cur.TronStrideBaseUrl;
+                    if (!string.IsNullOrWhiteSpace(cur.TronStrideApiKey)) tenantKey = cur.TronStrideApiKey;
+                    if (!string.IsNullOrWhiteSpace(cur.TronStrideCompanyId)) tenantCmpId = cur.TronStrideCompanyId;
+
+                    if (string.IsNullOrEmpty(tenantUrl) || string.IsNullOrEmpty(tenantKey) || string.IsNullOrEmpty(tenantCmpId))
+                    {
+                        ReadFromTenantsConfig(cur.Id, out string xmlUrl, out string xmlKey, out string xmlCmpId);
+                        if (string.IsNullOrEmpty(tenantUrl)) tenantUrl = xmlUrl;
+                        if (string.IsNullOrEmpty(tenantKey)) tenantKey = xmlKey;
+                        if (string.IsNullOrEmpty(tenantCmpId)) tenantCmpId = xmlCmpId;
+                    }
                 }
             }
             catch { }
@@ -159,40 +191,133 @@ namespace HangfireTemplate.Services
                 using (var conn = HanaConnectionFactory.CreateConnection(connStr))
                 {
                     conn.Open();
-                    string query = @"SELECT TOP 1 ""U_CPL"", ""U_APIK"", ""U_APID"" FROM ""@TNX_INVF"" 
-                                     WHERE LOWER(""U_CPL"") LIKE '%aigentrix%' OR LOWER(""U_CPL"") LIKE '%tronstride%'";
-
-                    using (var cmd = conn.CreateCommand())
+                    var fields = ReadTnxInvfFields(conn, @"SELECT TOP 1 * FROM ""@TNX_INVF"" WHERE LOWER(""U_CPL"") LIKE '%aigentrix%' OR LOWER(""U_CPL"") LIKE '%tronstride%'");
+                    if (fields == null || fields.Count == 0)
                     {
-                        cmd.CommandText = query;
-                        using (var reader = cmd.ExecuteReader())
-                        {
-                            if (reader.Read())
-                            {
-                                string cpl = reader["U_CPL"]?.ToString()?.Trim();
-                                string apik = reader["U_APIK"]?.ToString()?.Trim();
-                                string apid = reader["U_APID"]?.ToString()?.Trim();
-
-                                if (string.IsNullOrEmpty(ApiKey) && !string.IsNullOrEmpty(apik)) ApiKey = apik;
-                                if (string.IsNullOrEmpty(CompanyId) && !string.IsNullOrEmpty(apid)) CompanyId = apid;
-
-                                if (string.IsNullOrEmpty(BaseUrl) && !string.IsNullOrEmpty(cpl))
-                                {
-                                    try
-                                    {
-                                        Uri uri = new Uri(cpl);
-                                        BaseUrl = uri.GetLeftPart(UriPartial.Authority).TrimEnd('/');
-                                    }
-                                    catch { }
-                                }
-                            }
-                        }
+                        fields = ReadTnxInvfFields(conn, @"SELECT TOP 1 * FROM ""@TNX_INVF"" ORDER BY ""Code""");
                     }
+
+                    if (fields == null || fields.Count == 0)
+                    {
+                        return;
+                    }
+
+                    string companyDb = GetCompanyDb();
+                    ResolveTronStrideFieldsFromRecord(
+                        fields,
+                        companyDb,
+                        out string postUrl,
+                        out string baseUrl,
+                        out string apiKey,
+                        out string companyId,
+                        out string companyIdSource);
+
+                    if (string.IsNullOrEmpty(PostUrl) && !string.IsNullOrEmpty(postUrl)) PostUrl = postUrl;
+                    if (string.IsNullOrEmpty(BaseUrl) && !string.IsNullOrEmpty(baseUrl)) BaseUrl = baseUrl;
+                    if (string.IsNullOrEmpty(ApiKey) && !string.IsNullOrEmpty(apiKey)) ApiKey = apiKey;
+                    if (string.IsNullOrEmpty(CompanyId) && !string.IsNullOrEmpty(companyId)) CompanyId = companyId;
+
+                    TenXLogger.Info("TronStrideSync", "-", "-", "-", "CONFIG_DB_RESOLVED",
+                        $"Resolved @TNX_INVF config for DB '{companyDb}': postUrl={(string.IsNullOrEmpty(postUrl) ? "-" : "@TNX_INVF.U_CPL")}, apiKeyPresent={!string.IsNullOrEmpty(apiKey)}, companyIdSource={companyIdSource ?? "-"}");
                 }
             }
             catch (Exception ex)
             {
                 TenXLogger.Warn("TronStrideSync", "-", "-", "-", "DB_CONFIG_FAIL", $"Failed to read TronStride config from @TNX_INVF: {ex.Message}");
+            }
+        }
+
+        private static Dictionary<string, string> ReadTnxInvfFields(IDbConnection conn, string query)
+        {
+            using (var cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = query;
+                using (var reader = cmd.ExecuteReader())
+                {
+                    if (!reader.Read()) return null;
+
+                    var fields = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                    for (int i = 0; i < reader.FieldCount; i++)
+                    {
+                        string name = reader.GetName(i);
+                        if (string.IsNullOrWhiteSpace(name)) continue;
+                        string val = SafeReaderField(reader, i);
+                        fields[name] = val;
+                    }
+                    return fields;
+                }
+            }
+        }
+
+        private static string SafeReaderField(IDataRecord record, int index)
+        {
+            try
+            {
+                if (record.IsDBNull(index)) return string.Empty;
+                object raw = record.GetValue(index);
+                return raw == null || raw == DBNull.Value
+                    ? string.Empty
+                    : Convert.ToString(raw, CultureInfo.InvariantCulture)?.Trim() ?? string.Empty;
+            }
+            catch
+            {
+                return string.Empty;
+            }
+        }
+
+        internal static string SafeRsField(IReadOnlyDictionary<string, string> fields, string fieldName)
+        {
+            if (fields == null || string.IsNullOrWhiteSpace(fieldName)) return string.Empty;
+            return fields.TryGetValue(fieldName, out string val) && !string.IsNullOrWhiteSpace(val)
+                ? val.Trim()
+                : string.Empty;
+        }
+
+        internal static void ResolveTronStrideFieldsFromRecord(
+            IReadOnlyDictionary<string, string> fields,
+            string companyDb,
+            out string postUrl,
+            out string baseUrl,
+            out string apiKey,
+            out string companyId,
+            out string companyIdSource)
+        {
+            postUrl = SafeRsField(fields, "U_CPL");
+            baseUrl = string.Empty;
+            if (!string.IsNullOrEmpty(postUrl))
+            {
+                if (Uri.TryCreate(postUrl, UriKind.Absolute, out Uri uri) &&
+                    (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+                {
+                    baseUrl = uri.GetLeftPart(UriPartial.Authority).TrimEnd('/');
+                }
+            }
+
+            apiKey = SafeRsField(fields, "U_APIK");
+
+            bool isTestEnv = (!string.IsNullOrWhiteSpace(companyDb) &&
+                              (companyDb.IndexOf("TEST", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                               companyDb.IndexOf("UAT", StringComparison.OrdinalIgnoreCase) >= 0)) ||
+                             (!string.IsNullOrWhiteSpace(postUrl) &&
+                              (postUrl.IndexOf("test", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                               postUrl.IndexOf("uat", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                               postUrl.IndexOf("sandbox", StringComparison.OrdinalIgnoreCase) >= 0));
+
+            string[] candidateColumns = isTestEnv
+                ? new[] { "U_ABPID", "U_IPU", "U_BPIDB", "U_BPID", "U_LBPID", "U_LIPU", "U_BPI" }
+                : new[] { "U_LBPID", "U_LIPU", "U_ABPID", "U_IPU", "U_BPIDB", "U_BPID", "U_BPI" };
+
+            companyId = string.Empty;
+            companyIdSource = null;
+            foreach (string col in candidateColumns)
+            {
+                string candidate = SafeRsField(fields, col);
+                if (!string.IsNullOrEmpty(candidate))
+                {
+                    companyId = candidate;
+                    companyIdSource = "@TNX_INVF." + col;
+                    break;
+                }
             }
         }
 
@@ -213,30 +338,45 @@ namespace HangfireTemplate.Services
 
         private static string GetServiceLayerUrl()
         {
-            return TenantContext.Current?.ServiceLayerUrl 
-                ?? ConfigurationManager.AppSettings["ServiceLayerUrl"] 
+            return TenantContext.Current?.ServiceLayerUrl
+                ?? FirstNonEmpty(ConfigurationManager.AppSettings["ServiceLayerUrl"], ConfigurationManager.AppSettings["TaxillaServiceLayerUrl"])
                 ?? "https://localhost:50000/b1s/v1/";
         }
 
         private static string GetCompanyDb()
         {
-            return TenantContext.Current?.CompanyDb 
-                ?? ConfigurationManager.AppSettings["CompanyDb"] 
-                ?? "EINVOICE";
+            if (!string.IsNullOrWhiteSpace(TenantContext.Current?.CompanyDb))
+            {
+                return TenantContext.Current.CompanyDb.Trim();
+            }
+            string appCfgDb = FirstNonEmpty(ConfigurationManager.AppSettings["CompanyDb"], ConfigurationManager.AppSettings["TaxillaSapCompanyDb"]);
+            if (!string.IsNullOrWhiteSpace(appCfgDb))
+            {
+                return appCfgDb.Trim();
+            }
+            string schema = HanaConnectionFactory.ParseSchema(GetHanaConnectionString());
+            return !string.IsNullOrWhiteSpace(schema) ? schema : string.Empty;
         }
 
         private static string GetSapUser()
         {
-            return TenantContext.Current?.SapUser 
-                ?? ConfigurationManager.AppSettings["SapUser"] 
+            return TenantContext.Current?.SapUser
+                ?? FirstNonEmpty(ConfigurationManager.AppSettings["SapUser"], ConfigurationManager.AppSettings["TaxillaSapUser"])
                 ?? "manager";
         }
 
         private static string GetSapPassword()
         {
-            return TenantContext.Current?.SapPassword 
-                ?? ConfigurationManager.AppSettings["SapPassword"] 
+            return TenantContext.Current?.SapPassword
+                ?? FirstNonEmpty(ConfigurationManager.AppSettings["SapPassword"], ConfigurationManager.AppSettings["TaxillaSapPassword"])
                 ?? "";
+        }
+
+        private static string FirstNonEmpty(string first, string second)
+        {
+            if (!string.IsNullOrWhiteSpace(first)) return first;
+            if (!string.IsNullOrWhiteSpace(second)) return second;
+            return null;
         }
 
         #endregion
@@ -257,6 +397,10 @@ namespace HangfireTemplate.Services
                 var cur = TenantContext.Current;
                 if (cur != null)
                 {
+                    if (!string.IsNullOrWhiteSpace(cur.RoutingType)) return cur.RoutingType.Trim();
+                    if (string.Equals(cur.Provider, "TronStride", StringComparison.OrdinalIgnoreCase)) return "1";
+                    if (string.Equals(cur.Provider, "Taxilla", StringComparison.OrdinalIgnoreCase)) return "0";
+
                     string baseDir = AppDomain.CurrentDomain.BaseDirectory;
                     string configPath = Path.Combine(baseDir, "tenants.config");
                     if (!File.Exists(configPath)) configPath = Path.Combine(baseDir, "HangfireTemplate", "tenants.config");
@@ -674,10 +818,41 @@ namespace HangfireTemplate.Services
         /// </summary>
         public string GetDocumentXmlStream(string id)
         {
+            return GetDocumentXmlStream(id, "inbound_receive");
+        }
+
+        public string GetDocumentXmlStream(string id, string fileName)
+        {
             if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(BaseUrl)) return string.Empty;
 
-            string url = $"{BaseUrl}/external/api/v1/print/orgxml/{id}?fileName=inbound_receive";
+            string safeFileName = string.IsNullOrWhiteSpace(fileName) ? "inbound_receive" : fileName.Trim();
+            string url = $"{BaseUrl}/external/api/v1/print/orgxml/{id}?fileName={Uri.EscapeDataString(safeFileName)}";
             return CallGetApi(url, acceptXml: true);
+        }
+
+        /// <summary>
+        /// GET: Retrieves stored Peppol schematron validation errors for an entry.
+        /// Endpoint: GET {BaseUrl}/external/api/v1/eInvoiceEntry/{id}/validationErrors
+        /// </summary>
+        public string GetDocumentValidationErrorsSummary(string id)
+        {
+            if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(BaseUrl) || string.IsNullOrWhiteSpace(ApiKey))
+                return string.Empty;
+
+            string url = $"{BaseUrl}/external/api/v1/eInvoiceEntry/{id}/validationErrors";
+            string jsonResponse = CallGetApi(url);
+            if (string.IsNullOrWhiteSpace(jsonResponse)) return string.Empty;
+
+            try
+            {
+                var obj = JObject.Parse(jsonResponse);
+                if (obj["errors"] is JArray errors && errors.Count > 0)
+                {
+                    return string.Join("; ", errors.Select(e => e?.ToString()?.Trim()).Where(s => !string.IsNullOrEmpty(s)));
+                }
+            }
+            catch { }
+            return string.Empty;
         }
 
         private string CallGetApi(string url, bool acceptXml = false)
@@ -731,7 +906,15 @@ namespace HangfireTemplate.Services
 
         public string SyncAllIncomingDocuments()
         {
-            return SyncAllIncomingDocuments((int?)null);
+            return SyncAllIncomingDocuments(CancellationToken.None);
+        }
+
+        public string SyncAllIncomingDocuments(CancellationToken cancellationToken)
+        {
+            int lookbackDays = GetConfiguredLookbackDays();
+            string startDate = DateTime.Today.AddDays(-lookbackDays).ToString("yyyy-MM-dd");
+            string endDate = DateTime.Today.ToString("yyyy-MM-dd");
+            return SyncAllIncomingDocuments(startDate, endDate, cancellationToken);
         }
 
         public string SyncAllIncomingDocuments(int? docEntry)
@@ -741,10 +924,7 @@ namespace HangfireTemplate.Services
                 return SyncSingleDocument(docEntry.Value);
             }
 
-            int lookbackDays = GetConfiguredLookbackDays();
-            string startDate = DateTime.Today.AddDays(-lookbackDays).ToString("yyyy-MM-dd");
-            string endDate = DateTime.Today.ToString("yyyy-MM-dd");
-            return SyncAllIncomingDocuments(startDate, endDate);
+            return SyncAllIncomingDocuments(CancellationToken.None);
         }
 
         /// <summary>
@@ -752,13 +932,15 @@ namespace HangfireTemplate.Services
         /// </summary>
         public string SyncSingleDocument(int docEntry)
         {
-            if (!_syncSemaphore.Wait(0))
+            var syncSem = GetSyncSemaphore("AP");
+            if (!syncSem.Wait(0))
             {
                 string busyMsg = $"TronStride AP Single Document Sync for '{docEntry}' is waiting or another sync is running.";
                 WriteLogToFileAsync("GENERAL", "WARNING", busyMsg).GetAwaiter().GetResult();
                 return $"[WARNING] {busyMsg}";
             }
 
+            using (var logScope = BeginTenantLogScopeIfNeeded())
             try
             {
                 string targetId = docEntry.ToString();
@@ -823,37 +1005,8 @@ namespace HangfireTemplate.Services
                     }
                 }
 
-                // Check for duplicates in SAP HANA UDO (@TNX_INV_HDR)
-                if (IsDocumentDuplicate(documentId) || IsDocumentDuplicate(entryId))
-                {
-                    string skipMsg = $"Skipping TronStride Doc '{documentId}' (ID: {entryId}, Type: {typeCode}) - Already exists in SAP UDO (@TNX_INV_HDR).";
-                    WriteLogToFileAsync(documentId, "WARNING", skipMsg).GetAwaiter().GetResult();
-                    return $"[WARNING] {skipMsg}";
-                }
-
-                // Fetch original UBL XML
-                string xmlContent = GetDocumentXmlStream(entryId);
-                if (string.IsNullOrWhiteSpace(xmlContent) || xmlContent.Contains("<errorKey>"))
-                {
-                    string noXmlMsg = $"Could not retrieve XML stream for TronStride Doc '{documentId}' (ID: {entryId}).";
-                    WriteLogToFileAsync(documentId, "ERROR", noXmlMsg).GetAwaiter().GetResult();
-                    return $"[ERROR] {noXmlMsg}";
-                }
-
-                // Parse XML and save into SAP UDO (@TNX_INV_HDR / @TNX_INV_DTL)
-                bool saved = ParseAndSaveComprehensiveDataToUDO(xmlContent, documentId, status).GetAwaiter().GetResult();
-                if (saved)
-                {
-                    string succMsg = $"TronStride Document '{documentId}' (ID: {entryId}, Type: {typeCode}) successfully synced to SAP UDO.";
-                    WriteLogToFileAsync(documentId, "SUCCESS", succMsg).GetAwaiter().GetResult();
-                    return $"[SUCCESS] {succMsg}";
-                }
-                else
-                {
-                    string failMsg = $"Failed to save TronStride Document '{documentId}' (ID: {entryId}) into SAP UDO.";
-                    WriteLogToFileAsync(documentId, "ERROR", failMsg).GetAwaiter().GetResult();
-                    return $"[ERROR] {failMsg}";
-                }
+                // Inbound AP Invoice / Credit Memo Sync & Reconciliation
+                return ProcessInboundAPDocument(doc);
             }
             catch (Exception ex)
             {
@@ -863,7 +1016,7 @@ namespace HangfireTemplate.Services
             }
             finally
             {
-                _syncSemaphore.Release();
+                syncSem.Release();
             }
         }
 
@@ -872,99 +1025,15 @@ namespace HangfireTemplate.Services
         /// </summary>
         public string SyncAllIncomingDocuments(string startDate, string endDate)
         {
-            if (!_syncSemaphore.Wait(0))
-            {
-                string busyMsg = "TronStride AP Document Sync is already actively running. Skipping concurrent execution.";
-                WriteLogToFileAsync("GENERAL", "WARNING", busyMsg).GetAwaiter().GetResult();
-                return $"[WARNING] {busyMsg}";
-            }
+            return SyncAllIncomingDocuments(startDate, endDate, CancellationToken.None);
+        }
 
-            try
-            {
-                int totalProcessed = 0;
-                int totalSkipped = 0;
-                var processedIdentifiers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-                JArray allDocs = GetInboundDocuments(startDate, endDate);
-                if (allDocs == null || allDocs.Count == 0)
-                {
-                    string noDocMsg = $"TronStride Sync: No inbound documents found for period {startDate} to {endDate}.";
-                    WriteLogToFileAsync("GENERAL", "INFO", noDocMsg).GetAwaiter().GetResult();
-                    return $"[SUCCESS] {noDocMsg}";
-                }
-
-                foreach (JToken item in allDocs)
-                {
-                    if (!(item is JObject doc)) continue;
-
-                    string entryId = doc["id"]?.ToString();
-                    string documentId = doc["documentId"]?.ToString() ?? doc["documentIdEN"]?.ToString() ?? entryId;
-                    string typeCode = doc["invoiceTypeCode"]?.ToString() ?? "380";
-                    string status = doc["status"]?.ToString() ?? "SUCCESS";
-
-                    if (string.IsNullOrEmpty(entryId)) continue;
-
-                    if (processedIdentifiers.Contains(entryId) || processedIdentifiers.Contains(documentId))
-                    {
-                        continue;
-                    }
-                    processedIdentifiers.Add(entryId);
-                    processedIdentifiers.Add(documentId);
-
-                    try
-                    {
-                        // 1. Deduplication check in HANA DB (@TNX_INV_HDR)
-                        if (IsDocumentDuplicate(documentId) || IsDocumentDuplicate(entryId))
-                        {
-                            totalSkipped++;
-                            string skipMsg = $"Skipping TronStride Doc '{documentId}' (ID: {entryId}, Type: {typeCode}) - Already exists in SAP UDO (@TNX_INV_HDR).";
-                            WriteLogToFileAsync(documentId, "WARNING", skipMsg).GetAwaiter().GetResult();
-                            continue;
-                        }
-
-                        // 2. Fetch original UBL XML from TronStride
-                        string xmlContent = GetDocumentXmlStream(entryId);
-                        if (string.IsNullOrWhiteSpace(xmlContent))
-                        {
-                            string noXmlMsg = $"Could not retrieve XML stream for TronStride Doc '{documentId}' (ID: {entryId}).";
-                            WriteLogToFileAsync(documentId, "ERROR", noXmlMsg).GetAwaiter().GetResult();
-                            totalSkipped++;
-                            continue;
-                        }
-
-                        // 3. Parse XML and save into SAP UDO (@TNX_INV_HDR / @TNX_INV_DTL)
-                        bool saved = ParseAndSaveComprehensiveDataToUDO(xmlContent, documentId, status).GetAwaiter().GetResult();
-                        if (saved)
-                        {
-                            totalProcessed++;
-                        }
-                        else
-                        {
-                            totalSkipped++;
-                        }
-                    }
-                    catch (Exception exDoc)
-                    {
-                        string errMsg = $"Error processing TronStride document {documentId} (ID: {entryId}): {exDoc.Message}";
-                        WriteLogToFileAsync(documentId, "ERROR", errMsg).GetAwaiter().GetResult();
-                        totalSkipped++;
-                    }
-                }
-
-                string summaryMsg = $"TronStride Document Sync Completed for range {startDate} to {endDate}. Processed: {totalProcessed}, Skipped (Duplicates/Errors): {totalSkipped}.";
-                WriteLogToFileAsync("GENERAL", "SUCCESS", summaryMsg).GetAwaiter().GetResult();
-                return $"[SUCCESS] {summaryMsg}";
-            }
-            catch (Exception ex)
-            {
-                string globalErr = "TronStride Sync Error: " + ex.Message;
-                WriteLogToFileAsync("GENERAL", "ERROR", globalErr).GetAwaiter().GetResult();
-                return $"[ERROR] {globalErr}";
-            }
-            finally
-            {
-                _syncSemaphore.Release();
-            }
+        /// <summary>
+        /// Synchronizes and reconciles incoming AP documents from TronStride within the given date range with cooperative cancellation support.
+        /// </summary>
+        public string SyncAllIncomingDocuments(string startDate, string endDate, CancellationToken cancellationToken)
+        {
+            return SyncInboundDocumentBatch(null, "Document", startDate, endDate, cancellationToken);
         }
 
         public string SyncAPInvoices(string startDate = null, string endDate = null)
@@ -983,16 +1052,23 @@ namespace HangfireTemplate.Services
 
         public string SyncARInvoices(string startDate = null, string endDate = null)
         {
+            return SyncARInvoices(startDate, endDate, CancellationToken.None);
+        }
+
+        public string SyncARInvoices(string startDate, string endDate, CancellationToken cancellationToken)
+        {
             if (string.IsNullOrEmpty(startDate)) startDate = DateTime.Today.AddDays(-GetConfiguredLookbackDays()).ToString("yyyy-MM-dd");
             if (string.IsNullOrEmpty(endDate)) endDate = DateTime.Today.ToString("yyyy-MM-dd");
 
-            if (!_syncSemaphore.Wait(0))
+            var arSem = GetSyncSemaphore("AR");
+            if (!arSem.Wait(0))
             {
                 string busyMsg = "TronStride AR Document Sync is already actively running. Skipping concurrent execution.";
                 WriteLogToFileAsync("GENERAL", "WARNING", busyMsg).GetAwaiter().GetResult();
                 return $"[WARNING] {busyMsg}";
             }
 
+            using (var logScope = BeginTenantLogScopeIfNeeded())
             try
             {
                 int totalProcessed = 0;
@@ -1009,6 +1085,13 @@ namespace HangfireTemplate.Services
 
                 foreach (JToken item in allDocs)
                 {
+                    if (cancellationToken.IsCancellationRequested)
+                    {
+                        string cancelMsg = $"TronStride AR Sync cancellation requested; stopping cleanly after {totalProcessed} processed, {totalSkipped} skipped.";
+                        WriteLogToFileAsync("GENERAL", "WARNING", cancelMsg).GetAwaiter().GetResult();
+                        break;
+                    }
+
                     if (!(item is JObject doc)) continue;
 
                     string entryId = doc["id"]?.ToString();
@@ -1051,42 +1134,60 @@ namespace HangfireTemplate.Services
             }
             finally
             {
-                _syncSemaphore.Release();
+                arSem.Release();
             }
         }
 
         private string SyncSpecificDocumentType(string targetTypeCode, string documentLabel, string startDate, string endDate)
         {
-            if (!_syncSemaphore.Wait(0))
+            return SyncInboundDocumentBatch(targetTypeCode, documentLabel, startDate, endDate, CancellationToken.None);
+        }
+
+        private string SyncInboundDocumentBatch(string targetTypeCode, string documentLabel, string startDate, string endDate, CancellationToken cancellationToken)
+        {
+            var syncSem = GetSyncSemaphore("AP");
+            if (!syncSem.Wait(0))
             {
-                string busyMsg = $"TronStride {documentLabel} Sync is already running. Skipping concurrent execution.";
+                string busyMsg = $"TronStride {documentLabel} Sync is already actively running. Skipping concurrent execution.";
                 WriteLogToFileAsync("GENERAL", "WARNING", busyMsg).GetAwaiter().GetResult();
                 return $"[WARNING] {busyMsg}";
             }
 
+            using (var logScope = BeginTenantLogScopeIfNeeded())
             try
             {
-                int totalProcessed = 0;
+                int totalCreated = 0;
+                int totalReconciled = 0;
                 int totalSkipped = 0;
                 var processedIdentifiers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
                 JArray allDocs = GetInboundDocuments(startDate, endDate);
-                var filtered = allDocs.OfType<JObject>()
-                    .Where(d => string.Equals(d["invoiceTypeCode"]?.ToString()?.Trim(), targetTypeCode, StringComparison.OrdinalIgnoreCase))
-                    .ToList();
+                List<JObject> docs = string.IsNullOrWhiteSpace(targetTypeCode)
+                    ? allDocs.OfType<JObject>().ToList()
+                    : allDocs.OfType<JObject>()
+                        .Where(d => string.Equals(d["invoiceTypeCode"]?.ToString()?.Trim(), targetTypeCode, StringComparison.OrdinalIgnoreCase))
+                        .ToList();
 
-                if (filtered.Count == 0)
+                if (docs.Count == 0)
                 {
-                    string noDocMsg = $"TronStride {documentLabel} Sync: No documents matching type {targetTypeCode} found for {startDate} to {endDate}.";
+                    string noDocMsg = string.IsNullOrWhiteSpace(targetTypeCode)
+                        ? $"TronStride Sync: No inbound documents found for period {startDate} to {endDate}."
+                        : $"TronStride {documentLabel} Sync: No documents matching type {targetTypeCode} found for {startDate} to {endDate}.";
                     WriteLogToFileAsync("GENERAL", "INFO", noDocMsg).GetAwaiter().GetResult();
                     return $"[SUCCESS] {noDocMsg}";
                 }
 
-                foreach (JObject doc in filtered)
+                foreach (JObject doc in docs)
                 {
+                    if (cancellationToken.IsCancellationRequested)
+                    {
+                        string cancelMsg = $"TronStride AP Sync cancellation requested; stopping cleanly after {totalCreated} created, {totalReconciled} reconciled, {totalSkipped} skipped.";
+                        WriteLogToFileAsync("GENERAL", "WARNING", cancelMsg).GetAwaiter().GetResult();
+                        break;
+                    }
+
                     string entryId = doc["id"]?.ToString();
                     string documentId = doc["documentId"]?.ToString() ?? doc["documentIdEN"]?.ToString() ?? entryId;
-                    string status = doc["status"]?.ToString() ?? "SUCCESS";
 
                     if (string.IsNullOrEmpty(entryId)) continue;
                     if (processedIdentifiers.Contains(entryId) || processedIdentifiers.Contains(documentId)) continue;
@@ -1095,41 +1196,97 @@ namespace HangfireTemplate.Services
 
                     try
                     {
-                        if (IsDocumentDuplicate(documentId) || IsDocumentDuplicate(entryId))
-                        {
-                            totalSkipped++;
-                            string skipMsg = $"Skipping TronStride {documentLabel} '{documentId}' (ID: {entryId}) - Already exists in SAP UDO (@TNX_INV_HDR).";
-                            WriteLogToFileAsync(documentId, "WARNING", skipMsg).GetAwaiter().GetResult();
-                            continue;
-                        }
-
-                        string xmlContent = GetDocumentXmlStream(entryId);
-                        if (string.IsNullOrWhiteSpace(xmlContent))
-                        {
-                            totalSkipped++;
-                            WriteLogToFileAsync(documentId, "ERROR", $"No XML returned for {documentLabel} '{documentId}'.").GetAwaiter().GetResult();
-                            continue;
-                        }
-
-                        bool saved = ParseAndSaveComprehensiveDataToUDO(xmlContent, documentId, status).GetAwaiter().GetResult();
-                        if (saved) totalProcessed++;
+                        var outcome = ProcessInboundAPDocumentCore(doc).GetAwaiter().GetResult();
+                        if (outcome == InboundSyncOutcome.Created) totalCreated++;
+                        else if (outcome == InboundSyncOutcome.Reconciled) totalReconciled++;
                         else totalSkipped++;
                     }
                     catch (Exception exDoc)
                     {
-                        WriteLogToFileAsync(documentId, "ERROR", $"Error processing {documentLabel} {documentId}: {exDoc.Message}").GetAwaiter().GetResult();
+                        string errMsg = $"Error processing TronStride document {documentId} (ID: {entryId}): {exDoc.Message}";
+                        WriteLogToFileAsync(documentId, "ERROR", errMsg).GetAwaiter().GetResult();
                         totalSkipped++;
                     }
                 }
 
-                string resultMsg = $"TronStride {documentLabel} Sync Completed ({startDate} to {endDate}). Processed: {totalProcessed}, Skipped: {totalSkipped}.";
-                WriteLogToFileAsync("GENERAL", "SUCCESS", resultMsg).GetAwaiter().GetResult();
-                return $"[SUCCESS] {resultMsg}";
+                string summaryMsg = $"TronStride {documentLabel} Sync & Reconciliation Completed ({startDate} to {endDate}). Created: {totalCreated}, Reconciled: {totalReconciled}, Skipped: {totalSkipped}.";
+                WriteLogToFileAsync("GENERAL", "SUCCESS", summaryMsg).GetAwaiter().GetResult();
+                return $"[SUCCESS] {summaryMsg}";
+            }
+            catch (Exception ex)
+            {
+                string globalErr = "TronStride Sync Error: " + ex.Message;
+                WriteLogToFileAsync("GENERAL", "ERROR", globalErr).GetAwaiter().GetResult();
+                return $"[ERROR] {globalErr}";
             }
             finally
             {
-                _syncSemaphore.Release();
+                syncSem.Release();
             }
+        }
+
+        private enum InboundSyncOutcome
+        {
+            Created,
+            Reconciled,
+            Skipped
+        }
+
+        private string ProcessInboundAPDocument(JObject doc)
+        {
+            string entryId = doc["id"]?.ToString();
+            string documentId = doc["documentId"]?.ToString() ?? doc["invoiceRef"]?.ToString() ?? doc["documentIdEN"]?.ToString() ?? entryId;
+            string typeCode = doc["invoiceTypeCode"]?.ToString() ?? "380";
+            var outcome = ProcessInboundAPDocumentCore(doc).GetAwaiter().GetResult();
+            if (outcome == InboundSyncOutcome.Created)
+                return $"[SUCCESS] TronStride Document '{documentId}' (ID: {entryId}, Type: {typeCode}) successfully synced to SAP UDO.";
+            if (outcome == InboundSyncOutcome.Reconciled)
+                return $"[SUCCESS] TronStride AP Document '{documentId}' (ID: {entryId}, Type: {typeCode}) reconciled in SAP UDO (@TNX_INV_HDR).";
+            return $"[ERROR] Failed to process TronStride AP Document '{documentId}' (ID: {entryId}).";
+        }
+
+        private async Task<InboundSyncOutcome> ProcessInboundAPDocumentCore(JObject doc)
+        {
+            string entryId = doc["id"]?.ToString() ?? "";
+            string documentId = doc["documentId"]?.ToString() ?? doc["invoiceRef"]?.ToString() ?? doc["documentIdEN"]?.ToString() ?? entryId;
+            string invoiceRef = doc["invoiceRef"]?.ToString() ?? documentId;
+            string uuid = doc["invoiceUuid"]?.ToString() ?? "";
+            string supplierParticipantId = doc["supplierParticipantId"]?.ToString() ?? "";
+            string customerParticipantId = doc["customerParticipantId"]?.ToString() ?? "";
+            string typeCode = doc["invoiceTypeCode"]?.ToString() ?? "380";
+            string status = doc["status"]?.ToString() ?? "RECEIVED";
+            string taxStatus = doc["taxStatus"]?.ToString() ?? "NOT_INITIATED";
+            string errorLog = EnrichValidationErrorIfNeeded(entryId, status, doc["errorLog"]?.ToString());
+
+            // 1. Reconcile against SAP Marketing Document (OPCH / ORPC) if posted in SAP
+            var sapMatch = ReconcileWithSapMarketingDocument("AP", doc);
+            string reconSummary = BuildReconciliationSummary(status, taxStatus, errorLog, sapMatch.MatchStatus, sapMatch.Variance);
+
+            // 2. Check if already in @TNX_INV_HDR (matching U_TYPE='AP' or legacy untyped AP rows)
+            int existingDocEntry = GetExistingDocEntry(documentId, invoiceRef, entryId, "AP", uuid);
+            if (existingDocEntry > 0)
+            {
+                bool updated = await ReconcileExistingUdoDocument(existingDocEntry, "AP", documentId, entryId, status, taxStatus, reconSummary, uuid, supplierParticipantId, customerParticipantId);
+                return updated ? InboundSyncOutcome.Reconciled : InboundSyncOutcome.Skipped;
+            }
+
+            // 3. Fallback duplicate safety check
+            if (IsDocumentDuplicate(documentId) || IsDocumentDuplicate(entryId))
+            {
+                await WriteLogToFileAsync(documentId, "WARNING", $"Skipping TronStride Doc '{documentId}' (ID: {entryId}, Type: {typeCode}) - Already exists in SAP UDO (@TNX_INV_HDR).");
+                return InboundSyncOutcome.Skipped;
+            }
+
+            // 4. Fetch original UBL XML from TronStride and insert into TNX_INV_UDO
+            string xmlContent = GetDocumentXmlStream(entryId);
+            if (string.IsNullOrWhiteSpace(xmlContent) || xmlContent.Contains("<errorKey>"))
+            {
+                await WriteLogToFileAsync(documentId, "ERROR", $"Could not retrieve XML stream for TronStride Doc '{documentId}' (ID: {entryId}).");
+                return InboundSyncOutcome.Skipped;
+            }
+
+            bool saved = await ParseAndSaveComprehensiveDataToUDO(xmlContent, documentId, status, entryId, reconSummary, taxStatus, uuid, supplierParticipantId, customerParticipantId);
+            return saved ? InboundSyncOutcome.Created : InboundSyncOutcome.Skipped;
         }
 
         public bool IsDocumentDuplicate(string documentId)
@@ -1165,10 +1322,24 @@ namespace HangfireTemplate.Services
             }
         }
 
-        private async Task<bool> ParseAndSaveComprehensiveDataToUDO(
+        private Task<bool> ParseAndSaveComprehensiveDataToUDO(
             string xmlContent,
             string transactionId,
             string docStatus)
+        {
+            return ParseAndSaveComprehensiveDataToUDO(xmlContent, transactionId, docStatus, null, null, null, null, null);
+        }
+
+        private async Task<bool> ParseAndSaveComprehensiveDataToUDO(
+            string xmlContent,
+            string transactionId,
+            string docStatus,
+            string entryId,
+            string reconSummary,
+            string taxStatus,
+            string uuidFallback,
+            string supplierParticipantId,
+            string customerParticipantId = null)
         {
             try
             {
@@ -1353,6 +1524,9 @@ namespace HangfireTemplate.Services
                 oJson["U_StdType"] = stdType ?? "";
                 oJson["U_TypeVers"] = typeVers ?? "";
                 oJson["U_InstId"] = instId ?? "";
+                oJson["U_TYPE"] = !string.IsNullOrWhiteSpace(TenantContext.Current?.DocTypeCode)
+                    ? TenantContext.Current.DocTypeCode.Trim()
+                    : "AP";
                 oJson["U_DocType"] = docType ?? "";
                 oJson["U_CrtDate"] = crtDate ?? "";
                 oJson["U_CustID"] = custID ?? "";
@@ -1386,8 +1560,11 @@ namespace HangfireTemplate.Services
                 oJson["U_OrigRf"] = origRf ?? "";
                 oJson["U_ContRf"] = contRf ?? "";
 
-                oJson["U_SupEndpt"] = supEndpt ?? "";
-                oJson["U_SupEndSch"] = supEndSch ?? "";
+                ResolveEndpointAndScheme(supplierParticipantId, senderId, supEndpt, supEndSch, supVAT, out string resolvedSupEndSch, out string resolvedSupEndpt);
+                ResolveEndpointAndScheme(customerParticipantId, receiverId, cstEndpt, cstEndSch, cstVAT, out string resolvedCstEndSch, out string resolvedCstEndpt);
+
+                oJson["U_SupEndpt"] = ClampField(resolvedSupEndpt, 50);
+                oJson["U_SupEndSch"] = ClampField(resolvedSupEndSch, 20);
                 oJson["U_SupId"] = supId ?? "";
                 oJson["U_SupTradNm"] = supTradNm ?? "";
                 oJson["U_SupStrt"] = supStrt ?? "";
@@ -1399,13 +1576,15 @@ namespace HangfireTemplate.Services
                 oJson["U_SupVAT"] = supVAT ?? "";
                 oJson["U_SupTaxSch"] = supTaxSch ?? "";
                 oJson["U_SupName"] = supName ?? "";
-                oJson["U_SupCmpId"] = supCmpId ?? "";
+                oJson["U_SupCmpId"] = ClampField(
+                    ResolveSupplierPeppolId(supplierParticipantId, senderId, supEndSch, supEndpt, supCmpId, supVAT),
+                    50);
                 oJson["U_SupCntNm"] = supCntNm ?? "";
                 oJson["U_SupCntPh"] = supCntPh ?? "";
                 oJson["U_SupCntEm"] = supCntEm ?? "";
 
-                oJson["U_CstEndpt"] = cstEndpt ?? "";
-                oJson["U_CstEndSch"] = cstEndSch ?? "";
+                oJson["U_CstEndpt"] = ClampField(resolvedCstEndpt, 50);
+                oJson["U_CstEndSch"] = ClampField(resolvedCstEndSch, 20);
                 oJson["U_CstId"] = cstId ?? "";
                 oJson["U_CstTradNm"] = cstTradNm ?? "";
                 oJson["U_CstStrt"] = cstStrt ?? "";
@@ -1456,8 +1635,15 @@ namespace HangfireTemplate.Services
                 oJson["U_DocTotal"] = docTotal;
 
                 oJson["U_TransID"] = transactionId ?? "";
+                if (string.IsNullOrWhiteSpace(oJson["U_UUID"]?.ToString()) && !string.IsNullOrWhiteSpace(uuidFallback))
+                {
+                    oJson["U_UUID"] = ClampField(uuidFallback, 50);
+                }
                 oJson["U_STATUS"] = docStatus ?? "";
                 oJson["U_DOCSTATUS"] = DOCSTATUS1;
+                if (!string.IsNullOrWhiteSpace(entryId)) oJson["U_RECONID"] = ClampField(entryId, 200);
+                if (!string.IsNullOrWhiteSpace(reconSummary)) oJson["U_RECONSTS"] = ClampField(reconSummary, 200);
+                if (!string.IsNullOrWhiteSpace(taxStatus)) oJson["U_XMLSTATUS"] = taxStatus.Trim();
                 oJson["U_XML"] = xmlContent ?? "";
                 oJson["U_Beneficiay"] = beneficiaryId ?? "";
                 oJson["U_Principal"] = principalId ?? "";
@@ -1559,7 +1745,10 @@ namespace HangfireTemplate.Services
                     childLines.Add(lineJson);
                 }
 
-                oJson["TNX_INV_DTLCollection"] = childLines;
+                string childCollectionName = !string.IsNullOrWhiteSpace(TenantContext.Current?.ChildCollection)
+                    ? TenantContext.Current.ChildCollection
+                    : "TNX_INV_DTLCollection";
+                oJson[childCollectionName] = childLines;
 
                 // Final duplicate check before POST
                 if (IsDocumentDuplicate(instId) || IsDocumentDuplicate(transactionId))
@@ -1579,7 +1768,17 @@ namespace HangfireTemplate.Services
             }
         }
 
-        private async Task<bool> PostJsonToServiceLayer(JObject oJson, string transactionId, string invType)
+        private Task<bool> PostJsonToServiceLayer(JObject oJson, string transactionId, string invType)
+        {
+            return SendJsonToServiceLayer(oJson, transactionId, invType, "POST", null);
+        }
+
+        private Task<bool> PatchUdoFieldsToServiceLayer(int docEntry, JObject patchFields, string transactionId)
+        {
+            return SendJsonToServiceLayer(patchFields, transactionId, "PATCH", "PATCH", docEntry);
+        }
+
+        private async Task<bool> SendJsonToServiceLayer(JObject oJson, string transactionId, string invType, string httpMethod, int? patchDocEntry)
         {
             string serviceLayerUrl = GetServiceLayerUrl();
             if (!serviceLayerUrl.EndsWith("/")) serviceLayerUrl += "/";
@@ -1649,12 +1848,14 @@ namespace HangfireTemplate.Services
                 throw new Exception(loginErrMsg);
             }
 
-            // POST UDO to Service Layer
+            // POST or PATCH UDO to Service Layer
             string targetUdo = TenantContext.Current?.UdoEndpoint ?? "TNX_INV_UDO";
-            string udoUrl = serviceLayerUrl + targetUdo;
+            string udoUrl = patchDocEntry.HasValue
+                ? $"{serviceLayerUrl}{targetUdo}({patchDocEntry.Value})"
+                : $"{serviceLayerUrl}{targetUdo}";
             var udoRequest = (HttpWebRequest)WebRequest.Create(udoUrl);
             udoRequest.ContentType = "application/json";
-            udoRequest.Method = "POST";
+            udoRequest.Method = string.IsNullOrWhiteSpace(httpMethod) ? "POST" : httpMethod;
 
             if (!string.IsNullOrEmpty(b1SessionCookie))
             {
@@ -1691,9 +1892,15 @@ namespace HangfireTemplate.Services
                         errRespBody = sr.ReadToEnd();
                     }
                 }
-                string udoErrMsg = "Service Layer UDO POST Failed: " + ex.Message + " | Response: " + errRespBody;
+                string udoErrMsg = $"Service Layer UDO {udoRequest.Method} Failed: " + ex.Message + " | Response: " + errRespBody;
                 await WriteLogToFileAsync(transactionId, "ERROR", udoErrMsg);
                 throw new Exception(udoErrMsg);
+            }
+
+            if (string.Equals(udoRequest.Method, "PATCH", StringComparison.OrdinalIgnoreCase))
+            {
+                await WriteLogToFileAsync(transactionId, "INFO", $"[TRONSTRIDE] UDO patched successfully (DocEntry: {patchDocEntry}).");
+                return true;
             }
 
             JObject responseObject = JObject.Parse(responseText);
@@ -1713,6 +1920,7 @@ namespace HangfireTemplate.Services
             string entryId = doc["id"]?.ToString();
             string documentId = doc["documentId"]?.ToString() ?? doc["invoiceRef"]?.ToString() ?? entryId;
             string invoiceRef = doc["invoiceRef"]?.ToString() ?? documentId;
+            string uuid = doc["invoiceUuid"]?.ToString() ?? "";
             string status = doc["status"]?.ToString() ?? "DRAFT";
             string taxStatus = doc["taxStatus"]?.ToString() ?? "NOT_INITIATED";
             string typeCode = doc["invoiceTypeCode"]?.ToString() ?? "380";
@@ -1724,64 +1932,27 @@ namespace HangfireTemplate.Services
             string sellerVat = doc["sellerVatTrn"]?.ToString() ?? "";
             string buyerName = doc["buyerName"]?.ToString() ?? "";
             string buyerVat = doc["buyerVatTrn"]?.ToString() ?? "";
+            string supplierParticipantId = doc["supplierParticipantId"]?.ToString() ?? "";
+            string customerParticipantId = doc["customerParticipantId"]?.ToString() ?? "";
             string buyerRef = doc["buyerReference"]?.ToString() ?? "";
-            string errorLog = doc["errorLog"]?.ToString();
+            string errorLog = EnrichValidationErrorIfNeeded(entryId, status, doc["errorLog"]?.ToString());
 
             double docTotal = 0.0, taxAmount = 0.0, lineExt = 0.0;
-            double.TryParse(doc["payableAmount"]?.ToString(), out docTotal);
-            if (docTotal == 0.0) double.TryParse(doc["totalIncludingTax"]?.ToString(), out docTotal);
-            double.TryParse(doc["taxAmount"]?.ToString(), out taxAmount);
-            double.TryParse(doc["lineExtensionTotal"]?.ToString(), out lineExt);
+            double.TryParse(doc["payableAmount"]?.ToString(), NumberStyles.Any, CultureInfo.InvariantCulture, out docTotal);
+            if (docTotal == 0.0) double.TryParse(doc["totalIncludingTax"]?.ToString(), NumberStyles.Any, CultureInfo.InvariantCulture, out docTotal);
+            double.TryParse(doc["taxAmount"]?.ToString(), NumberStyles.Any, CultureInfo.InvariantCulture, out taxAmount);
+            double.TryParse(doc["lineExtensionTotal"]?.ToString(), NumberStyles.Any, CultureInfo.InvariantCulture, out lineExt);
 
-            // 1. Check if invoice already exists in @TNX_INV_HDR
-            int existingDocEntry = GetExistingDocEntry(documentId, invoiceRef, entryId);
+            // 1. Reconcile against SAP Marketing Document (OINV / ORIN)
+            var sapMatch = ReconcileWithSapMarketingDocument("AR", doc);
+            string reconSummary = BuildReconciliationSummary(status, taxStatus, errorLog, sapMatch.MatchStatus, sapMatch.Variance);
+
+            // 2. Check if invoice already exists in @TNX_INV_HDR (scoped to AR)
+            int existingDocEntry = GetExistingDocEntry(documentId, invoiceRef, entryId, "AR", uuid);
 
             if (existingDocEntry > 0)
             {
-                // RECONCILIATION: Update status on existing @TNX_INV_HDR record
-                try
-                {
-                    string connStr = GetHanaConnectionString();
-                    if (!string.IsNullOrEmpty(connStr))
-                    {
-                        using (var conn = HanaConnectionFactory.CreateConnection(connStr))
-                        {
-                            conn.Open();
-                            string updateSql = @"UPDATE ""@TNX_INV_HDR"" 
-                                                 SET ""U_STATUS"" = ?,
-                                                     ""U_RECONSTS"" = ?,
-                                                     ""U_RECONID"" = ?,
-                                                     ""U_XMLSTATUS"" = ?
-                                                 WHERE ""DocEntry"" = ?";
-                            using (var cmd = conn.CreateCommand())
-                            {
-                                cmd.CommandText = updateSql;
-                                string shortStatus = status.Length > 8 ? status.Substring(0, 8) : status;
-                                string reconDesc = !string.IsNullOrEmpty(errorLog) 
-                                    ? $"STATUS: {status} | ERR: {(errorLog.Length > 150 ? errorLog.Substring(0, 150) : errorLog)}"
-                                    : $"STATUS: {status} | Tax: {taxStatus}";
-                                if (reconDesc.Length > 200) reconDesc = reconDesc.Substring(0, 200);
-
-                                HanaConnectionFactory.AddParameter(cmd, "p1", shortStatus);
-                                HanaConnectionFactory.AddParameter(cmd, "p2", reconDesc);
-                                HanaConnectionFactory.AddParameter(cmd, "p3", entryId ?? "");
-                                HanaConnectionFactory.AddParameter(cmd, "p4", taxStatus.Length > 20 ? taxStatus.Substring(0, 20) : taxStatus);
-                                HanaConnectionFactory.AddParameter(cmd, "p5", existingDocEntry);
-                                cmd.ExecuteNonQuery();
-                            }
-                        }
-                    }
-
-                    string reconLog = $"[RECONCILED] AR Invoice '{documentId}' (DocEntry: {existingDocEntry}, ID: {entryId}): Status updated to '{status}' (Tax: {taxStatus}).";
-                    await WriteLogToFileAsync(documentId, "SUCCESS", reconLog);
-                    return true;
-                }
-                catch (Exception exRecon)
-                {
-                    string errLog = $"Error reconciling AR Invoice '{documentId}' (DocEntry: {existingDocEntry}): {exRecon.Message}";
-                    await WriteLogToFileAsync(documentId, "ERROR", errLog);
-                    return false;
-                }
+                return await ReconcileExistingUdoDocument(existingDocEntry, "AR", documentId, entryId, status, taxStatus, reconSummary, uuid, supplierParticipantId, customerParticipantId);
             }
             else
             {
@@ -1792,14 +1963,15 @@ namespace HangfireTemplate.Services
                     oJson["U_InvNo"] = invoiceRef ?? documentId;
                     oJson["U_TransID"] = documentId;
                     oJson["U_InstId"] = entryId;
+                    if (!string.IsNullOrWhiteSpace(uuid)) oJson["U_UUID"] = ClampField(uuid, 50);
                     oJson["U_DocType"] = typeCode == "381" ? "CreditNote" : "Invoice";
                     oJson["U_TYPE"] = "AR";
                     oJson["U_InvType"] = typeCode;
-                    oJson["U_STATUS"] = status.Length > 8 ? status.Substring(0, 8) : status;
-                    oJson["U_RECONSTS"] = $"NEW: {status} (Tax: {taxStatus})";
-                    oJson["U_RECONID"] = entryId;
+                    oJson["U_STATUS"] = status;
+                    oJson["U_RECONSTS"] = ClampField(reconSummary, 200);
+                    oJson["U_RECONID"] = ClampField(entryId ?? "", 200);
                     oJson["U_DOCSTATUS"] = "SUCCESS";
-                    oJson["U_XMLSTATUS"] = taxStatus.Length > 20 ? taxStatus.Substring(0, 20) : taxStatus;
+                    oJson["U_XMLSTATUS"] = taxStatus;
 
                     if (DateTime.TryParse(issueDate, out DateTime parsedIssue))
                         oJson["U_InvDate"] = parsedIssue.ToString("yyyy-MM-dd");
@@ -1811,6 +1983,15 @@ namespace HangfireTemplate.Services
                     oJson["U_BuyerRef"] = buyerRef ?? "";
                     oJson["U_SupName"] = sellerName ?? "";
                     oJson["U_SupVAT"] = sellerVat ?? "";
+                    ResolveEndpointAndScheme(supplierParticipantId, null, null, null, sellerVat, out string arSupSch, out string arSupEndpt);
+                    oJson["U_SupEndpt"] = ClampField(arSupEndpt, 50);
+                    oJson["U_SupEndSch"] = ClampField(arSupSch, 20);
+                    oJson["U_SupCmpId"] = ClampField(
+                        ResolveSupplierPeppolId(supplierParticipantId, null, null, null, null, sellerVat),
+                        50);
+                    ResolveEndpointAndScheme(customerParticipantId, null, null, null, buyerVat, out string arCstSch, out string arCstEndpt);
+                    oJson["U_CstEndpt"] = ClampField(arCstEndpt, 50);
+                    oJson["U_CstEndSch"] = ClampField(arCstSch, 20);
                     oJson["U_CstName"] = buyerName ?? "";
                     oJson["U_CstVAT"] = buyerVat ?? "";
                     oJson["U_DocTotal"] = docTotal;
@@ -1840,13 +2021,21 @@ namespace HangfireTemplate.Services
                             lineNum++;
                         }
                     }
-                    oJson["TNX_INV_DTLCollection"] = childLines;
+                    string childCollectionName = !string.IsNullOrWhiteSpace(TenantContext.Current?.ChildCollection)
+                        ? TenantContext.Current.ChildCollection
+                        : "TNX_INV_DTLCollection";
+                    oJson[childCollectionName] = childLines;
 
-                    // Post via Service Layer
+                    string outboundXml = GetDocumentXmlStream(entryId, "outbound_sent");
+                    if (!string.IsNullOrWhiteSpace(outboundXml) && !outboundXml.Contains("<errorKey>"))
+                    {
+                        oJson["U_XML"] = outboundXml;
+                    }
+
                     bool saved = await PostJsonToServiceLayer(oJson, documentId, typeCode);
                     if (saved)
                     {
-                        string succMsg = $"[SUCCESS] Created AR Invoice '{documentId}' (ID: {entryId}, Status: {status}) in SAP UDO (@TNX_INV_HDR).";
+                        string succMsg = $"[SUCCESS] Created AR Invoice '{documentId}' (ID: {entryId}, Status: {status}, {sapMatch.MatchStatus}) in SAP UDO (@TNX_INV_HDR).";
                         await WriteLogToFileAsync(documentId, "SUCCESS", succMsg);
                         return true;
                     }
@@ -1866,7 +2055,395 @@ namespace HangfireTemplate.Services
             }
         }
 
-        private int GetExistingDocEntry(string documentId, string invoiceRef, string entryId)
+        internal static string ClampField(string value, int maxLength)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return string.Empty;
+            string trimmed = value.Trim();
+            return trimmed.Length > maxLength ? trimmed.Substring(0, maxLength) : trimmed;
+        }
+
+        internal static string ResolveSupplierPeppolId(
+            string supplierParticipantId,
+            string sbdhSenderId,
+            string supEndSch,
+            string supEndpt,
+            string supCmpId,
+            string supVat)
+        {
+            if (!string.IsNullOrWhiteSpace(supplierParticipantId))
+            {
+                return supplierParticipantId.Trim();
+            }
+            if (!string.IsNullOrWhiteSpace(sbdhSenderId))
+            {
+                return sbdhSenderId.Trim();
+            }
+
+            string trimmedVat = supVat?.Trim() ?? string.Empty;
+            if (!string.IsNullOrWhiteSpace(supEndpt))
+            {
+                string ep = supEndpt.Trim();
+                if (!string.Equals(ep, trimmedVat, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (!string.IsNullOrWhiteSpace(supEndSch) && !ep.Contains(":"))
+                    {
+                        return $"{supEndSch.Trim()}:{ep}";
+                    }
+                    return ep;
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(supCmpId))
+            {
+                string cmp = supCmpId.Trim();
+                if (!string.Equals(cmp, trimmedVat, StringComparison.OrdinalIgnoreCase))
+                {
+                    return cmp;
+                }
+            }
+
+            return string.Empty;
+        }
+
+        internal static void ResolveEndpointAndScheme(
+            string participantId,
+            string sbdhPartyId,
+            string rawEndpt,
+            string rawScheme,
+            string partyVat,
+            out string scheme,
+            out string endpoint)
+        {
+            string trimmedVat = partyVat?.Trim() ?? string.Empty;
+            string ep = rawEndpt?.Trim() ?? string.Empty;
+            string sch = rawScheme?.Trim() ?? string.Empty;
+            bool rawIsVat = !string.IsNullOrEmpty(ep) && !string.IsNullOrEmpty(trimmedVat) &&
+                            string.Equals(ep, trimmedVat, StringComparison.OrdinalIgnoreCase);
+
+            string chosen;
+            if (!string.IsNullOrWhiteSpace(participantId))
+            {
+                chosen = participantId.Trim();
+            }
+            else if (!string.IsNullOrEmpty(ep) && !rawIsVat)
+            {
+                chosen = ep;
+            }
+            else if (!string.IsNullOrWhiteSpace(sbdhPartyId))
+            {
+                chosen = sbdhPartyId.Trim();
+            }
+            else
+            {
+                chosen = ep;
+            }
+
+            int colonIdx = chosen.IndexOf(':');
+            if (colonIdx > 0 && colonIdx < chosen.Length - 1)
+            {
+                scheme = chosen.Substring(0, colonIdx).Trim();
+                endpoint = chosen.Substring(colonIdx + 1).Trim();
+            }
+            else
+            {
+                scheme = sch;
+                endpoint = chosen;
+            }
+        }
+
+        internal static string ResolveSapTargetTable(string direction, string invoiceTypeCode)
+        {
+            bool isCreditNote = string.Equals(invoiceTypeCode?.Trim(), "381", StringComparison.OrdinalIgnoreCase);
+            if (string.Equals(direction?.Trim(), "AP", StringComparison.OrdinalIgnoreCase))
+            {
+                return isCreditNote ? "ORPC" : "OPCH";
+            }
+            return isCreditNote ? "ORIN" : "OINV";
+        }
+
+        internal static void EvaluateSapFinancialMatch(
+            decimal portalTotal,
+            decimal sapTotal,
+            out string matchStatus,
+            out decimal variance)
+        {
+            variance = Math.Round(portalTotal - sapTotal, 2, MidpointRounding.AwayFromZero);
+            if (Math.Abs(variance) <= 0.01m)
+            {
+                variance = 0m;
+                matchStatus = "MATCHED";
+            }
+            else
+            {
+                matchStatus = $"VARIANCE({variance.ToString("0.##", CultureInfo.InvariantCulture)})";
+            }
+        }
+
+        internal static string BuildReconciliationSummary(
+            string portalStatus,
+            string taxStatus,
+            string errorLog,
+            string sapMatchStatus,
+            decimal? variance)
+        {
+            string st = string.IsNullOrWhiteSpace(portalStatus) ? "UNKNOWN" : portalStatus.Trim();
+            string tx = string.IsNullOrWhiteSpace(taxStatus) ? "NOT_INITIATED" : taxStatus.Trim();
+            var parts = new List<string> { $"STATUS: {st}", $"Tax: {tx}" };
+
+            if (!string.IsNullOrWhiteSpace(sapMatchStatus))
+            {
+                parts.Add($"SAP: {sapMatchStatus.Trim()}");
+            }
+            if (!string.IsNullOrWhiteSpace(errorLog))
+            {
+                parts.Add($"ERR: {ClampField(errorLog, 80)}");
+            }
+
+            return ClampField(string.Join(" | ", parts), 200);
+        }
+
+        private string EnrichValidationErrorIfNeeded(string entryId, string status, string existingErrorLog)
+        {
+            if (!string.IsNullOrWhiteSpace(existingErrorLog)) return existingErrorLog.Trim();
+            if (string.Equals(status, "VALIDATION_FAILED", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(status, "REJECTED", StringComparison.OrdinalIgnoreCase))
+            {
+                return GetDocumentValidationErrorsSummary(entryId);
+            }
+            return string.Empty;
+        }
+
+        private sealed class SapMatchOutcome
+        {
+            public string MatchStatus { get; set; } = "NOT_POSTED";
+            public decimal? Variance { get; set; }
+            public int? SapDocEntry { get; set; }
+            public string SapTable { get; set; }
+        }
+
+        private SapMatchOutcome ReconcileWithSapMarketingDocument(string direction, JObject portalDoc)
+        {
+            var outcome = new SapMatchOutcome();
+            string connStr = GetHanaConnectionString();
+            if (string.IsNullOrEmpty(connStr) || portalDoc == null) return outcome;
+
+            string entryId = portalDoc["id"]?.ToString()?.Trim() ?? "";
+            string documentId = portalDoc["documentId"]?.ToString()?.Trim()
+                             ?? portalDoc["invoiceRef"]?.ToString()?.Trim()
+                             ?? entryId;
+            string invoiceRef = portalDoc["invoiceRef"]?.ToString()?.Trim() ?? documentId;
+            string uuid = portalDoc["invoiceUuid"]?.ToString()?.Trim() ?? "";
+            string status = portalDoc["status"]?.ToString()?.Trim() ?? "";
+            string taxStatus = portalDoc["taxStatus"]?.ToString()?.Trim() ?? "";
+            string typeCode = portalDoc["invoiceTypeCode"]?.ToString()?.Trim() ?? "380";
+            string targetTable = ResolveSapTargetTable(direction, typeCode);
+
+            decimal portalTotal = 0m;
+            if (!decimal.TryParse(portalDoc["payableAmount"]?.ToString(), NumberStyles.Any, CultureInfo.InvariantCulture, out portalTotal) || portalTotal == 0m)
+            {
+                decimal.TryParse(portalDoc["totalIncludingTax"]?.ToString(), NumberStyles.Any, CultureInfo.InvariantCulture, out portalTotal);
+            }
+
+            try
+            {
+                using (var conn = HanaConnectionFactory.CreateConnection(connStr))
+                {
+                    conn.Open();
+                    int sapDocEntry = 0;
+                    decimal sapTotal = 0m;
+                    string existingUuid = "";
+
+                    // 1. Prefer exact UUID match
+                    if (!string.IsNullOrWhiteSpace(uuid))
+                    {
+                        using (var cmd = conn.CreateCommand())
+                        {
+                            cmd.CommandText = $@"SELECT TOP 1 ""DocEntry"", ""DocTotal"", COALESCE(""U_UUID"", '') FROM ""{targetTable}"" WHERE UPPER(TRIM(""U_UUID"")) = UPPER(?)";
+                            HanaConnectionFactory.AddParameter(cmd, "pUuid", uuid);
+                            using (var r = cmd.ExecuteReader())
+                            {
+                                if (r.Read())
+                                {
+                                    sapDocEntry = Convert.ToInt32(r.GetValue(0));
+                                    decimal.TryParse(Convert.ToString(r.GetValue(1), CultureInfo.InvariantCulture), NumberStyles.Any, CultureInfo.InvariantCulture, out sapTotal);
+                                    existingUuid = Convert.ToString(r.GetValue(2), CultureInfo.InvariantCulture)?.Trim() ?? "";
+                                }
+                            }
+                        }
+                    }
+
+                    // 2. Fallback match on DocNum (exact number) or NumAtCard (reference)
+                    if (sapDocEntry == 0 && (!string.IsNullOrWhiteSpace(documentId) || !string.IsNullOrWhiteSpace(invoiceRef)))
+                    {
+                        string numKey = !string.IsNullOrWhiteSpace(documentId) ? documentId : invoiceRef;
+                        string altKey = !string.IsNullOrWhiteSpace(invoiceRef) ? invoiceRef : numKey;
+                        using (var cmd = conn.CreateCommand())
+                        {
+                            cmd.CommandText = $@"SELECT TOP 1 ""DocEntry"", ""DocTotal"", COALESCE(""U_UUID"", '') FROM ""{targetTable}""
+                                                 WHERE CAST(""DocNum"" AS NVARCHAR(50)) = ?
+                                                    OR UPPER(TRIM(""NumAtCard"")) = UPPER(?)
+                                                    OR UPPER(TRIM(""NumAtCard"")) = UPPER(?)";
+                            HanaConnectionFactory.AddParameter(cmd, "p1", numKey);
+                            HanaConnectionFactory.AddParameter(cmd, "p2", numKey);
+                            HanaConnectionFactory.AddParameter(cmd, "p3", altKey);
+                            using (var r = cmd.ExecuteReader())
+                            {
+                                if (r.Read())
+                                {
+                                    sapDocEntry = Convert.ToInt32(r.GetValue(0));
+                                    decimal.TryParse(Convert.ToString(r.GetValue(1), CultureInfo.InvariantCulture), NumberStyles.Any, CultureInfo.InvariantCulture, out sapTotal);
+                                    existingUuid = Convert.ToString(r.GetValue(2), CultureInfo.InvariantCulture)?.Trim() ?? "";
+                                }
+                            }
+                        }
+                    }
+
+                    if (sapDocEntry <= 0)
+                    {
+                        return outcome;
+                    }
+
+                    EvaluateSapFinancialMatch(portalTotal, sapTotal, out string matchStatus, out decimal variance);
+                    outcome.SapTable = targetTable;
+                    outcome.SapDocEntry = sapDocEntry;
+                    outcome.MatchStatus = matchStatus;
+                    outcome.Variance = variance;
+
+                    string sapReconText = BuildReconciliationSummary(status, taxStatus, null, $"{targetTable}#{sapDocEntry}:{matchStatus}", variance);
+                    string resolvedUuid = !string.IsNullOrWhiteSpace(existingUuid) ? existingUuid : uuid;
+
+                    using (var upd = conn.CreateCommand())
+                    {
+                        upd.CommandText = $@"UPDATE ""{targetTable}""
+                                             SET ""U_RECONID"" = ?,
+                                                 ""U_RECONSTS"" = ?,
+                                                 ""U_STATUS"" = ?,
+                                                 ""U_UUID"" = ?
+                                             WHERE ""DocEntry"" = ?";
+                        HanaConnectionFactory.AddParameter(upd, "p1", ClampField(entryId, 200));
+                        HanaConnectionFactory.AddParameter(upd, "p2", ClampField(sapReconText, 200));
+                        HanaConnectionFactory.AddParameter(upd, "p3", ClampField(status, 254));
+                        HanaConnectionFactory.AddParameter(upd, "p4", ClampField(resolvedUuid, 254));
+                        HanaConnectionFactory.AddParameter(upd, "p5", sapDocEntry);
+                        upd.ExecuteNonQuery();
+                    }
+
+                    WriteLogToFileAsync(documentId, "INFO",
+                        $"[SAP_RECONCILED] {direction} Doc '{documentId}' matched {targetTable} DocEntry={sapDocEntry}: {matchStatus}").GetAwaiter().GetResult();
+                }
+            }
+            catch (Exception ex)
+            {
+                WriteLogToFileAsync(documentId, "WARNING", $"SAP {targetTable} reconciliation check failed for '{documentId}': {ex.Message}").GetAwaiter().GetResult();
+            }
+
+            return outcome;
+        }
+
+        private async Task<bool> ReconcileExistingUdoDocument(
+            int existingDocEntry,
+            string direction,
+            string documentId,
+            string entryId,
+            string status,
+            string taxStatus,
+            string reconSummary,
+            string uuid,
+            string supplierParticipantId = null,
+            string customerParticipantId = null)
+        {
+            bool needsXmlBackfill = false;
+            try
+            {
+                string connStr = GetHanaConnectionString();
+                if (!string.IsNullOrEmpty(connStr))
+                {
+                    using (var conn = HanaConnectionFactory.CreateConnection(connStr))
+                    {
+                        conn.Open();
+                        string peppolId = ClampField(supplierParticipantId, 50);
+                        ResolveEndpointAndScheme(supplierParticipantId, null, null, null, null, out string supEndSchRaw, out string supEndptRaw);
+                        ResolveEndpointAndScheme(customerParticipantId, null, null, null, null, out string cstEndSchRaw, out string cstEndptRaw);
+                        string supEndpt = ClampField(supEndptRaw, 50);
+                        string supEndSch = ClampField(supEndSchRaw, 20);
+                        string cstEndpt = ClampField(cstEndptRaw, 50);
+                        string cstEndSch = ClampField(cstEndSchRaw, 20);
+                        string updateSql = @"UPDATE ""@TNX_INV_HDR""
+                                             SET ""U_TYPE"" = ?,
+                                                 ""U_STATUS"" = ?,
+                                                 ""U_RECONSTS"" = ?,
+                                                 ""U_RECONID"" = ?,
+                                                 ""U_XMLSTATUS"" = ?,
+                                                 ""U_UUID"" = CASE WHEN COALESCE(TRIM(""U_UUID""), '') = '' THEN ? ELSE ""U_UUID"" END,
+                                                 ""U_SupCmpId"" = CASE WHEN ? <> '' THEN ? ELSE ""U_SupCmpId"" END,
+                                                 ""U_SupEndpt"" = CASE WHEN ? <> '' THEN ? ELSE ""U_SupEndpt"" END,
+                                                 ""U_SupEndSch"" = CASE WHEN ? <> '' THEN ? ELSE ""U_SupEndSch"" END,
+                                                 ""U_CstEndpt"" = CASE WHEN ? <> '' THEN ? ELSE ""U_CstEndpt"" END,
+                                                 ""U_CstEndSch"" = CASE WHEN ? <> '' THEN ? ELSE ""U_CstEndSch"" END
+                                             WHERE ""DocEntry"" = ?";
+                        using (var cmd = conn.CreateCommand())
+                        {
+                            cmd.CommandText = updateSql;
+                            HanaConnectionFactory.AddParameter(cmd, "p1", ClampField(direction, 15));
+                            HanaConnectionFactory.AddParameter(cmd, "p2", status ?? "");
+                            HanaConnectionFactory.AddParameter(cmd, "p3", ClampField(reconSummary, 200));
+                            HanaConnectionFactory.AddParameter(cmd, "p4", ClampField(entryId ?? "", 200));
+                            HanaConnectionFactory.AddParameter(cmd, "p5", taxStatus ?? "");
+                            HanaConnectionFactory.AddParameter(cmd, "p6", ClampField(uuid ?? "", 50));
+                            HanaConnectionFactory.AddParameter(cmd, "p7", peppolId);
+                            HanaConnectionFactory.AddParameter(cmd, "p8", peppolId);
+                            HanaConnectionFactory.AddParameter(cmd, "p9", supEndpt);
+                            HanaConnectionFactory.AddParameter(cmd, "p10", supEndpt);
+                            HanaConnectionFactory.AddParameter(cmd, "p11", supEndSch);
+                            HanaConnectionFactory.AddParameter(cmd, "p12", supEndSch);
+                            HanaConnectionFactory.AddParameter(cmd, "p13", cstEndpt);
+                            HanaConnectionFactory.AddParameter(cmd, "p14", cstEndpt);
+                            HanaConnectionFactory.AddParameter(cmd, "p15", cstEndSch);
+                            HanaConnectionFactory.AddParameter(cmd, "p16", cstEndSch);
+                            HanaConnectionFactory.AddParameter(cmd, "p17", existingDocEntry);
+                            cmd.ExecuteNonQuery();
+                        }
+
+                        using (var xmlCheck = conn.CreateCommand())
+                        {
+                            xmlCheck.CommandText = @"SELECT CASE WHEN (""U_XML"" IS NULL OR LENGTH(""U_XML"") = 0) THEN 1 ELSE 0 END FROM ""@TNX_INV_HDR"" WHERE ""DocEntry"" = ?";
+                            HanaConnectionFactory.AddParameter(xmlCheck, "pDoc", existingDocEntry);
+                            object res = xmlCheck.ExecuteScalar();
+                            needsXmlBackfill = res != null && Convert.ToInt32(res) == 1;
+                        }
+                    }
+                }
+
+                if (needsXmlBackfill && !string.IsNullOrWhiteSpace(entryId))
+                {
+                    string fileName = string.Equals(direction, "AR", StringComparison.OrdinalIgnoreCase) ? "outbound_sent" : "inbound_receive";
+                    string xml = GetDocumentXmlStream(entryId, fileName);
+                    if (!string.IsNullOrWhiteSpace(xml) && !xml.Contains("<errorKey>"))
+                    {
+                        try
+                        {
+                            await PatchUdoFieldsToServiceLayer(existingDocEntry, new JObject { ["U_XML"] = xml }, documentId);
+                        }
+                        catch (Exception exXml)
+                        {
+                            await WriteLogToFileAsync(documentId, "WARNING", $"Unable to backfill U_XML for DocEntry {existingDocEntry}: {exXml.Message}");
+                        }
+                    }
+                }
+
+                string reconLog = $"[RECONCILED] {direction} Document '{documentId}' (DocEntry: {existingDocEntry}, ID: {entryId}): {reconSummary}";
+                await WriteLogToFileAsync(documentId, "SUCCESS", reconLog);
+                return true;
+            }
+            catch (Exception exRecon)
+            {
+                string errLog = $"Error reconciling {direction} Document '{documentId}' (DocEntry: {existingDocEntry}): {exRecon.Message}";
+                await WriteLogToFileAsync(documentId, "ERROR", errLog);
+                return false;
+            }
+        }
+
+        private int GetExistingDocEntry(string documentId, string invoiceRef, string entryId, string docType = null, string uuid = null)
         {
             string connStr = GetHanaConnectionString();
             if (string.IsNullOrEmpty(connStr)) return 0;
@@ -1875,16 +2452,37 @@ namespace HangfireTemplate.Services
                 using (var conn = HanaConnectionFactory.CreateConnection(connStr))
                 {
                     conn.Open();
-                    string sql = @"SELECT TOP 1 ""DocEntry"" FROM ""@TNX_INV_HDR""
-                                   WHERE UPPER(TRIM(""U_InvNo"")) = UPPER(?)
+                    string invNoParam = !string.IsNullOrWhiteSpace(invoiceRef) ? invoiceRef.Trim() : (!string.IsNullOrWhiteSpace(documentId) ? documentId.Trim() : "__NONE__");
+                    string transParam = !string.IsNullOrWhiteSpace(documentId) ? documentId.Trim() : "__NONE__";
+                    string entryParam = !string.IsNullOrWhiteSpace(entryId) ? entryId.Trim() : "__NONE__";
+                    string uuidParam = !string.IsNullOrWhiteSpace(uuid) ? uuid.Trim() : "__NONE__";
+
+                    string typeClause = "";
+                    bool filterByType = !string.IsNullOrWhiteSpace(docType);
+                    if (filterByType)
+                    {
+                        typeClause = string.Equals(docType.Trim(), "AP", StringComparison.OrdinalIgnoreCase)
+                            ? @"(UPPER(TRIM(""U_TYPE"")) = 'AP' OR COALESCE(TRIM(""U_TYPE""), '') = '') AND "
+                            : @"UPPER(TRIM(""U_TYPE"")) = UPPER(?) AND ";
+                    }
+
+                    string sql = $@"SELECT TOP 1 ""DocEntry"" FROM ""@TNX_INV_HDR""
+                                   WHERE {typeClause}
+                                     (UPPER(TRIM(""U_InvNo"")) = UPPER(?)
                                       OR UPPER(TRIM(""U_TransID"")) = UPPER(?)
-                                      OR UPPER(TRIM(""U_InstId"")) = UPPER(?)";
+                                      OR UPPER(TRIM(""U_InstId"")) = UPPER(?)
+                                      OR UPPER(TRIM(""U_UUID"")) = UPPER(?))";
                     using (var cmd = conn.CreateCommand())
                     {
                         cmd.CommandText = sql;
-                        HanaConnectionFactory.AddParameter(cmd, "p1", (invoiceRef ?? documentId ?? "").Trim());
-                        HanaConnectionFactory.AddParameter(cmd, "p2", (documentId ?? "").Trim());
-                        HanaConnectionFactory.AddParameter(cmd, "p3", (entryId ?? "").Trim());
+                        if (filterByType && !string.Equals(docType.Trim(), "AP", StringComparison.OrdinalIgnoreCase))
+                        {
+                            HanaConnectionFactory.AddParameter(cmd, "pType", docType.Trim());
+                        }
+                        HanaConnectionFactory.AddParameter(cmd, "p1", invNoParam);
+                        HanaConnectionFactory.AddParameter(cmd, "p2", transParam);
+                        HanaConnectionFactory.AddParameter(cmd, "p3", entryParam);
+                        HanaConnectionFactory.AddParameter(cmd, "p4", uuidParam);
                         object res = cmd.ExecuteScalar();
                         if (res != null && int.TryParse(res.ToString(), out int de)) return de;
                     }

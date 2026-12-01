@@ -1,4 +1,10 @@
-[2026-11-30 15:29:20] [TENANT_ROSTER] Configured Tenants (20):
+[2026-11-30 16:47:42] [TxID: GENERAL] [WARNING] TronStride AP Invoice Sync is already running. Skipping concurrent execution.
+[2026-11-30 16:47:42] [WARNING] TronStride AP Invoice Sync is already running. Skipping concurrent execution.
+[2026-11-30 16:47:54] [TxID: INV/2026/00015] [ERROR] Error checking duplicates: ERROR [08S01] [SAP AG][LIBODBCHDB DLL][HDBODBC] Communication link failure;-10709 Connection failed (RTE:[89009] Socket connect timeout (15000 ms) (0.0.0.0:53794 -> 192.168.51.19:30015))
+[2026-11-30 16:47:54] [TxID: INV/2026/00015] [WARNING] Skipping TronStride Doc 'INV/2026/00015' (ID: 81179, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 16:48:00] [TxID: GENERAL] [WARNING] TronStride AP Invoice Sync is already running. Skipping concurrent execution.
+[2026-11-30 16:48:00] [WARNING] TronStride AP Invoice Sync is already running. Skipping concurrent execution.
+[2026-11-30 17:29:08] [TENANT_ROSTER] Configured Tenants (20):
   - [SAMPLE1] (DB: EINVOICE) Enabled=True, Inbound AP=AP, Outbound AR=True
   - [SAMPLE2] (DB: SAMPLE_DB2) Enabled=False, Inbound AP=AP, Outbound AR=False
   - [SAMPLE3] (DB: SAMPLE_DB3) Enabled=False, Inbound AP=AP, Outbound AR=False
@@ -19,8 +25,13 @@
   - [SAMPLE18] (DB: SAMPLE_DB18) Enabled=False, Inbound AP=AP, Outbound AR=False
   - [SAMPLE19] (DB: SAMPLE_DB19) Enabled=False, Inbound AP=AR, Outbound AR=False
   - [SAMPLE20] (DB: SAMPLE_DB20) Enabled=False, Inbound AP=AP, Outbound AR=False
-[2026-11-30 15:37:42] [TENANT_ROSTER] Configured Tenants (20):
-  - [SAMPLE1] (DB: EINVOICE) Enabled=True, Inbound AP=AP, Outbound AR=True
+[2026-11-30 17:38:06] [TxID: INV/2026/00015] [ERROR] Error checking duplicates: ERROR [08S01] [SAP AG][LIBODBCHDB DLL][HDBODBC] Communication link failure;-10709 Connection failed (RTE:[89009] Socket connect timeout (15000 ms) (0.0.0.0:49922 -> 192.168.51.19:30015))
+[2026-11-30 17:38:06] [TxID: INV/2026/00015] [WARNING] Skipping TronStride Doc 'INV/2026/00015' (ID: 81179, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-11-30 17:38:21] [TxID: RINV/2026/00007] [ERROR] Error checking duplicates: Thread was being aborted.
+[2026-11-30 17:38:21] [TxID: RINV/2026/00007] [ERROR] Error processing TronStride document RINV/2026/00007 (ID: 80566): Thread was being aborted.
+[2026-11-30 17:38:21] [TxID: GENERAL] [ERROR] TronStride Sync Error: Thread was being aborted.
+[2026-11-30 17:43:47] [TENANT_ROSTER] Configured Tenants (20):
+  - [SAMPLE1] (DB: Z_TESTEINVOICE) Enabled=True, Inbound AP=AP, Outbound AR=True
   - [SAMPLE2] (DB: SAMPLE_DB2) Enabled=False, Inbound AP=AP, Outbound AR=False
   - [SAMPLE3] (DB: SAMPLE_DB3) Enabled=False, Inbound AP=AP, Outbound AR=False
   - [SAMPLE4] (DB: SAMPLE_DB4) Enabled=False, Inbound AP=AP, Outbound AR=False
@@ -40,8 +51,9 @@
   - [SAMPLE18] (DB: SAMPLE_DB18) Enabled=False, Inbound AP=AP, Outbound AR=False
   - [SAMPLE19] (DB: SAMPLE_DB19) Enabled=False, Inbound AP=AR, Outbound AR=False
   - [SAMPLE20] (DB: SAMPLE_DB20) Enabled=False, Inbound AP=AP, Outbound AR=False
-[2026-11-30 15:52:27] [TENANT_ROSTER] Configured Tenants (20):
-  - [SAMPLE1] (DB: EINVOICE) Enabled=True, Inbound AP=AP, Outbound AR=True
+[2026-11-30 17:47:40] [TxID: GENERAL] [INFO] TronStride Sync: No inbound documents found for period 2026-09-01 to 2026-11-30.
+[2026-11-30 17:50:43] [TENANT_ROSTER] Configured Tenants (20):
+  - [SAMPLE1] (DB: Z_TESTEINVOICE) Enabled=True, Inbound AP=AP, Outbound AR=True
   - [SAMPLE2] (DB: SAMPLE_DB2) Enabled=False, Inbound AP=AP, Outbound AR=False
   - [SAMPLE3] (DB: SAMPLE_DB3) Enabled=False, Inbound AP=AP, Outbound AR=False
   - [SAMPLE4] (DB: SAMPLE_DB4) Enabled=False, Inbound AP=AP, Outbound AR=False
@@ -61,8 +73,11 @@
   - [SAMPLE18] (DB: SAMPLE_DB18) Enabled=False, Inbound AP=AP, Outbound AR=False
   - [SAMPLE19] (DB: SAMPLE_DB19) Enabled=False, Inbound AP=AR, Outbound AR=False
   - [SAMPLE20] (DB: SAMPLE_DB20) Enabled=False, Inbound AP=AP, Outbound AR=False
-[2026-11-30 15:55:19] [TENANT_ROSTER] Configured Tenants (20):
-  - [SAMPLE1] (DB: EINVOICE) Enabled=True, Inbound AP=AP, Outbound AR=True
+[2026-11-30 17:57:44] [TxID: GENERAL] [INFO] TronStride Sync: No inbound documents found for period 2026-09-01 to 2026-11-30.
+[2026-11-30 18:07:50] [TxID: GENERAL] [INFO] TronStride Sync: No inbound documents found for period 2026-09-01 to 2026-11-30.
+[2026-11-30 18:13:30] [TxID: GENERAL] [INFO] TronStride AR Sync: No outbound documents found for period 2026-09-01 to 2026-11-30.
+[2026-12-01 09:38:13] [TENANT_ROSTER] Configured Tenants (20):
+  - [SAMPLE1] (DB: Z_TESTEINVOICE) Enabled=True, Inbound AP=AP, Outbound AR=True
   - [SAMPLE2] (DB: SAMPLE_DB2) Enabled=False, Inbound AP=AP, Outbound AR=False
   - [SAMPLE3] (DB: SAMPLE_DB3) Enabled=False, Inbound AP=AP, Outbound AR=False
   - [SAMPLE4] (DB: SAMPLE_DB4) Enabled=False, Inbound AP=AP, Outbound AR=False
@@ -82,8 +97,10 @@
   - [SAMPLE18] (DB: SAMPLE_DB18) Enabled=False, Inbound AP=AP, Outbound AR=False
   - [SAMPLE19] (DB: SAMPLE_DB19) Enabled=False, Inbound AP=AR, Outbound AR=False
   - [SAMPLE20] (DB: SAMPLE_DB20) Enabled=False, Inbound AP=AP, Outbound AR=False
-[2026-11-30 16:14:46] [TENANT_ROSTER] Configured Tenants (20):
-  - [SAMPLE1] (DB: EINVOICE) Enabled=True, Inbound AP=AP, Outbound AR=True
+[2026-12-01 09:38:30] [TxID: GENERAL] [INFO] TronStride Sync: No inbound documents found for period 2026-09-02 to 2026-12-01.
+[2026-12-01 09:39:16] [TxID: GENERAL] [INFO] TronStride AR Sync: No outbound documents found for period 2026-09-02 to 2026-12-01.
+[2026-12-01 09:42:27] [TENANT_ROSTER] Configured Tenants (20):
+  - [SAMPLE1] (DB: Z_TESTEINVOICE) Enabled=True, Inbound AP=AP, Outbound AR=True
   - [SAMPLE2] (DB: SAMPLE_DB2) Enabled=False, Inbound AP=AP, Outbound AR=False
   - [SAMPLE3] (DB: SAMPLE_DB3) Enabled=False, Inbound AP=AP, Outbound AR=False
   - [SAMPLE4] (DB: SAMPLE_DB4) Enabled=False, Inbound AP=AP, Outbound AR=False
@@ -103,284 +120,1538 @@
   - [SAMPLE18] (DB: SAMPLE_DB18) Enabled=False, Inbound AP=AP, Outbound AR=False
   - [SAMPLE19] (DB: SAMPLE_DB19) Enabled=False, Inbound AP=AR, Outbound AR=False
   - [SAMPLE20] (DB: SAMPLE_DB20) Enabled=False, Inbound AP=AP, Outbound AR=False
-[2026-11-30 16:15:15] [TxID: INV/2026/00015] [WARNING] Skipping TronStride Doc 'INV/2026/00015' (ID: 81179, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:15:15] [TxID: RINV/2026/00007] [WARNING] Skipping TronStride Doc 'RINV/2026/00007' (ID: 80566, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:15:15] [TxID: RINV/2026/00006] [WARNING] Skipping TronStride Doc 'RINV/2026/00006' (ID: 80565, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:15:31] [TxID: RINV/2026/00004] [ERROR] Service Layer UDO POST Failed: The remote server returned an error: (400) Bad Request. | Response: {
+[2026-12-01 09:43:25] [TxID: GENERAL] [INFO] TronStride AP Invoice Sync: No documents matching type 380 found for 2026-11-01 to 2026-12-01.
+[2026-12-01 09:43:25] [SUCCESS] TronStride AP Invoice Sync: No documents matching type 380 found for 2026-11-01 to 2026-12-01.
+[2026-12-01 09:44:31] [TENANT_ROSTER] Configured Tenants (20):
+  - [SAMPLE1] (DB: Z_TESTEINVOICE) Enabled=True, Inbound AP=AP, Outbound AR=True
+  - [SAMPLE2] (DB: SAMPLE_DB2) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE3] (DB: SAMPLE_DB3) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE4] (DB: SAMPLE_DB4) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE5] (DB: SAMPLE_DB5) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE6] (DB: SAMPLE_DB6) Enabled=False, Inbound AP=AP, Outbound AR=True
+  - [SAMPLE7] (DB: SAMPLE_DB7) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE8] (DB: SAMPLE_DB8) Enabled=False, Inbound AP=AP, Outbound AR=True
+  - [SAMPLE9] (DB: SAMPLE_DB9) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE10] (DB: SAMPLE_DB10) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE11] (DB: SAMPLE_DB11) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE12] (DB: SAMPLE_DB12) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE13] (DB: SAMPLE_DB13) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE14] (DB: SAMPLE_DB14) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE15] (DB: SAMPLE_DB15) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE16] (DB: SAMPLE_DB16) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE17] (DB: SAMPLE_DB17) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE18] (DB: SAMPLE_DB18) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE19] (DB: SAMPLE_DB19) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE20] (DB: SAMPLE_DB20) Enabled=False, Inbound AP=AP, Outbound AR=False
+[2026-12-01 09:59:55] [TENANT_ROSTER] Configured Tenants (20):
+  - [SAMPLE1] (DB: Z_TESTEINVOICE) Enabled=True, Inbound AP=AP, Outbound AR=True
+  - [SAMPLE2] (DB: SAMPLE_DB2) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE3] (DB: SAMPLE_DB3) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE4] (DB: SAMPLE_DB4) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE5] (DB: SAMPLE_DB5) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE6] (DB: SAMPLE_DB6) Enabled=False, Inbound AP=AP, Outbound AR=True
+  - [SAMPLE7] (DB: SAMPLE_DB7) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE8] (DB: SAMPLE_DB8) Enabled=False, Inbound AP=AP, Outbound AR=True
+  - [SAMPLE9] (DB: SAMPLE_DB9) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE10] (DB: SAMPLE_DB10) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE11] (DB: SAMPLE_DB11) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE12] (DB: SAMPLE_DB12) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE13] (DB: SAMPLE_DB13) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE14] (DB: SAMPLE_DB14) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE15] (DB: SAMPLE_DB15) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE16] (DB: SAMPLE_DB16) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE17] (DB: SAMPLE_DB17) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE18] (DB: SAMPLE_DB18) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE19] (DB: SAMPLE_DB19) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE20] (DB: SAMPLE_DB20) Enabled=False, Inbound AP=AP, Outbound AR=False
+[2026-12-01 09:59:59] [TxID: 1992] [ERROR] Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
    "error" : {
-      "code" : -1016,
+      "code" : -304,
       "message" : {
          "lang" : "en-us",
-         "value" : "Invalid value in field (ODBC -1016)"
+         "value" : "Fail to NONE-SSO login from SLD."
       }
    }
 }
 
-[2026-11-30 16:15:31] [TxID: RINV/2026/00004] [ERROR] Error mapping TronStride XML data and posting to SAP Business One Service Layer: Service Layer UDO POST Failed: The remote server returned an error: (400) Bad Request. | Response: {
+[2026-12-01 09:59:59] [TxID: 1984] [ERROR] Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
    "error" : {
-      "code" : -1016,
+      "code" : -304,
       "message" : {
          "lang" : "en-us",
-         "value" : "Invalid value in field (ODBC -1016)"
+         "value" : "Fail to NONE-SSO login from SLD."
       }
    }
 }
 
-[2026-11-30 16:15:31] [TxID: RINV/2026/00004] [ERROR] Error processing TronStride document RINV/2026/00004 (ID: 80564): Error mapping TronStride XML data and posting to SAP Business One Service Layer: Service Layer UDO POST Failed: The remote server returned an error: (400) Bad Request. | Response: {
+[2026-12-01 09:59:59] [TxID: 1984] [ERROR] Error mapping TronStride XML data and posting to SAP Business One Service Layer: Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
    "error" : {
-      "code" : -1016,
+      "code" : -304,
       "message" : {
          "lang" : "en-us",
-         "value" : "Invalid value in field (ODBC -1016)"
+         "value" : "Fail to NONE-SSO login from SLD."
       }
    }
 }
 
-[2026-11-30 16:15:41] [TxID: INV/2026/00014] [ERROR] Service Layer UDO POST Failed: The remote server returned an error: (400) Bad Request. | Response: {
+[2026-12-01 09:59:59] [TxID: 1992] [ERROR] Error creating AR Invoice '1992': Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
    "error" : {
-      "code" : -1016,
+      "code" : -304,
       "message" : {
          "lang" : "en-us",
-         "value" : "Invalid value in field (ODBC -1016)"
+         "value" : "Fail to NONE-SSO login from SLD."
       }
    }
 }
 
-[2026-11-30 16:15:41] [TxID: INV/2026/00014] [ERROR] Error mapping TronStride XML data and posting to SAP Business One Service Layer: Service Layer UDO POST Failed: The remote server returned an error: (400) Bad Request. | Response: {
+[2026-12-01 09:59:59] [TxID: 1984] [ERROR] Error processing TronStride document 1984 (ID: 80748): Error mapping TronStride XML data and posting to SAP Business One Service Layer: Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
    "error" : {
-      "code" : -1016,
+      "code" : -304,
       "message" : {
          "lang" : "en-us",
-         "value" : "Invalid value in field (ODBC -1016)"
+         "value" : "Fail to NONE-SSO login from SLD."
       }
    }
 }
 
-[2026-11-30 16:15:41] [TxID: INV/2026/00014] [ERROR] Error processing TronStride document INV/2026/00014 (ID: 80563): Error mapping TronStride XML data and posting to SAP Business One Service Layer: Service Layer UDO POST Failed: The remote server returned an error: (400) Bad Request. | Response: {
+[2026-12-01 10:00:01] [TxID: 233591] [ERROR] Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
    "error" : {
-      "code" : -1016,
+      "code" : -304,
       "message" : {
          "lang" : "en-us",
-         "value" : "Invalid value in field (ODBC -1016)"
+         "value" : "Fail to NONE-SSO login from SLD."
       }
    }
 }
 
-[2026-11-30 16:15:41] [TxID: RINV/2026/00003] [WARNING] Skipping TronStride Doc 'RINV/2026/00003' (ID: 79981, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:15:41] [TxID: INV/2026/00013] [WARNING] Skipping TronStride Doc 'INV/2026/00013' (ID: 79980, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:15:41] [TxID: RINVW/2026/16220] [WARNING] Skipping TronStride Doc 'RINVW/2026/16220' (ID: 79979, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:15:41] [TxID: INVW/2026/108034] [WARNING] Skipping TronStride Doc 'INVW/2026/108034' (ID: 79978, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:15:41] [TxID: RINV/2026/00002] [WARNING] Skipping TronStride Doc 'RINV/2026/00002' (ID: 79973, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:15:42] [TxID: INV/2026/00012] [WARNING] Skipping TronStride Doc 'INV/2026/00012' (ID: 79972, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:15:42] [TxID: INVW/2026/108029] [WARNING] Skipping TronStride Doc 'INVW/2026/108029' (ID: 76625, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:15:42] [TxID: SI-000018] [WARNING] Skipping TronStride Doc 'SI-000018' (ID: 75759, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:15:42] [TxID: SI-000017] [WARNING] Skipping TronStride Doc 'SI-000017' (ID: 75758, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:15:42] [TxID: SI-000016] [WARNING] Skipping TronStride Doc 'SI-000016' (ID: 75757, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:15:42] [TxID: SI-000015] [WARNING] Skipping TronStride Doc 'SI-000015' (ID: 75755, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:15:42] [TxID: SI-000014] [WARNING] Skipping TronStride Doc 'SI-000014' (ID: 75035, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:15:42] [TxID: INVW/2026/108024] [WARNING] Skipping TronStride Doc 'INVW/2026/108024' (ID: 75032, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:15:42] [TxID: SI-000013] [WARNING] Skipping TronStride Doc 'SI-000013' (ID: 75031, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:15:42] [TxID: SI-000012] [WARNING] Skipping TronStride Doc 'SI-000012' (ID: 75029, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:15:42] [TxID: SI-000011] [WARNING] Skipping TronStride Doc 'SI-000011' (ID: 75026, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:15:42] [TxID: INV-0037] [WARNING] Skipping TronStride Doc 'INV-0037' (ID: 75012, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:15:42] [TxID: INV-0025] [WARNING] Skipping TronStride Doc 'INV-0025' (ID: 74684, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:15:42] [TxID: CN-0026] [WARNING] Skipping TronStride Doc 'CN-0026' (ID: 74683, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:15:42] [TxID: XBINV-11190854-SELF] [WARNING] Skipping TronStride Doc 'XBINV-11190854-SELF' (ID: 74363, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:15:42] [TxID: XBINV-11190850-SELF] [WARNING] Skipping TronStride Doc 'XBINV-11190850-SELF' (ID: 74299, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:15:42] [TxID: XBINV-11190849-SELF] [WARNING] Skipping TronStride Doc 'XBINV-11190849-SELF' (ID: 74286, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:15:42] [TxID: XBINV-11190843-SELF] [WARNING] Skipping TronStride Doc 'XBINV-11190843-SELF' (ID: 74283, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:15:42] [TxID: EIT/2026/00009] [WARNING] Skipping TronStride Doc 'EIT/2026/00009' (ID: 73483, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:15:42] [TxID: CN-0036] [WARNING] Skipping TronStride Doc 'CN-0036' (ID: 73001, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:15:42] [TxID: INV-0022] [WARNING] Skipping TronStride Doc 'INV-0022' (ID: 73000, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:15:43] [TxID: INV-0033] [WARNING] Skipping TronStride Doc 'INV-0033' (ID: 72999, Type: 480) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:15:43] [TxID: INV-0031] [WARNING] Skipping TronStride Doc 'INV-0031' (ID: 72998, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:15:43] [TxID: INV-0032] [WARNING] Skipping TronStride Doc 'INV-0032' (ID: 72997, Type: 480) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:15:43] [TxID: INV-0030] [WARNING] Skipping TronStride Doc 'INV-0030' (ID: 72996, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:15:58] [TxID: WTS/25/22963] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 85 (DocType: 380)
-[2026-11-30 16:16:12] [TxID: WTS/26/22996] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 86 (DocType: 380)
-[2026-11-30 16:16:12] [TxID: CN-0029] [WARNING] Skipping TronStride Doc 'CN-0029' (ID: 72000, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:12] [TxID: INV-0021] [WARNING] Skipping TronStride Doc 'INV-0021' (ID: 71999, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:12] [TxID: INV-0020] [WARNING] Skipping TronStride Doc 'INV-0020' (ID: 71998, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:12] [TxID: INV-0019] [WARNING] Skipping TronStride Doc 'INV-0019' (ID: 71997, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:12] [TxID: INV-0018] [WARNING] Skipping TronStride Doc 'INV-0018' (ID: 71996, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:13] [TxID: INV/2026/00011] [WARNING] Skipping TronStride Doc 'INV/2026/00011' (ID: 71968, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:13] [TxID: LTST/2026/00048] [WARNING] Skipping TronStride Doc 'LTST/2026/00048' (ID: 71960, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:13] [TxID: LTST/2026/00046] [WARNING] Skipping TronStride Doc 'LTST/2026/00046' (ID: 71661, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:13] [TxID: LTST/2026/00045] [WARNING] Skipping TronStride Doc 'LTST/2026/00045' (ID: 71344, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:13] [TxID: test_testcase_ftz_invoice] [WARNING] Skipping TronStride Doc 'test_testcase_ftz_invoice' (ID: 71310, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:13] [TxID: test_testcase_ftz_credit_note] [WARNING] Skipping TronStride Doc 'test_testcase_ftz_credit_note' (ID: 71158, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:13] [TxID: RINVW/2026/16217] [WARNING] Skipping TronStride Doc 'RINVW/2026/16217' (ID: 68676, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:13] [TxID: INVW/2026/108013] [WARNING] Skipping TronStride Doc 'INVW/2026/108013' (ID: 68672, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:13] [TxID: EIT/2026/00007] [WARNING] Skipping TronStride Doc 'EIT/2026/00007' (ID: 67720, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:13] [TxID: RINVW/2026/16212] [WARNING] Skipping TronStride Doc 'RINVW/2026/16212' (ID: 65611, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:13] [TxID: INVW/2026/108009] [WARNING] Skipping TronStride Doc 'INVW/2026/108009' (ID: 65610, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:13] [TxID: RINVW/2026/16211] [WARNING] Skipping TronStride Doc 'RINVW/2026/16211' (ID: 65439, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:13] [TxID: INVW/2026/108008] [WARNING] Skipping TronStride Doc 'INVW/2026/108008' (ID: 65437, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:13] [TxID: REIT/2026/00003] [WARNING] Skipping TronStride Doc 'REIT/2026/00003' (ID: 64998, Type: 81) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:13] [TxID: EIT/2026/00005] [WARNING] Skipping TronStride Doc 'EIT/2026/00005' (ID: 64997, Type: 480) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:13] [TxID: REIT/2026/00001] [WARNING] Skipping TronStride Doc 'REIT/2026/00001' (ID: 64996, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:13] [TxID: EIT/2026/00003] [WARNING] Skipping TronStride Doc 'EIT/2026/00003' (ID: 64995, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:13] [TxID: EIT/2026/00002] [WARNING] Skipping TronStride Doc 'EIT/2026/00002' (ID: 64994, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:13] [TxID: EIT/2026/00001] [WARNING] Skipping TronStride Doc 'EIT/2026/00001' (ID: 64993, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:13] [TxID: INV/2026/00010] [WARNING] Skipping TronStride Doc 'INV/2026/00010' (ID: 64703, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:13] [TxID: LTST/2026/00044] [WARNING] Skipping TronStride Doc 'LTST/2026/00044' (ID: 64700, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:14] [TxID: RLTST/2026/00007] [WARNING] Skipping TronStride Doc 'RLTST/2026/00007' (ID: 64688, Type: 81) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:14] [TxID: LTST/2026/00043] [WARNING] Skipping TronStride Doc 'LTST/2026/00043' (ID: 64686, Type: 480) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:14] [TxID: DXB-PC10726] [WARNING] Skipping TronStride Doc 'DXB-PC10726' (ID: 64673, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:14] [TxID: DXB-PC10725] [WARNING] Skipping TronStride Doc 'DXB-PC10725' (ID: 64665, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:14] [TxID: INV/2026/00009] [WARNING] Skipping TronStride Doc 'INV/2026/00009' (ID: 64192, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:14] [TxID: LTST/2026/00042] [WARNING] Skipping TronStride Doc 'LTST/2026/00042' (ID: 64190, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:14] [TxID: LTST/2026/00041] [WARNING] Skipping TronStride Doc 'LTST/2026/00041' (ID: 64189, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:14] [TxID: RLTST/2026/00005] [WARNING] Skipping TronStride Doc 'RLTST/2026/00005' (ID: 64188, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:14] [TxID: RLTST/2026/00006] [WARNING] Skipping TronStride Doc 'RLTST/2026/00006' (ID: 64187, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:14] [TxID: LTST/2026/00039] [WARNING] Skipping TronStride Doc 'LTST/2026/00039' (ID: 64186, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:14] [TxID: LTST/2026/00032] [WARNING] Skipping TronStride Doc 'LTST/2026/00032' (ID: 64185, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:14] [TxID: LTST/2026/00029] [WARNING] Skipping TronStride Doc 'LTST/2026/00029' (ID: 64184, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:14] [TxID: LTST/2026/00028] [WARNING] Skipping TronStride Doc 'LTST/2026/00028' (ID: 64183, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:14] [TxID: LTST/2026/00026] [WARNING] Skipping TronStride Doc 'LTST/2026/00026' (ID: 64182, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:14] [TxID: LTST/2026/00024] [WARNING] Skipping TronStride Doc 'LTST/2026/00024' (ID: 64181, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:14] [TxID: LTST/2026/00022] [WARNING] Skipping TronStride Doc 'LTST/2026/00022' (ID: 64180, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:14] [TxID: LTST/2026/00020] [WARNING] Skipping TronStride Doc 'LTST/2026/00020' (ID: 64179, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:14] [TxID: LTST/2026/00018] [WARNING] Skipping TronStride Doc 'LTST/2026/00018' (ID: 64178, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:14] [TxID: LTST/2026/00040] [WARNING] Skipping TronStride Doc 'LTST/2026/00040' (ID: 64177, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:14] [TxID: RLTST/2026/00004] [WARNING] Skipping TronStride Doc 'RLTST/2026/00004' (ID: 64176, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:16:22] [TxID: LTST/2026/00033] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 87 (DocType: 380)
-[2026-11-30 16:16:30] [TxID: LTST/2026/00030] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 88 (DocType: 380)
-[2026-11-30 16:16:37] [TxID: LTST/2026/00027] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 89 (DocType: 380)
-[2026-11-30 16:16:44] [TxID: LTST/2026/00025] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 90 (DocType: 380)
-[2026-11-30 16:16:53] [TxID: LTST/2026/00023] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 91 (DocType: 380)
-[2026-11-30 16:17:00] [TxID: LTST/2026/00021] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 92 (DocType: 380)
-[2026-11-30 16:17:07] [TxID: LTST/2026/00019] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 93 (DocType: 380)
-[2026-11-30 16:17:16] [TxID: DXB-PS123118] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 94 (DocType: 380)
-[2026-11-30 16:17:27] [TxID: DXB-PS123117] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 95 (DocType: 380)
-[2026-11-30 16:17:40] [TxID: DXB-PS123116] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 96 (DocType: 380)
-[2026-11-30 16:17:51] [TxID: DXB-PS123115] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 97 (DocType: 380)
-[2026-11-30 16:17:59] [TxID: DXB-PS123114] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 98 (DocType: 380)
-[2026-11-30 16:18:06] [TxID: DXB-PS123113] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 99 (DocType: 380)
-[2026-11-30 16:18:13] [TxID: DXB-PS123112] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 100 (DocType: 380)
-[2026-11-30 16:18:19] [TxID: DXB-PS123111] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 101 (DocType: 380)
-[2026-11-30 16:18:26] [TxID: DXB-PS123110] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 102 (DocType: 380)
-[2026-11-30 16:18:33] [TxID: DXB-PS123109] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 103 (DocType: 380)
-[2026-11-30 16:18:45] [TxID: DXB-PS123108] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 104 (DocType: 380)
-[2026-11-30 16:18:57] [TxID: 26/HMT/PSI-00259] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 105 (DocType: 380)
-[2026-11-30 16:19:04] [TxID: PSCM/26/00015] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 106 (DocType: 381)
-[2026-11-30 16:19:11] [TxID: 26/HMT/PSI-00257] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 107 (DocType: 380)
-[2026-11-30 16:19:19] [TxID: PSCM/26/00013] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 108 (DocType: 381)
-[2026-11-30 16:19:26] [TxID: 26/HMT/PSI-00255] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 109 (DocType: 380)
-[2026-11-30 16:19:33] [TxID: DXB-PS123098] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 110 (DocType: 380)
-[2026-11-30 16:19:39] [TxID: DXB-PS123099] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 111 (DocType: 380)
-[2026-11-30 16:19:47] [TxID: DXB-PS123097] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 112 (DocType: 380)
-[2026-11-30 16:19:54] [TxID: RINVW/2026/16210] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 113 (DocType: 381)
-[2026-11-30 16:20:01] [TxID: 26/HMT/PSI-00254] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 114 (DocType: 380)
-[2026-11-30 16:20:08] [TxID: INVW/2026/108006] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 115 (DocType: 380)
-[2026-11-30 16:20:15] [TxID: PSCM/26/00012] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 116 (DocType: 381)
-[2026-11-30 16:20:22] [TxID: 26/HMT/PSI-00253] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 117 (DocType: 380)
-[2026-11-30 16:20:29] [TxID: TRN-8521162] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 118 (DocType: 380)
-[2026-11-30 16:20:36] [TxID: RINVW/2026/16209] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 119 (DocType: 381)
-[2026-11-30 16:20:45] [TxID: 2261111127] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 120 (DocType: 380)
-[2026-11-30 16:20:55] [TxID: 2261111128] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 121 (DocType: 380)
-[2026-11-30 16:21:03] [TxID: 2261111123] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 122 (DocType: 380)
-[2026-11-30 16:21:18] [TxID: DXB-PS123103] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 123 (DocType: 380)
-[2026-11-30 16:21:25] [TxID: RINVW/2026/16208] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 124 (DocType: 380)
-[2026-11-30 16:21:32] [TxID: INVW/2026/108003] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 125 (DocType: 380)
-[2026-11-30 16:21:39] [TxID: INVW/2026/108002] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 126 (DocType: 380)
-[2026-11-30 16:21:46] [TxID: 2261111122] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 127 (DocType: 380)
-[2026-11-30 16:21:53] [TxID: 2261500014] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 128 (DocType: 381)
-[2026-11-30 16:22:00] [TxID: 2261111121] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 129 (DocType: 380)
-[2026-11-30 16:22:07] [TxID: INVW/2026/100867] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 130 (DocType: 380)
-[2026-11-30 16:22:14] [TxID: DXB-PS123102] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 131 (DocType: 380)
-[2026-11-30 16:22:25] [TxID: 26/HMT/PSI-00252] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 132 (DocType: 380)
-[2026-11-30 16:22:32] [TxID: 2261111112] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 133 (DocType: 380)
-[2026-11-30 16:22:39] [TxID: 2261111117] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 134 (DocType: 380)
-[2026-11-30 16:22:47] [TxID: 2261111120] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 135 (DocType: 380)
-[2026-11-30 16:22:55] [TxID: 26/HMT/PSI-00251] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 136 (DocType: 380)
-[2026-11-30 16:23:02] [TxID: DXB-PS123101] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 137 (DocType: 380)
-[2026-11-30 16:23:09] [TxID: DXB-PS123100] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 138 (DocType: 380)
-[2026-11-30 16:23:16] [TxID: INVS/2026/53374] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 139 (DocType: 380)
-[2026-11-30 16:23:29] [TxID: INVS/2026/53373] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 140 (DocType: 380)
-[2026-11-30 16:23:36] [TxID: test14oct01] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 141 (DocType: 380)
-[2026-11-30 16:23:36] [TxID: DXB-PS123096] [WARNING] Skipping TronStride Doc 'DXB-PS123096' (ID: 55457, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
-[2026-11-30 16:23:45] [TxID: SH-LM-19] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 142 (DocType: 380)
-[2026-11-30 16:23:54] [TxID: DXB-PS123095] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 143 (DocType: 380)
-[2026-11-30 16:24:01] [TxID: DXB-PS123094] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 144 (DocType: 380)
-[2026-11-30 16:24:10] [TxID: DXB-PS123093] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 145 (DocType: 380)
-[2026-11-30 16:24:24] [TxID: DXB-PS123092] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 146 (DocType: 380)
-[2026-11-30 16:24:31] [TxID: DXB-PS123091] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 147 (DocType: 380)
-[2026-11-30 16:24:38] [TxID: esy-001] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 148 (DocType: 380)
-[2026-11-30 16:24:44] [TxID: SH-LM-18] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 149 (DocType: 380)
-[2026-11-30 16:24:51] [TxID: SH-LM-16] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 150 (DocType: 380)
-[2026-11-30 16:24:58] [TxID: DXB-PS123090] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 151 (DocType: 380)
-[2026-11-30 16:25:04] [TxID: GENERAL] [WARNING] TronStride AP Invoice Sync is already running. Skipping concurrent execution.
-[2026-11-30 16:25:04] [WARNING] TronStride AP Invoice Sync is already running. Skipping concurrent execution.
-[2026-11-30 16:25:05] [TxID: CRN-2026-0103] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 152 (DocType: 381)
-[2026-11-30 16:25:12] [TxID: PPI-2026-0103] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 153 (DocType: 380)
-[2026-11-30 16:25:19] [TxID: PMS-2026-0103] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 154 (DocType: 380)
-[2026-11-30 16:25:25] [TxID: AGB-2026-0103] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 155 (DocType: 380)
-[2026-11-30 16:25:32] [TxID: SUM-2026-0103] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 156 (DocType: 380)
-[2026-11-30 16:25:39] [TxID: ECM-2026-0103] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 157 (DocType: 380)
-[2026-11-30 16:25:46] [TxID: FTZ-2026-0103] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 158 (DocType: 380)
-[2026-11-30 16:25:52] [TxID: COM-2026-0103] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 159 (DocType: 380)
-[2026-11-30 16:26:00] [TxID: SBI-2026-0103] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 160 (DocType: 380)
-[2026-11-30 16:26:06] [TxID: DBN-2026-0103] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 161 (DocType: 380)
-[2026-11-30 16:26:13] [TxID: GCR-2026-0103] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 162 (DocType: 381)
-[2026-11-30 16:26:20] [TxID: SBC-2026-0103] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 163 (DocType: 381)
-[2026-11-30 16:26:27] [TxID: CSU-2026-0103] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 164 (DocType: 380)
-[2026-11-30 16:26:34] [TxID: OOS-2026-0103] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 165 (DocType: 480)
-[2026-11-30 16:26:40] [TxID: PMS-2026-0202] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 166 (DocType: 380)
-[2026-11-30 16:26:47] [TxID: DBN-2026-0203] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 167 (DocType: 380)
-[2026-11-30 16:26:54] [TxID: SBC-2026-0203] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 168 (DocType: 381)
-[2026-11-30 16:27:01] [TxID: CRN-2026-0203] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 169 (DocType: 381)
-[2026-11-30 16:27:15] [TxID: GCR-2026-0203] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 170 (DocType: 381)
-[2026-11-30 16:27:22] [TxID: OOS-2026-0202] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 171 (DocType: 480)
-[2026-11-30 16:27:29] [TxID: FTZ-2026-0202] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 172 (DocType: 380)
-[2026-11-30 16:27:36] [TxID: CSU-2026-0202] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 173 (DocType: 380)
-[2026-11-30 16:27:43] [TxID: COM-2026-0202] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 174 (DocType: 380)
-[2026-11-30 16:27:52] [TxID: ECM-2026-0202] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 175 (DocType: 380)
-[2026-11-30 16:27:58] [TxID: PPI-2026-0202] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 176 (DocType: 380)
-[2026-11-30 16:28:05] [TxID: SUM-2026-0202] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 177 (DocType: 380)
-[2026-11-30 16:28:14] [TxID: SBI-2026-0202] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 178 (DocType: 380)
-[2026-11-30 16:28:23] [TxID: AGB-2026-0202] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 179 (DocType: 380)
-[2026-11-30 16:28:31] [TxID: COM-2026-0102] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 180 (DocType: 380)
-[2026-11-30 16:28:38] [TxID: ECM-2026-0102] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 181 (DocType: 380)
-[2026-11-30 16:28:45] [TxID: OOS-2026-0102] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 182 (DocType: 480)
-[2026-11-30 16:28:52] [TxID: AGB-2026-0102] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 183 (DocType: 380)
-[2026-11-30 16:29:03] [TxID: CSU-2026-0102] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 184 (DocType: 380)
-[2026-11-30 16:29:10] [TxID: FTZ-2026-0102] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 185 (DocType: 380)
-[2026-11-30 16:29:17] [TxID: SBI-2026-0102] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 186 (DocType: 380)
-[2026-11-30 16:29:24] [TxID: SUM-2026-0102] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 187 (DocType: 380)
-[2026-11-30 16:29:30] [TxID: PMS-2026-0102] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 188 (DocType: 380)
-[2026-11-30 16:29:37] [TxID: PPI-2026-0102] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 189 (DocType: 380)
-[2026-11-30 16:29:45] [TxID: PPI-2026-0101] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 190 (DocType: 380)
-[2026-11-30 16:29:52] [TxID: COM-2026-0101] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 191 (DocType: 380)
-[2026-11-30 16:29:58] [TxID: SBI-2026-0101] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 192 (DocType: 380)
-[2026-11-30 16:30:05] [TxID: DXB-PS123087] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 193 (DocType: 380)
-[2026-11-30 16:30:20] [TxID: CSU-2026-0001] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 194 (DocType: 380)
-[2026-11-30 16:30:27] [TxID: PPI-2026-0001] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 195 (DocType: 380)
-[2026-11-30 16:30:34] [TxID: AGB-2026-0001] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 196 (DocType: 380)
-[2026-11-30 16:30:41] [TxID: SUM-2026-0001] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 197 (DocType: 380)
-[2026-11-30 16:30:48] [TxID: COM-2026-0001] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 198 (DocType: 380)
-[2026-11-30 16:30:55] [TxID: CRN-2026-0001] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 199 (DocType: 381)
-[2026-11-30 16:31:03] [TxID: PMS-2026-0001] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 200 (DocType: 380)
-[2026-11-30 16:31:10] [TxID: SBC-2026-0001] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 201 (DocType: 381)
-[2026-11-30 16:31:17] [TxID: GCR-2026-0001] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 202 (DocType: 381)
-[2026-11-30 16:31:23] [TxID: DBN-2026-0001] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 203 (DocType: 380)
-[2026-11-30 16:31:24] [TxID: GENERAL] [WARNING] TronStride AP Credit Memo Sync is already running. Skipping concurrent execution.
-[2026-11-30 16:31:24] [WARNING] TronStride AP Credit Memo Sync is already running. Skipping concurrent execution.
-[2026-11-30 16:31:31] [TxID: GENERAL] [WARNING] TronStride AR Document Sync is already actively running. Skipping concurrent execution.
-[2026-11-30 16:31:31] [WARNING] TronStride AR Document Sync is already actively running. Skipping concurrent execution.
-[2026-11-30 16:31:32] [TxID: SBI-2026-0002] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 204 (DocType: 380)
-[2026-11-30 16:31:43] [TxID: ECM-2026-0001] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 205 (DocType: 380)
-[2026-11-30 16:31:50] [TxID: FTZ-2026-0001] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 206 (DocType: 380)
-[2026-11-30 16:31:57] [TxID: OOS-2026-0001] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 207 (DocType: 480)
-[2026-11-30 16:32:07] [TxID: CN-2026-0001] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 208 (DocType: 381)
-[2026-11-30 16:32:14] [TxID: SH-LM-17] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 209 (DocType: 380)
-[2026-11-30 16:32:21] [TxID: SH-LM-15] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 210 (DocType: 380)
-[2026-11-30 16:32:29] [TxID: SH-LM-14] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 211 (DocType: 380)
-[2026-11-30 16:32:36] [TxID: AbhiTest/09/23/02] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 212 (DocType: 380)
-[2026-11-30 16:32:44] [TxID: SH-LM-12] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 213 (DocType: 380)
-[2026-11-30 16:32:51] [TxID: SH-LM-11] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 214 (DocType: 380)
-[2026-11-30 16:32:58] [TxID: SH-LM-10] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 215 (DocType: 380)
-[2026-11-30 16:33:05] [TxID: SH-LM-09] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 216 (DocType: 380)
-[2026-11-30 16:33:12] [TxID: lam-2024-002] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 217 (DocType: 381)
-[2026-11-30 16:33:19] [TxID: SH-LM-08] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 218 (DocType: 380)
-[2026-11-30 16:33:19] [TxID: GENERAL] [SUCCESS] TronStride Document Sync Completed for range 2026-09-01 to 2026-11-30. Processed: 134, Skipped (Duplicates/Errors): 82.
+[2026-12-01 10:00:01] [TxID: 233591] [ERROR] Error creating AR Invoice '233591': Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:00:01] [TxID: 233582] [ERROR] Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:00:01] [TxID: 233582] [ERROR] Error mapping TronStride XML data and posting to SAP Business One Service Layer: Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:00:01] [TxID: 233582] [ERROR] Error processing TronStride document 233582 (ID: 80747): Error mapping TronStride XML data and posting to SAP Business One Service Layer: Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:00:03] [TxID: 233590] [ERROR] Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:00:03] [TxID: 233590] [ERROR] Error creating AR Invoice '233590': Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:00:03] [TxID: 1983] [ERROR] Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:00:03] [TxID: 1983] [ERROR] Error mapping TronStride XML data and posting to SAP Business One Service Layer: Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:00:03] [TxID: 1983] [ERROR] Error processing TronStride document 1983 (ID: 80746): Error mapping TronStride XML data and posting to SAP Business One Service Layer: Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:00:04] [TxID: 233589] [ERROR] Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:00:04] [TxID: 233589] [ERROR] Error creating AR Invoice '233589': Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:00:05] [TxID: 233581] [ERROR] Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:00:05] [TxID: 233581] [ERROR] Error mapping TronStride XML data and posting to SAP Business One Service Layer: Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:00:05] [TxID: 233581] [ERROR] Error processing TronStride document 233581 (ID: 80745): Error mapping TronStride XML data and posting to SAP Business One Service Layer: Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:00:06] [TxID: 233587] [ERROR] Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:00:06] [TxID: 233587] [ERROR] Error creating AR Invoice '233587': Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:00:07] [TxID: 233580] [ERROR] Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:00:07] [TxID: 233580] [ERROR] Error mapping TronStride XML data and posting to SAP Business One Service Layer: Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:00:07] [TxID: 233580] [ERROR] Error processing TronStride document 233580 (ID: 80744): Error mapping TronStride XML data and posting to SAP Business One Service Layer: Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:00:08] [TxID: 233577] [ERROR] Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:00:08] [TxID: 233577] [ERROR] Error creating AR Invoice '233577': Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:00:08] [TxID: GENERAL] [SUCCESS] TronStride AR Invoices Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Processed: 0, Skipped: 6.
+[2026-12-01 10:00:09] [TxID: 233579] [ERROR] Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:00:09] [TxID: 233579] [ERROR] Error mapping TronStride XML data and posting to SAP Business One Service Layer: Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:00:09] [TxID: 233579] [ERROR] Error processing TronStride document 233579 (ID: 80742): Error mapping TronStride XML data and posting to SAP Business One Service Layer: Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:00:11] [TxID: 1000692515_ARINV_2600542] [ERROR] Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:00:11] [TxID: 1000692515_ARINV_2600542] [ERROR] Error mapping TronStride XML data and posting to SAP Business One Service Layer: Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:00:11] [TxID: 1000692515_ARINV_2600542] [ERROR] Error processing TronStride document 1000692515_ARINV_2600542 (ID: 80735): Error mapping TronStride XML data and posting to SAP Business One Service Layer: Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:00:11] [TxID: GENERAL] [SUCCESS] TronStride Document Sync Completed for range 2026-09-02 to 2026-12-01. Processed: 0, Skipped (Duplicates/Errors): 7.
+[2026-12-01 10:01:54] [TENANT_ROSTER] Configured Tenants (20):
+  - [SAMPLE1] (DB: Z_TESTEINVOICE) Enabled=True, Inbound AP=AP, Outbound AR=True
+  - [SAMPLE2] (DB: SAMPLE_DB2) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE3] (DB: SAMPLE_DB3) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE4] (DB: SAMPLE_DB4) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE5] (DB: SAMPLE_DB5) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE6] (DB: SAMPLE_DB6) Enabled=False, Inbound AP=AP, Outbound AR=True
+  - [SAMPLE7] (DB: SAMPLE_DB7) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE8] (DB: SAMPLE_DB8) Enabled=False, Inbound AP=AP, Outbound AR=True
+  - [SAMPLE9] (DB: SAMPLE_DB9) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE10] (DB: SAMPLE_DB10) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE11] (DB: SAMPLE_DB11) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE12] (DB: SAMPLE_DB12) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE13] (DB: SAMPLE_DB13) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE14] (DB: SAMPLE_DB14) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE15] (DB: SAMPLE_DB15) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE16] (DB: SAMPLE_DB16) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE17] (DB: SAMPLE_DB17) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE18] (DB: SAMPLE_DB18) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE19] (DB: SAMPLE_DB19) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE20] (DB: SAMPLE_DB20) Enabled=False, Inbound AP=AP, Outbound AR=False
+[2026-12-01 10:02:28] [TxID: 1992] [ERROR] Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:02:28] [TxID: 1992] [ERROR] Error creating AR Invoice '1992': Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:02:30] [TxID: 233591] [ERROR] Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:02:30] [TxID: 233591] [ERROR] Error creating AR Invoice '233591': Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:02:32] [TxID: 233590] [ERROR] Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:02:32] [TxID: 233590] [ERROR] Error creating AR Invoice '233590': Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:02:34] [TxID: 233589] [ERROR] Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:02:34] [TxID: 233589] [ERROR] Error creating AR Invoice '233589': Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:02:36] [TxID: 233587] [ERROR] Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:02:36] [TxID: 233587] [ERROR] Error creating AR Invoice '233587': Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:02:38] [TxID: 233577] [ERROR] Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:02:38] [TxID: 233577] [ERROR] Error creating AR Invoice '233577': Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:02:38] [TxID: GENERAL] [SUCCESS] TronStride AR Invoices Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Processed: 0, Skipped: 6.
+[2026-12-01 10:07:24] [TxID: 1984] [ERROR] Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:07:24] [TxID: 1984] [ERROR] Error mapping TronStride XML data and posting to SAP Business One Service Layer: Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:07:24] [TxID: 1984] [ERROR] Error processing TronStride document 1984 (ID: 80748): Error mapping TronStride XML data and posting to SAP Business One Service Layer: Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:07:26] [TxID: 233582] [ERROR] Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:07:26] [TxID: 233582] [ERROR] Error mapping TronStride XML data and posting to SAP Business One Service Layer: Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:07:27] [TxID: 233582] [ERROR] Error processing TronStride document 233582 (ID: 80747): Error mapping TronStride XML data and posting to SAP Business One Service Layer: Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:07:28] [TxID: 1983] [ERROR] Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:07:29] [TxID: 1983] [ERROR] Error mapping TronStride XML data and posting to SAP Business One Service Layer: Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:07:29] [TxID: 1983] [ERROR] Error processing TronStride document 1983 (ID: 80746): Error mapping TronStride XML data and posting to SAP Business One Service Layer: Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:07:31] [TxID: 233581] [ERROR] Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:07:31] [TxID: 233581] [ERROR] Error mapping TronStride XML data and posting to SAP Business One Service Layer: Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:07:31] [TxID: 233581] [ERROR] Error processing TronStride document 233581 (ID: 80745): Error mapping TronStride XML data and posting to SAP Business One Service Layer: Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:07:33] [TxID: 233580] [ERROR] Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:07:33] [TxID: 233580] [ERROR] Error mapping TronStride XML data and posting to SAP Business One Service Layer: Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:07:33] [TxID: 233580] [ERROR] Error processing TronStride document 233580 (ID: 80744): Error mapping TronStride XML data and posting to SAP Business One Service Layer: Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:07:35] [TxID: 233579] [ERROR] Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:07:35] [TxID: 233579] [ERROR] Error mapping TronStride XML data and posting to SAP Business One Service Layer: Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:07:35] [TxID: 233579] [ERROR] Error processing TronStride document 233579 (ID: 80742): Error mapping TronStride XML data and posting to SAP Business One Service Layer: Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:07:37] [TxID: 1000692515_ARINV_2600542] [ERROR] Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:07:37] [TxID: 1000692515_ARINV_2600542] [ERROR] Error mapping TronStride XML data and posting to SAP Business One Service Layer: Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:07:37] [TxID: 1000692515_ARINV_2600542] [ERROR] Error processing TronStride document 1000692515_ARINV_2600542 (ID: 80735): Error mapping TronStride XML data and posting to SAP Business One Service Layer: Service Layer Login Failed: The remote server returned an error: (401) Unauthorized. | Response: {
+   "error" : {
+      "code" : -304,
+      "message" : {
+         "lang" : "en-us",
+         "value" : "Fail to NONE-SSO login from SLD."
+      }
+   }
+}
+
+[2026-12-01 10:07:37] [TxID: GENERAL] [SUCCESS] TronStride Document Sync Completed for range 2026-09-02 to 2026-12-01. Processed: 0, Skipped (Duplicates/Errors): 7.
+[2026-12-01 10:30:17] [TENANT_ROSTER] Configured Tenants (20):
+  - [SAMPLE1] (DB: Z_TESTEINVOICE) Enabled=True, Inbound AP=AP, Outbound AR=True
+  - [SAMPLE2] (DB: SAMPLE_DB2) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE3] (DB: SAMPLE_DB3) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE4] (DB: SAMPLE_DB4) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE5] (DB: SAMPLE_DB5) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE6] (DB: SAMPLE_DB6) Enabled=False, Inbound AP=AP, Outbound AR=True
+  - [SAMPLE7] (DB: SAMPLE_DB7) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE8] (DB: SAMPLE_DB8) Enabled=False, Inbound AP=AP, Outbound AR=True
+  - [SAMPLE9] (DB: SAMPLE_DB9) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE10] (DB: SAMPLE_DB10) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE11] (DB: SAMPLE_DB11) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE12] (DB: SAMPLE_DB12) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE13] (DB: SAMPLE_DB13) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE14] (DB: SAMPLE_DB14) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE15] (DB: SAMPLE_DB15) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE16] (DB: SAMPLE_DB16) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE17] (DB: SAMPLE_DB17) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE18] (DB: SAMPLE_DB18) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE19] (DB: SAMPLE_DB19) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE20] (DB: SAMPLE_DB20) Enabled=False, Inbound AP=AP, Outbound AR=False
+[2026-12-01 10:30:29] [TxID: 1984] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 1 (DocType: 381)
+[2026-12-01 10:30:37] [TxID: 233582] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 2 (DocType: 380)
+[2026-12-01 10:30:42] [TxID: 1983] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 3 (DocType: 381)
+[2026-12-01 10:30:47] [TxID: 233581] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 4 (DocType: 380)
+[2026-12-01 10:30:56] [TxID: 233580] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 5 (DocType: 380)
+[2026-12-01 10:31:04] [TxID: 233579] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 6 (DocType: 380)
+[2026-12-01 10:31:17] [TxID: 1000692515_ARINV_2600542] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 7 (DocType: 380)
+[2026-12-01 10:31:17] [TxID: GENERAL] [SUCCESS] TronStride Document Sync Completed for range 2026-09-02 to 2026-12-01. Processed: 7, Skipped (Duplicates/Errors): 0.
+[2026-12-01 10:32:35] [TxID: 1992] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 8 (DocType: 381)
+[2026-12-01 10:32:35] [TxID: 1992] [SUCCESS] [SUCCESS] Created AR Invoice '1992' (ID: 82499, Status: DELIVERED) in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 10:32:40] [TxID: 233591] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 9 (DocType: 380)
+[2026-12-01 10:32:41] [TxID: 233591] [SUCCESS] [SUCCESS] Created AR Invoice '233591' (ID: 82498, Status: DELIVERED) in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 10:32:46] [TxID: 233590] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 10 (DocType: 380)
+[2026-12-01 10:32:48] [TxID: 233590] [SUCCESS] [SUCCESS] Created AR Invoice '233590' (ID: 82494, Status: DELIVERED) in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 10:32:53] [TxID: 233589] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 11 (DocType: 380)
+[2026-12-01 10:32:53] [TxID: 233589] [SUCCESS] [SUCCESS] Created AR Invoice '233589' (ID: 82291, Status: DELIVERED) in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 10:33:01] [TxID: 233587] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 12 (DocType: 380)
+[2026-12-01 10:33:01] [TxID: 233587] [SUCCESS] [SUCCESS] Created AR Invoice '233587' (ID: 82289, Status: DELIVERED) in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 10:33:06] [TxID: 233577] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 13 (DocType: 380)
+[2026-12-01 10:33:06] [TxID: 233577] [SUCCESS] [SUCCESS] Created AR Invoice '233577' (ID: 81060, Status: VALIDATION_FAILED) in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 10:33:06] [TxID: GENERAL] [SUCCESS] TronStride AR Invoices Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Processed: 6, Skipped: 0.
+[2026-12-01 10:37:20] [TxID: 1984] [WARNING] Skipping TronStride Doc '1984' (ID: 80748, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 10:37:20] [TxID: 233582] [WARNING] Skipping TronStride Doc '233582' (ID: 80747, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 10:37:20] [TxID: 1983] [WARNING] Skipping TronStride Doc '1983' (ID: 80746, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 10:37:21] [TxID: 233581] [WARNING] Skipping TronStride Doc '233581' (ID: 80745, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 10:37:21] [TxID: 233580] [WARNING] Skipping TronStride Doc '233580' (ID: 80744, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 10:37:21] [TxID: 233579] [WARNING] Skipping TronStride Doc '233579' (ID: 80742, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 10:37:21] [TxID: 1000692515_ARINV_2600542] [WARNING] Skipping TronStride Doc '1000692515_ARINV_2600542' (ID: 80735, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 10:37:21] [TxID: GENERAL] [SUCCESS] TronStride Document Sync Completed for range 2026-09-02 to 2026-12-01. Processed: 0, Skipped (Duplicates/Errors): 7.
+[2026-12-01 10:42:31] [TxID: 1992] [SUCCESS] [RECONCILED] AR Invoice '1992' (DocEntry: 8, ID: 82499): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 10:42:31] [TxID: 233591] [SUCCESS] [RECONCILED] AR Invoice '233591' (DocEntry: 9, ID: 82498): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 10:42:31] [TxID: 233590] [SUCCESS] [RECONCILED] AR Invoice '233590' (DocEntry: 10, ID: 82494): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 10:42:31] [TxID: 233589] [SUCCESS] [RECONCILED] AR Invoice '233589' (DocEntry: 11, ID: 82291): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 10:42:31] [TxID: 233587] [SUCCESS] [RECONCILED] AR Invoice '233587' (DocEntry: 12, ID: 82289): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 10:42:31] [TxID: 233577] [SUCCESS] [RECONCILED] AR Invoice '233577' (DocEntry: 13, ID: 81060): Status updated to 'VALIDATION_FAILED' (Tax: NOT_INITIATED).
+[2026-12-01 10:42:31] [TxID: GENERAL] [SUCCESS] TronStride AR Invoices Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Processed: 6, Skipped: 0.
+[2026-12-01 11:42:46] [TENANT_ROSTER] Configured Tenants (20):
+  - [SAMPLE1] (DB: Z_TESTEINVOICE) Enabled=True, Inbound AP=AP, Outbound AR=True
+  - [SAMPLE2] (DB: SAMPLE_DB2) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE3] (DB: SAMPLE_DB3) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE4] (DB: SAMPLE_DB4) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE5] (DB: SAMPLE_DB5) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE6] (DB: SAMPLE_DB6) Enabled=False, Inbound AP=AP, Outbound AR=True
+  - [SAMPLE7] (DB: SAMPLE_DB7) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE8] (DB: SAMPLE_DB8) Enabled=False, Inbound AP=AP, Outbound AR=True
+  - [SAMPLE9] (DB: SAMPLE_DB9) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE10] (DB: SAMPLE_DB10) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE11] (DB: SAMPLE_DB11) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE12] (DB: SAMPLE_DB12) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE13] (DB: SAMPLE_DB13) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE14] (DB: SAMPLE_DB14) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE15] (DB: SAMPLE_DB15) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE16] (DB: SAMPLE_DB16) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE17] (DB: SAMPLE_DB17) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE18] (DB: SAMPLE_DB18) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE19] (DB: SAMPLE_DB19) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE20] (DB: SAMPLE_DB20) Enabled=False, Inbound AP=AP, Outbound AR=False
+[2026-12-01 11:42:49] [TxID: 1992] [SUCCESS] [RECONCILED] AR Invoice '1992' (DocEntry: 8, ID: 82499): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 11:42:49] [TxID: 233591] [SUCCESS] [RECONCILED] AR Invoice '233591' (DocEntry: 9, ID: 82498): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 11:42:49] [TxID: 233590] [SUCCESS] [RECONCILED] AR Invoice '233590' (DocEntry: 10, ID: 82494): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 11:42:49] [TxID: 233589] [SUCCESS] [RECONCILED] AR Invoice '233589' (DocEntry: 11, ID: 82291): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 11:42:49] [TxID: 233587] [SUCCESS] [RECONCILED] AR Invoice '233587' (DocEntry: 12, ID: 82289): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 11:42:49] [TxID: 233577] [SUCCESS] [RECONCILED] AR Invoice '233577' (DocEntry: 13, ID: 81060): Status updated to 'VALIDATION_FAILED' (Tax: NOT_INITIATED).
+[2026-12-01 11:42:49] [TxID: GENERAL] [SUCCESS] TronStride AR Invoices Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Processed: 6, Skipped: 0.
+[2026-12-01 11:42:49] [TxID: 1984] [WARNING] Skipping TronStride Doc '1984' (ID: 80748, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 11:42:49] [TxID: 233582] [WARNING] Skipping TronStride Doc '233582' (ID: 80747, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 11:42:49] [TxID: 1983] [WARNING] Skipping TronStride Doc '1983' (ID: 80746, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 11:42:50] [TxID: 233581] [WARNING] Skipping TronStride Doc '233581' (ID: 80745, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 11:42:50] [TxID: 233580] [WARNING] Skipping TronStride Doc '233580' (ID: 80744, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 11:42:50] [TxID: 233579] [WARNING] Skipping TronStride Doc '233579' (ID: 80742, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 11:42:50] [TxID: 1000692515_ARINV_2600542] [WARNING] Skipping TronStride Doc '1000692515_ARINV_2600542' (ID: 80735, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 11:42:50] [TxID: GENERAL] [SUCCESS] TronStride Document Sync Completed for range 2026-09-02 to 2026-12-01. Processed: 0, Skipped (Duplicates/Errors): 7.
+[2026-12-01 11:47:20] [TxID: 1984] [WARNING] Skipping TronStride Doc '1984' (ID: 80748, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 11:47:20] [TxID: 233582] [WARNING] Skipping TronStride Doc '233582' (ID: 80747, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 11:47:20] [TxID: 1983] [WARNING] Skipping TronStride Doc '1983' (ID: 80746, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 11:47:20] [TxID: 233581] [WARNING] Skipping TronStride Doc '233581' (ID: 80745, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 11:47:20] [TxID: 233580] [WARNING] Skipping TronStride Doc '233580' (ID: 80744, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 11:47:20] [TxID: 233579] [WARNING] Skipping TronStride Doc '233579' (ID: 80742, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 11:47:20] [TxID: 1000692515_ARINV_2600542] [WARNING] Skipping TronStride Doc '1000692515_ARINV_2600542' (ID: 80735, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 11:47:20] [TxID: GENERAL] [SUCCESS] TronStride Document Sync Completed for range 2026-09-02 to 2026-12-01. Processed: 0, Skipped (Duplicates/Errors): 7.
+[2026-12-01 11:52:30] [TxID: 1992] [SUCCESS] [RECONCILED] AR Invoice '1992' (DocEntry: 8, ID: 82499): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 11:52:30] [TxID: 233591] [SUCCESS] [RECONCILED] AR Invoice '233591' (DocEntry: 9, ID: 82498): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 11:52:30] [TxID: 233590] [SUCCESS] [RECONCILED] AR Invoice '233590' (DocEntry: 10, ID: 82494): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 11:52:30] [TxID: 233589] [SUCCESS] [RECONCILED] AR Invoice '233589' (DocEntry: 11, ID: 82291): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 11:52:30] [TxID: 233587] [SUCCESS] [RECONCILED] AR Invoice '233587' (DocEntry: 12, ID: 82289): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 11:52:31] [TxID: 233577] [SUCCESS] [RECONCILED] AR Invoice '233577' (DocEntry: 13, ID: 81060): Status updated to 'VALIDATION_FAILED' (Tax: NOT_INITIATED).
+[2026-12-01 11:52:31] [TxID: GENERAL] [SUCCESS] TronStride AR Invoices Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Processed: 6, Skipped: 0.
+[2026-12-01 11:57:25] [TxID: 1984] [WARNING] Skipping TronStride Doc '1984' (ID: 80748, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 11:57:25] [TxID: 233582] [WARNING] Skipping TronStride Doc '233582' (ID: 80747, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 11:57:25] [TxID: 1983] [WARNING] Skipping TronStride Doc '1983' (ID: 80746, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 11:57:25] [TxID: 233581] [WARNING] Skipping TronStride Doc '233581' (ID: 80745, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 11:57:25] [TxID: 233580] [WARNING] Skipping TronStride Doc '233580' (ID: 80744, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 11:57:25] [TxID: 233579] [WARNING] Skipping TronStride Doc '233579' (ID: 80742, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 11:57:25] [TxID: 1000692515_ARINV_2600542] [WARNING] Skipping TronStride Doc '1000692515_ARINV_2600542' (ID: 80735, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 11:57:25] [TxID: GENERAL] [SUCCESS] TronStride Document Sync Completed for range 2026-09-02 to 2026-12-01. Processed: 0, Skipped (Duplicates/Errors): 7.
+[2026-12-01 12:02:26] [TxID: 233593] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 14 (DocType: 380)
+[2026-12-01 12:02:26] [TxID: 233593] [SUCCESS] [SUCCESS] Created AR Invoice '233593' (ID: 83401, Status: ACKNOWLEDGED) in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:02:26] [TxID: 1992] [SUCCESS] [RECONCILED] AR Invoice '1992' (DocEntry: 8, ID: 82499): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 12:02:26] [TxID: 233591] [SUCCESS] [RECONCILED] AR Invoice '233591' (DocEntry: 9, ID: 82498): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 12:02:27] [TxID: 233590] [SUCCESS] [RECONCILED] AR Invoice '233590' (DocEntry: 10, ID: 82494): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 12:02:27] [TxID: 233589] [SUCCESS] [RECONCILED] AR Invoice '233589' (DocEntry: 11, ID: 82291): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 12:02:27] [TxID: 233587] [SUCCESS] [RECONCILED] AR Invoice '233587' (DocEntry: 12, ID: 82289): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 12:02:27] [TxID: 233577] [SUCCESS] [RECONCILED] AR Invoice '233577' (DocEntry: 13, ID: 81060): Status updated to 'VALIDATION_FAILED' (Tax: NOT_INITIATED).
+[2026-12-01 12:02:27] [TxID: GENERAL] [SUCCESS] TronStride AR Invoices Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Processed: 7, Skipped: 0.
+[2026-12-01 12:07:32] [TxID: 233593] [WARNING] Skipping TronStride Doc '233593' (ID: 82744, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:07:32] [TxID: 1984] [WARNING] Skipping TronStride Doc '1984' (ID: 80748, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:07:32] [TxID: 233582] [WARNING] Skipping TronStride Doc '233582' (ID: 80747, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:07:32] [TxID: 1983] [WARNING] Skipping TronStride Doc '1983' (ID: 80746, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:07:32] [TxID: 233581] [WARNING] Skipping TronStride Doc '233581' (ID: 80745, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:07:32] [TxID: 233580] [WARNING] Skipping TronStride Doc '233580' (ID: 80744, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:07:32] [TxID: 233579] [WARNING] Skipping TronStride Doc '233579' (ID: 80742, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:07:32] [TxID: 1000692515_ARINV_2600542] [WARNING] Skipping TronStride Doc '1000692515_ARINV_2600542' (ID: 80735, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:07:32] [TxID: GENERAL] [SUCCESS] TronStride Document Sync Completed for range 2026-09-02 to 2026-12-01. Processed: 0, Skipped (Duplicates/Errors): 8.
+[2026-12-01 12:12:28] [TxID: 233593] [SUCCESS] [RECONCILED] AR Invoice '233593' (DocEntry: 14, ID: 83401): Status updated to 'ACKNOWLEDGED' (Tax: ACKNOWLEDGED).
+[2026-12-01 12:12:28] [TxID: 1992] [SUCCESS] [RECONCILED] AR Invoice '1992' (DocEntry: 8, ID: 82499): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 12:12:28] [TxID: 233591] [SUCCESS] [RECONCILED] AR Invoice '233591' (DocEntry: 9, ID: 82498): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 12:12:28] [TxID: 233590] [SUCCESS] [RECONCILED] AR Invoice '233590' (DocEntry: 10, ID: 82494): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 12:12:28] [TxID: 233589] [SUCCESS] [RECONCILED] AR Invoice '233589' (DocEntry: 11, ID: 82291): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 12:12:29] [TxID: 233587] [SUCCESS] [RECONCILED] AR Invoice '233587' (DocEntry: 12, ID: 82289): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 12:12:29] [TxID: 233577] [SUCCESS] [RECONCILED] AR Invoice '233577' (DocEntry: 13, ID: 81060): Status updated to 'VALIDATION_FAILED' (Tax: NOT_INITIATED).
+[2026-12-01 12:12:29] [TxID: GENERAL] [SUCCESS] TronStride AR Invoices Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Processed: 7, Skipped: 0.
+[2026-12-01 12:17:23] [TxID: 233593] [WARNING] Skipping TronStride Doc '233593' (ID: 82744, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:17:23] [TxID: 1984] [WARNING] Skipping TronStride Doc '1984' (ID: 80748, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:17:23] [TxID: 233582] [WARNING] Skipping TronStride Doc '233582' (ID: 80747, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:17:24] [TxID: 1983] [WARNING] Skipping TronStride Doc '1983' (ID: 80746, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:17:24] [TxID: 233581] [WARNING] Skipping TronStride Doc '233581' (ID: 80745, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:17:24] [TxID: 233580] [WARNING] Skipping TronStride Doc '233580' (ID: 80744, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:17:24] [TxID: 233579] [WARNING] Skipping TronStride Doc '233579' (ID: 80742, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:17:24] [TxID: 1000692515_ARINV_2600542] [WARNING] Skipping TronStride Doc '1000692515_ARINV_2600542' (ID: 80735, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:17:24] [TxID: GENERAL] [SUCCESS] TronStride Document Sync Completed for range 2026-09-02 to 2026-12-01. Processed: 0, Skipped (Duplicates/Errors): 8.
+[2026-12-01 12:22:33] [TxID: 233593] [SUCCESS] [RECONCILED] AR Invoice '233593' (DocEntry: 14, ID: 83401): Status updated to 'ACKNOWLEDGED' (Tax: ACKNOWLEDGED).
+[2026-12-01 12:22:33] [TxID: 1992] [SUCCESS] [RECONCILED] AR Invoice '1992' (DocEntry: 8, ID: 82499): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 12:22:33] [TxID: 233591] [SUCCESS] [RECONCILED] AR Invoice '233591' (DocEntry: 9, ID: 82498): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 12:22:33] [TxID: 233590] [SUCCESS] [RECONCILED] AR Invoice '233590' (DocEntry: 10, ID: 82494): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 12:22:33] [TxID: 233589] [SUCCESS] [RECONCILED] AR Invoice '233589' (DocEntry: 11, ID: 82291): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 12:22:33] [TxID: 233587] [SUCCESS] [RECONCILED] AR Invoice '233587' (DocEntry: 12, ID: 82289): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 12:22:34] [TxID: 233577] [SUCCESS] [RECONCILED] AR Invoice '233577' (DocEntry: 13, ID: 81060): Status updated to 'VALIDATION_FAILED' (Tax: NOT_INITIATED).
+[2026-12-01 12:22:34] [TxID: GENERAL] [SUCCESS] TronStride AR Invoices Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Processed: 7, Skipped: 0.
+[2026-12-01 12:27:29] [TxID: 233593] [WARNING] Skipping TronStride Doc '233593' (ID: 82744, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:27:30] [TxID: 1984] [WARNING] Skipping TronStride Doc '1984' (ID: 80748, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:27:30] [TxID: 233582] [WARNING] Skipping TronStride Doc '233582' (ID: 80747, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:27:30] [TxID: 1983] [WARNING] Skipping TronStride Doc '1983' (ID: 80746, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:27:30] [TxID: 233581] [WARNING] Skipping TronStride Doc '233581' (ID: 80745, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:27:30] [TxID: 233580] [WARNING] Skipping TronStride Doc '233580' (ID: 80744, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:27:30] [TxID: 233579] [WARNING] Skipping TronStride Doc '233579' (ID: 80742, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:27:30] [TxID: 1000692515_ARINV_2600542] [WARNING] Skipping TronStride Doc '1000692515_ARINV_2600542' (ID: 80735, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:27:30] [TxID: GENERAL] [SUCCESS] TronStride Document Sync Completed for range 2026-09-02 to 2026-12-01. Processed: 0, Skipped (Duplicates/Errors): 8.
+[2026-12-01 12:32:24] [TxID: 233593] [SUCCESS] [RECONCILED] AR Invoice '233593' (DocEntry: 14, ID: 83401): Status updated to 'ACKNOWLEDGED' (Tax: ACKNOWLEDGED).
+[2026-12-01 12:32:24] [TxID: 1992] [SUCCESS] [RECONCILED] AR Invoice '1992' (DocEntry: 8, ID: 82499): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 12:32:24] [TxID: 233591] [SUCCESS] [RECONCILED] AR Invoice '233591' (DocEntry: 9, ID: 82498): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 12:32:24] [TxID: 233590] [SUCCESS] [RECONCILED] AR Invoice '233590' (DocEntry: 10, ID: 82494): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 12:32:24] [TxID: 233589] [SUCCESS] [RECONCILED] AR Invoice '233589' (DocEntry: 11, ID: 82291): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 12:32:24] [TxID: 233587] [SUCCESS] [RECONCILED] AR Invoice '233587' (DocEntry: 12, ID: 82289): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 12:32:24] [TxID: 233577] [SUCCESS] [RECONCILED] AR Invoice '233577' (DocEntry: 13, ID: 81060): Status updated to 'VALIDATION_FAILED' (Tax: NOT_INITIATED).
+[2026-12-01 12:32:24] [TxID: GENERAL] [SUCCESS] TronStride AR Invoices Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Processed: 7, Skipped: 0.
+[2026-12-01 12:37:34] [TxID: 233593] [WARNING] Skipping TronStride Doc '233593' (ID: 82744, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:37:34] [TxID: 1984] [WARNING] Skipping TronStride Doc '1984' (ID: 80748, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:37:34] [TxID: 233582] [WARNING] Skipping TronStride Doc '233582' (ID: 80747, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:37:34] [TxID: 1983] [WARNING] Skipping TronStride Doc '1983' (ID: 80746, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:37:34] [TxID: 233581] [WARNING] Skipping TronStride Doc '233581' (ID: 80745, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:37:34] [TxID: 233580] [WARNING] Skipping TronStride Doc '233580' (ID: 80744, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:37:34] [TxID: 233579] [WARNING] Skipping TronStride Doc '233579' (ID: 80742, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:37:34] [TxID: 1000692515_ARINV_2600542] [WARNING] Skipping TronStride Doc '1000692515_ARINV_2600542' (ID: 80735, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:37:34] [TxID: GENERAL] [SUCCESS] TronStride Document Sync Completed for range 2026-09-02 to 2026-12-01. Processed: 0, Skipped (Duplicates/Errors): 8.
+[2026-12-01 12:42:30] [TxID: 233593] [SUCCESS] [RECONCILED] AR Invoice '233593' (DocEntry: 14, ID: 83401): Status updated to 'ACKNOWLEDGED' (Tax: ACKNOWLEDGED).
+[2026-12-01 12:42:30] [TxID: 1992] [SUCCESS] [RECONCILED] AR Invoice '1992' (DocEntry: 8, ID: 82499): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 12:42:30] [TxID: 233591] [SUCCESS] [RECONCILED] AR Invoice '233591' (DocEntry: 9, ID: 82498): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 12:42:30] [TxID: 233590] [SUCCESS] [RECONCILED] AR Invoice '233590' (DocEntry: 10, ID: 82494): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 12:42:30] [TxID: 233589] [SUCCESS] [RECONCILED] AR Invoice '233589' (DocEntry: 11, ID: 82291): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 12:42:30] [TxID: 233587] [SUCCESS] [RECONCILED] AR Invoice '233587' (DocEntry: 12, ID: 82289): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 12:42:30] [TxID: 233577] [SUCCESS] [RECONCILED] AR Invoice '233577' (DocEntry: 13, ID: 81060): Status updated to 'VALIDATION_FAILED' (Tax: NOT_INITIATED).
+[2026-12-01 12:42:30] [TxID: GENERAL] [SUCCESS] TronStride AR Invoices Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Processed: 7, Skipped: 0.
+[2026-12-01 12:47:25] [TxID: 233593] [WARNING] Skipping TronStride Doc '233593' (ID: 82744, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:47:25] [TxID: 1984] [WARNING] Skipping TronStride Doc '1984' (ID: 80748, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:47:25] [TxID: 233582] [WARNING] Skipping TronStride Doc '233582' (ID: 80747, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:47:25] [TxID: 1983] [WARNING] Skipping TronStride Doc '1983' (ID: 80746, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:47:25] [TxID: 233581] [WARNING] Skipping TronStride Doc '233581' (ID: 80745, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:47:25] [TxID: 233580] [WARNING] Skipping TronStride Doc '233580' (ID: 80744, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:47:25] [TxID: 233579] [WARNING] Skipping TronStride Doc '233579' (ID: 80742, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:47:25] [TxID: 1000692515_ARINV_2600542] [WARNING] Skipping TronStride Doc '1000692515_ARINV_2600542' (ID: 80735, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:47:25] [TxID: GENERAL] [SUCCESS] TronStride Document Sync Completed for range 2026-09-02 to 2026-12-01. Processed: 0, Skipped (Duplicates/Errors): 8.
+[2026-12-01 12:52:18] [TxID: 233593] [SUCCESS] [RECONCILED] AR Invoice '233593' (DocEntry: 14, ID: 83401): Status updated to 'ACKNOWLEDGED' (Tax: ACKNOWLEDGED).
+[2026-12-01 12:52:19] [TxID: 1992] [SUCCESS] [RECONCILED] AR Invoice '1992' (DocEntry: 8, ID: 82499): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 12:52:19] [TxID: 233591] [SUCCESS] [RECONCILED] AR Invoice '233591' (DocEntry: 9, ID: 82498): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 12:52:19] [TxID: 233590] [SUCCESS] [RECONCILED] AR Invoice '233590' (DocEntry: 10, ID: 82494): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 12:52:19] [TxID: 233589] [SUCCESS] [RECONCILED] AR Invoice '233589' (DocEntry: 11, ID: 82291): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 12:52:19] [TxID: 233587] [SUCCESS] [RECONCILED] AR Invoice '233587' (DocEntry: 12, ID: 82289): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 12:52:19] [TxID: 233577] [SUCCESS] [RECONCILED] AR Invoice '233577' (DocEntry: 13, ID: 81060): Status updated to 'VALIDATION_FAILED' (Tax: NOT_INITIATED).
+[2026-12-01 12:52:19] [TxID: GENERAL] [SUCCESS] TronStride AR Invoices Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Processed: 7, Skipped: 0.
+[2026-12-01 12:57:28] [TxID: 233593] [WARNING] Skipping TronStride Doc '233593' (ID: 82744, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:57:28] [TxID: 1984] [WARNING] Skipping TronStride Doc '1984' (ID: 80748, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:57:28] [TxID: 233582] [WARNING] Skipping TronStride Doc '233582' (ID: 80747, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:57:28] [TxID: 1983] [WARNING] Skipping TronStride Doc '1983' (ID: 80746, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:57:28] [TxID: 233581] [WARNING] Skipping TronStride Doc '233581' (ID: 80745, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:57:29] [TxID: 233580] [WARNING] Skipping TronStride Doc '233580' (ID: 80744, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:57:29] [TxID: 233579] [WARNING] Skipping TronStride Doc '233579' (ID: 80742, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:57:29] [TxID: 1000692515_ARINV_2600542] [WARNING] Skipping TronStride Doc '1000692515_ARINV_2600542' (ID: 80735, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 12:57:29] [TxID: GENERAL] [SUCCESS] TronStride Document Sync Completed for range 2026-09-02 to 2026-12-01. Processed: 0, Skipped (Duplicates/Errors): 8.
+[2026-12-01 13:02:23] [TxID: 233593] [SUCCESS] [RECONCILED] AR Invoice '233593' (DocEntry: 14, ID: 83401): Status updated to 'ACKNOWLEDGED' (Tax: ACKNOWLEDGED).
+[2026-12-01 13:02:23] [TxID: 1992] [SUCCESS] [RECONCILED] AR Invoice '1992' (DocEntry: 8, ID: 82499): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 13:02:24] [TxID: 233591] [SUCCESS] [RECONCILED] AR Invoice '233591' (DocEntry: 9, ID: 82498): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 13:02:24] [TxID: 233590] [SUCCESS] [RECONCILED] AR Invoice '233590' (DocEntry: 10, ID: 82494): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 13:02:24] [TxID: 233589] [SUCCESS] [RECONCILED] AR Invoice '233589' (DocEntry: 11, ID: 82291): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 13:02:24] [TxID: 233587] [SUCCESS] [RECONCILED] AR Invoice '233587' (DocEntry: 12, ID: 82289): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 13:02:24] [TxID: 233577] [SUCCESS] [RECONCILED] AR Invoice '233577' (DocEntry: 13, ID: 81060): Status updated to 'VALIDATION_FAILED' (Tax: NOT_INITIATED).
+[2026-12-01 13:02:24] [TxID: GENERAL] [SUCCESS] TronStride AR Invoices Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Processed: 7, Skipped: 0.
+[2026-12-01 13:07:20] [TxID: 233593] [WARNING] Skipping TronStride Doc '233593' (ID: 82744, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 13:07:20] [TxID: 1984] [WARNING] Skipping TronStride Doc '1984' (ID: 80748, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 13:07:20] [TxID: 233582] [WARNING] Skipping TronStride Doc '233582' (ID: 80747, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 13:07:20] [TxID: 1983] [WARNING] Skipping TronStride Doc '1983' (ID: 80746, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 13:07:20] [TxID: 233581] [WARNING] Skipping TronStride Doc '233581' (ID: 80745, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 13:07:20] [TxID: 233580] [WARNING] Skipping TronStride Doc '233580' (ID: 80744, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 13:07:20] [TxID: 233579] [WARNING] Skipping TronStride Doc '233579' (ID: 80742, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 13:07:20] [TxID: 1000692515_ARINV_2600542] [WARNING] Skipping TronStride Doc '1000692515_ARINV_2600542' (ID: 80735, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 13:07:20] [TxID: GENERAL] [SUCCESS] TronStride Document Sync Completed for range 2026-09-02 to 2026-12-01. Processed: 0, Skipped (Duplicates/Errors): 8.
+[2026-12-01 13:12:32] [TxID: 233593] [SUCCESS] [RECONCILED] AR Invoice '233593' (DocEntry: 14, ID: 83401): Status updated to 'ACKNOWLEDGED' (Tax: ACKNOWLEDGED).
+[2026-12-01 13:12:32] [TxID: 1992] [SUCCESS] [RECONCILED] AR Invoice '1992' (DocEntry: 8, ID: 82499): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 13:12:32] [TxID: 233591] [SUCCESS] [RECONCILED] AR Invoice '233591' (DocEntry: 9, ID: 82498): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 13:12:33] [TxID: 233590] [SUCCESS] [RECONCILED] AR Invoice '233590' (DocEntry: 10, ID: 82494): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 13:12:33] [TxID: 233589] [SUCCESS] [RECONCILED] AR Invoice '233589' (DocEntry: 11, ID: 82291): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 13:12:33] [TxID: 233587] [SUCCESS] [RECONCILED] AR Invoice '233587' (DocEntry: 12, ID: 82289): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 13:12:33] [TxID: 233577] [SUCCESS] [RECONCILED] AR Invoice '233577' (DocEntry: 13, ID: 81060): Status updated to 'VALIDATION_FAILED' (Tax: NOT_INITIATED).
+[2026-12-01 13:12:33] [TxID: GENERAL] [SUCCESS] TronStride AR Invoices Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Processed: 7, Skipped: 0.
+[2026-12-01 13:17:26] [TxID: 233593] [WARNING] Skipping TronStride Doc '233593' (ID: 82744, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 13:17:26] [TxID: 1984] [WARNING] Skipping TronStride Doc '1984' (ID: 80748, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 13:17:26] [TxID: 233582] [WARNING] Skipping TronStride Doc '233582' (ID: 80747, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 13:17:26] [TxID: 1983] [WARNING] Skipping TronStride Doc '1983' (ID: 80746, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 13:17:26] [TxID: 233581] [WARNING] Skipping TronStride Doc '233581' (ID: 80745, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 13:17:26] [TxID: 233580] [WARNING] Skipping TronStride Doc '233580' (ID: 80744, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 13:17:26] [TxID: 233579] [WARNING] Skipping TronStride Doc '233579' (ID: 80742, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 13:17:26] [TxID: 1000692515_ARINV_2600542] [WARNING] Skipping TronStride Doc '1000692515_ARINV_2600542' (ID: 80735, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 13:17:26] [TxID: GENERAL] [SUCCESS] TronStride Document Sync Completed for range 2026-09-02 to 2026-12-01. Processed: 0, Skipped (Duplicates/Errors): 8.
+[2026-12-01 13:22:20] [TxID: 233593] [SUCCESS] [RECONCILED] AR Invoice '233593' (DocEntry: 14, ID: 83401): Status updated to 'ACKNOWLEDGED' (Tax: ACKNOWLEDGED).
+[2026-12-01 13:22:20] [TxID: 1992] [SUCCESS] [RECONCILED] AR Invoice '1992' (DocEntry: 8, ID: 82499): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 13:22:20] [TxID: 233591] [SUCCESS] [RECONCILED] AR Invoice '233591' (DocEntry: 9, ID: 82498): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 13:22:20] [TxID: 233590] [SUCCESS] [RECONCILED] AR Invoice '233590' (DocEntry: 10, ID: 82494): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 13:22:20] [TxID: 233589] [SUCCESS] [RECONCILED] AR Invoice '233589' (DocEntry: 11, ID: 82291): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 13:22:20] [TxID: 233587] [SUCCESS] [RECONCILED] AR Invoice '233587' (DocEntry: 12, ID: 82289): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 13:22:20] [TxID: 233577] [SUCCESS] [RECONCILED] AR Invoice '233577' (DocEntry: 13, ID: 81060): Status updated to 'VALIDATION_FAILED' (Tax: NOT_INITIATED).
+[2026-12-01 13:22:20] [TxID: GENERAL] [SUCCESS] TronStride AR Invoices Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Processed: 7, Skipped: 0.
+[2026-12-01 13:27:30] [TxID: 233593] [WARNING] Skipping TronStride Doc '233593' (ID: 82744, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 13:27:30] [TxID: 1984] [WARNING] Skipping TronStride Doc '1984' (ID: 80748, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 13:27:30] [TxID: 233582] [WARNING] Skipping TronStride Doc '233582' (ID: 80747, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 13:27:30] [TxID: 1983] [WARNING] Skipping TronStride Doc '1983' (ID: 80746, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 13:27:31] [TxID: 233581] [WARNING] Skipping TronStride Doc '233581' (ID: 80745, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 13:27:31] [TxID: 233580] [WARNING] Skipping TronStride Doc '233580' (ID: 80744, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 13:27:31] [TxID: 233579] [WARNING] Skipping TronStride Doc '233579' (ID: 80742, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 13:27:31] [TxID: 1000692515_ARINV_2600542] [WARNING] Skipping TronStride Doc '1000692515_ARINV_2600542' (ID: 80735, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 13:27:31] [TxID: GENERAL] [SUCCESS] TronStride Document Sync Completed for range 2026-09-02 to 2026-12-01. Processed: 0, Skipped (Duplicates/Errors): 8.
+[2026-12-01 13:32:24] [TxID: 233593] [SUCCESS] [RECONCILED] AR Invoice '233593' (DocEntry: 14, ID: 83401): Status updated to 'ACKNOWLEDGED' (Tax: ACKNOWLEDGED).
+[2026-12-01 13:32:24] [TxID: 1992] [SUCCESS] [RECONCILED] AR Invoice '1992' (DocEntry: 8, ID: 82499): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 13:32:24] [TxID: 233591] [SUCCESS] [RECONCILED] AR Invoice '233591' (DocEntry: 9, ID: 82498): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 13:32:24] [TxID: 233590] [SUCCESS] [RECONCILED] AR Invoice '233590' (DocEntry: 10, ID: 82494): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 13:32:25] [TxID: 233589] [SUCCESS] [RECONCILED] AR Invoice '233589' (DocEntry: 11, ID: 82291): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 13:32:25] [TxID: 233587] [SUCCESS] [RECONCILED] AR Invoice '233587' (DocEntry: 12, ID: 82289): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 13:32:25] [TxID: 233577] [SUCCESS] [RECONCILED] AR Invoice '233577' (DocEntry: 13, ID: 81060): Status updated to 'VALIDATION_FAILED' (Tax: NOT_INITIATED).
+[2026-12-01 13:32:25] [TxID: GENERAL] [SUCCESS] TronStride AR Invoices Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Processed: 7, Skipped: 0.
+[2026-12-01 13:37:34] [TxID: 233593] [WARNING] Skipping TronStride Doc '233593' (ID: 82744, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 13:37:34] [TxID: 1984] [WARNING] Skipping TronStride Doc '1984' (ID: 80748, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 13:37:34] [TxID: 233582] [WARNING] Skipping TronStride Doc '233582' (ID: 80747, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 13:37:34] [TxID: 1983] [WARNING] Skipping TronStride Doc '1983' (ID: 80746, Type: 381) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 13:37:34] [TxID: 233581] [WARNING] Skipping TronStride Doc '233581' (ID: 80745, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 13:37:34] [TxID: 233580] [WARNING] Skipping TronStride Doc '233580' (ID: 80744, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 13:37:34] [TxID: 233579] [WARNING] Skipping TronStride Doc '233579' (ID: 80742, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 13:37:34] [TxID: 1000692515_ARINV_2600542] [WARNING] Skipping TronStride Doc '1000692515_ARINV_2600542' (ID: 80735, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 13:37:34] [TxID: GENERAL] [SUCCESS] TronStride Document Sync Completed for range 2026-09-02 to 2026-12-01. Processed: 0, Skipped (Duplicates/Errors): 8.
+[2026-12-01 13:42:29] [TxID: 233593] [SUCCESS] [RECONCILED] AR Invoice '233593' (DocEntry: 14, ID: 83401): Status updated to 'ACKNOWLEDGED' (Tax: ACKNOWLEDGED).
+[2026-12-01 13:42:29] [TxID: 1992] [SUCCESS] [RECONCILED] AR Invoice '1992' (DocEntry: 8, ID: 82499): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 13:42:29] [TxID: 233591] [SUCCESS] [RECONCILED] AR Invoice '233591' (DocEntry: 9, ID: 82498): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 13:42:29] [TxID: 233590] [SUCCESS] [RECONCILED] AR Invoice '233590' (DocEntry: 10, ID: 82494): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 13:42:29] [TxID: 233589] [SUCCESS] [RECONCILED] AR Invoice '233589' (DocEntry: 11, ID: 82291): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 13:42:30] [TxID: 233587] [SUCCESS] [RECONCILED] AR Invoice '233587' (DocEntry: 12, ID: 82289): Status updated to 'DELIVERED' (Tax: ACKNOWLEDGED).
+[2026-12-01 13:42:30] [TxID: 233577] [SUCCESS] [RECONCILED] AR Invoice '233577' (DocEntry: 13, ID: 81060): Status updated to 'VALIDATION_FAILED' (Tax: NOT_INITIATED).
+[2026-12-01 13:42:30] [TxID: GENERAL] [SUCCESS] TronStride AR Invoices Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Processed: 7, Skipped: 0.
+[2026-12-01 13:50:24] [TENANT_ROSTER] Configured Tenants (20):
+  - [SAMPLE1] (DB: Z_TESTEINVOICE) Enabled=True, Inbound AP=AP, Outbound AR=True
+  - [SAMPLE2] (DB: SAMPLE_DB2) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE3] (DB: SAMPLE_DB3) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE4] (DB: SAMPLE_DB4) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE5] (DB: SAMPLE_DB5) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE6] (DB: SAMPLE_DB6) Enabled=False, Inbound AP=AP, Outbound AR=True
+  - [SAMPLE7] (DB: SAMPLE_DB7) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE8] (DB: SAMPLE_DB8) Enabled=False, Inbound AP=AP, Outbound AR=True
+  - [SAMPLE9] (DB: SAMPLE_DB9) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE10] (DB: SAMPLE_DB10) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE11] (DB: SAMPLE_DB11) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE12] (DB: SAMPLE_DB12) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE13] (DB: SAMPLE_DB13) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE14] (DB: SAMPLE_DB14) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE15] (DB: SAMPLE_DB15) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE16] (DB: SAMPLE_DB16) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE17] (DB: SAMPLE_DB17) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE18] (DB: SAMPLE_DB18) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE19] (DB: SAMPLE_DB19) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE20] (DB: SAMPLE_DB20) Enabled=False, Inbound AP=AP, Outbound AR=False
+[2026-12-01 13:50:27] [TxID: 233593] [WARNING] Skipping TronStride Doc '233593' (ID: 82744, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 13:50:27] [TxID: 1984] [SUCCESS] [RECONCILED] AP Document '1984' (DocEntry: 1, ID: 80748): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 13:50:29] [TxID: 233582] [SUCCESS] [RECONCILED] AP Document '233582' (DocEntry: 2, ID: 80747): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 13:50:29] [TxID: 1983] [SUCCESS] [RECONCILED] AP Document '1983' (DocEntry: 3, ID: 80746): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 13:50:30] [TxID: 233581] [SUCCESS] [RECONCILED] AP Document '233581' (DocEntry: 4, ID: 80745): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 13:50:30] [TxID: 233580] [SUCCESS] [RECONCILED] AP Document '233580' (DocEntry: 5, ID: 80744): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 13:50:30] [TxID: 233579] [SUCCESS] [RECONCILED] AP Document '233579' (DocEntry: 6, ID: 80742): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 13:50:31] [TxID: 1000692515_ARINV_2600542] [SUCCESS] [RECONCILED] AP Document '1000692515_ARINV_2600542' (DocEntry: 7, ID: 80735): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 13:50:31] [TxID: GENERAL] [SUCCESS] TronStride Document Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Created: 0, Reconciled: 7, Skipped: 1.
+[2026-12-01 13:52:30] [TxID: 233593] [INFO] [SAP_RECONCILED] AR Doc '233593' matched OINV DocEntry=206861: MATCHED
+[2026-12-01 13:52:31] [TxID: 233593] [SUCCESS] [RECONCILED] AR Document '233593' (DocEntry: 14, ID: 83401): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 13:52:31] [TxID: 1992] [INFO] [SAP_RECONCILED] AR Doc '1992' matched ORIN DocEntry=1876: MATCHED
+[2026-12-01 13:52:31] [TxID: 1992] [SUCCESS] [RECONCILED] AR Document '1992' (DocEntry: 8, ID: 82499): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 13:52:31] [TxID: 233591] [INFO] [SAP_RECONCILED] AR Doc '233591' matched OINV DocEntry=206856: MATCHED
+[2026-12-01 13:52:32] [TxID: 233591] [SUCCESS] [RECONCILED] AR Document '233591' (DocEntry: 9, ID: 82498): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 13:52:32] [TxID: 233590] [INFO] [SAP_RECONCILED] AR Doc '233590' matched OINV DocEntry=206854: MATCHED
+[2026-12-01 13:52:32] [TxID: 233590] [SUCCESS] [RECONCILED] AR Document '233590' (DocEntry: 10, ID: 82494): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 13:52:32] [TxID: 233589] [INFO] [SAP_RECONCILED] AR Doc '233589' matched OINV DocEntry=206851: MATCHED
+[2026-12-01 13:52:33] [TxID: 233589] [SUCCESS] [RECONCILED] AR Document '233589' (DocEntry: 11, ID: 82291): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 13:52:33] [TxID: 233587] [INFO] [SAP_RECONCILED] AR Doc '233587' matched OINV DocEntry=206845: MATCHED
+[2026-12-01 13:52:33] [TxID: 233587] [SUCCESS] [RECONCILED] AR Document '233587' (DocEntry: 12, ID: 82289): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 13:52:33] [TxID: 233577] [INFO] [SAP_RECONCILED] AR Doc '233577' matched OINV DocEntry=206823: MATCHED
+[2026-12-01 13:52:33] [TxID: 233577] [SUCCESS] [RECONCILED] AR Document '233577' (DocEntry: 13, ID: 81060): STATUS: VALIDATION_FAILED | Tax: NOT_INITIATED | SAP: MATCHED | ERR: []-[ibr-149-ae]-The buyer legal registration identifier (IBT-047) MUST be provid
+[2026-12-01 13:52:33] [TxID: GENERAL] [SUCCESS] TronStride AR Invoices Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Processed: 7, Skipped: 0.
+[2026-12-01 13:57:29] [TxID: 233593] [WARNING] Skipping TronStride Doc '233593' (ID: 82744, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 13:57:29] [TxID: 1984] [SUCCESS] [RECONCILED] AP Document '1984' (DocEntry: 1, ID: 80748): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 13:57:29] [TxID: 233582] [SUCCESS] [RECONCILED] AP Document '233582' (DocEntry: 2, ID: 80747): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 13:57:29] [TxID: 1983] [SUCCESS] [RECONCILED] AP Document '1983' (DocEntry: 3, ID: 80746): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 13:57:30] [TxID: 233581] [SUCCESS] [RECONCILED] AP Document '233581' (DocEntry: 4, ID: 80745): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 13:57:31] [TxID: 233580] [SUCCESS] [RECONCILED] AP Document '233580' (DocEntry: 5, ID: 80744): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 13:57:31] [TxID: 233579] [SUCCESS] [RECONCILED] AP Document '233579' (DocEntry: 6, ID: 80742): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 13:57:31] [TxID: 1000692515_ARINV_2600542] [SUCCESS] [RECONCILED] AP Document '1000692515_ARINV_2600542' (DocEntry: 7, ID: 80735): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 13:57:31] [TxID: GENERAL] [SUCCESS] TronStride Document Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Created: 0, Reconciled: 7, Skipped: 1.
+[2026-12-01 14:02:23] [TxID: 233593] [INFO] [SAP_RECONCILED] AR Doc '233593' matched OINV DocEntry=206861: MATCHED
+[2026-12-01 14:02:23] [TxID: 233593] [SUCCESS] [RECONCILED] AR Document '233593' (DocEntry: 14, ID: 83401): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 14:02:23] [TxID: 1992] [INFO] [SAP_RECONCILED] AR Doc '1992' matched ORIN DocEntry=1876: MATCHED
+[2026-12-01 14:02:23] [TxID: 1992] [SUCCESS] [RECONCILED] AR Document '1992' (DocEntry: 8, ID: 82499): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 14:02:23] [TxID: 233591] [INFO] [SAP_RECONCILED] AR Doc '233591' matched OINV DocEntry=206856: MATCHED
+[2026-12-01 14:02:23] [TxID: 233591] [SUCCESS] [RECONCILED] AR Document '233591' (DocEntry: 9, ID: 82498): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 14:02:23] [TxID: 233590] [INFO] [SAP_RECONCILED] AR Doc '233590' matched OINV DocEntry=206854: MATCHED
+[2026-12-01 14:02:23] [TxID: 233590] [SUCCESS] [RECONCILED] AR Document '233590' (DocEntry: 10, ID: 82494): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 14:02:23] [TxID: 233589] [INFO] [SAP_RECONCILED] AR Doc '233589' matched OINV DocEntry=206851: MATCHED
+[2026-12-01 14:02:24] [TxID: 233589] [SUCCESS] [RECONCILED] AR Document '233589' (DocEntry: 11, ID: 82291): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 14:02:24] [TxID: 233587] [INFO] [SAP_RECONCILED] AR Doc '233587' matched OINV DocEntry=206845: MATCHED
+[2026-12-01 14:02:24] [TxID: 233587] [SUCCESS] [RECONCILED] AR Document '233587' (DocEntry: 12, ID: 82289): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 14:02:24] [TxID: 233577] [INFO] [SAP_RECONCILED] AR Doc '233577' matched OINV DocEntry=206823: MATCHED
+[2026-12-01 14:02:24] [TxID: 233577] [SUCCESS] [RECONCILED] AR Document '233577' (DocEntry: 13, ID: 81060): STATUS: VALIDATION_FAILED | Tax: NOT_INITIATED | SAP: MATCHED | ERR: []-[ibr-149-ae]-The buyer legal registration identifier (IBT-047) MUST be provid
+[2026-12-01 14:02:24] [TxID: GENERAL] [SUCCESS] TronStride AR Invoices Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Processed: 7, Skipped: 0.
+[2026-12-01 15:01:30] [TENANT_ROSTER] Configured Tenants (20):
+  - [SAMPLE1] (DB: Z_TESTEINVOICE) Enabled=True, Inbound AP=AP, Outbound AR=True
+  - [SAMPLE2] (DB: SAMPLE_DB2) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE3] (DB: SAMPLE_DB3) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE4] (DB: SAMPLE_DB4) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE5] (DB: SAMPLE_DB5) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE6] (DB: SAMPLE_DB6) Enabled=False, Inbound AP=AP, Outbound AR=True
+  - [SAMPLE7] (DB: SAMPLE_DB7) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE8] (DB: SAMPLE_DB8) Enabled=False, Inbound AP=AP, Outbound AR=True
+  - [SAMPLE9] (DB: SAMPLE_DB9) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE10] (DB: SAMPLE_DB10) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE11] (DB: SAMPLE_DB11) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE12] (DB: SAMPLE_DB12) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE13] (DB: SAMPLE_DB13) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE14] (DB: SAMPLE_DB14) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE15] (DB: SAMPLE_DB15) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE16] (DB: SAMPLE_DB16) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE17] (DB: SAMPLE_DB17) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE18] (DB: SAMPLE_DB18) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE19] (DB: SAMPLE_DB19) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE20] (DB: SAMPLE_DB20) Enabled=False, Inbound AP=AP, Outbound AR=False
+[2026-12-01 15:01:32] [TxID: 233594] [INFO] [SAP_RECONCILED] AR Doc '233594' matched OINV DocEntry=206862: MATCHED
+[2026-12-01 15:01:38] [TxID: 233594] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 15 (DocType: 380)
+[2026-12-01 15:01:38] [TxID: 1000692515_ARINV_2600547] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 16 (DocType: 380)
+[2026-12-01 15:01:39] [TxID: 233594] [SUCCESS] [SUCCESS] Created AR Invoice '233594' (ID: 83531, Status: ACKNOWLEDGED, MATCHED) in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 15:01:39] [TxID: 233593] [INFO] [SAP_RECONCILED] AR Doc '233593' matched OINV DocEntry=206861: MATCHED
+[2026-12-01 15:01:39] [TxID: 233593] [WARNING] Skipping TronStride Doc '233593' (ID: 82744, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 15:01:39] [TxID: 1984] [SUCCESS] [RECONCILED] AP Document '1984' (DocEntry: 1, ID: 80748): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:01:39] [TxID: 233582] [SUCCESS] [RECONCILED] AP Document '233582' (DocEntry: 2, ID: 80747): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:01:39] [TxID: 1983] [SUCCESS] [RECONCILED] AP Document '1983' (DocEntry: 3, ID: 80746): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:01:39] [TxID: 233581] [SUCCESS] [RECONCILED] AP Document '233581' (DocEntry: 4, ID: 80745): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:01:40] [TxID: 233580] [SUCCESS] [RECONCILED] AP Document '233580' (DocEntry: 5, ID: 80744): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:01:40] [TxID: 233579] [SUCCESS] [RECONCILED] AP Document '233579' (DocEntry: 6, ID: 80742): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:01:40] [TxID: 1000692515_ARINV_2600542] [SUCCESS] [RECONCILED] AP Document '1000692515_ARINV_2600542' (DocEntry: 7, ID: 80735): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:01:40] [TxID: GENERAL] [SUCCESS] TronStride Document Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Created: 1, Reconciled: 7, Skipped: 1.
+[2026-12-01 15:01:47] [TxID: 233593] [INFO] [TRONSTRIDE] UDO patched successfully (DocEntry: 14).
+[2026-12-01 15:01:47] [TxID: 233593] [SUCCESS] [RECONCILED] AR Document '233593' (DocEntry: 14, ID: 83401): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:01:47] [TxID: 1992] [INFO] [SAP_RECONCILED] AR Doc '1992' matched ORIN DocEntry=1876: MATCHED
+[2026-12-01 15:01:50] [TxID: 1992] [INFO] [TRONSTRIDE] UDO patched successfully (DocEntry: 8).
+[2026-12-01 15:01:50] [TxID: 1992] [SUCCESS] [RECONCILED] AR Document '1992' (DocEntry: 8, ID: 82499): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:01:50] [TxID: 233591] [INFO] [SAP_RECONCILED] AR Doc '233591' matched OINV DocEntry=206856: MATCHED
+[2026-12-01 15:01:52] [TxID: 233591] [INFO] [TRONSTRIDE] UDO patched successfully (DocEntry: 9).
+[2026-12-01 15:01:52] [TxID: 233591] [SUCCESS] [RECONCILED] AR Document '233591' (DocEntry: 9, ID: 82498): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:01:53] [TxID: 233590] [INFO] [SAP_RECONCILED] AR Doc '233590' matched OINV DocEntry=206854: MATCHED
+[2026-12-01 15:01:55] [TxID: 233590] [INFO] [TRONSTRIDE] UDO patched successfully (DocEntry: 10).
+[2026-12-01 15:01:55] [TxID: 233590] [SUCCESS] [RECONCILED] AR Document '233590' (DocEntry: 10, ID: 82494): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:01:55] [TxID: 233589] [INFO] [SAP_RECONCILED] AR Doc '233589' matched OINV DocEntry=206851: MATCHED
+[2026-12-01 15:01:59] [TxID: 233589] [INFO] [TRONSTRIDE] UDO patched successfully (DocEntry: 11).
+[2026-12-01 15:01:59] [TxID: 233589] [SUCCESS] [RECONCILED] AR Document '233589' (DocEntry: 11, ID: 82291): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:01:59] [TxID: 233587] [INFO] [SAP_RECONCILED] AR Doc '233587' matched OINV DocEntry=206845: MATCHED
+[2026-12-01 15:02:02] [TxID: 233587] [INFO] [TRONSTRIDE] UDO patched successfully (DocEntry: 12).
+[2026-12-01 15:02:02] [TxID: 233587] [SUCCESS] [RECONCILED] AR Document '233587' (DocEntry: 12, ID: 82289): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:02:02] [TxID: 233577] [INFO] [SAP_RECONCILED] AR Doc '233577' matched OINV DocEntry=206823: MATCHED
+[2026-12-01 15:02:04] [TxID: 233577] [INFO] [TRONSTRIDE] UDO patched successfully (DocEntry: 13).
+[2026-12-01 15:02:04] [TxID: 233577] [SUCCESS] [RECONCILED] AR Document '233577' (DocEntry: 13, ID: 81060): STATUS: VALIDATION_FAILED | Tax: NOT_INITIATED | SAP: MATCHED | ERR: []-[ibr-149-ae]-The buyer legal registration identifier (IBT-047) MUST be provid
+[2026-12-01 15:02:04] [TxID: GENERAL] [SUCCESS] TronStride AR Invoices Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Processed: 8, Skipped: 0.
+[2026-12-01 15:02:19] [TxID: 233594] [INFO] [SAP_RECONCILED] AR Doc '233594' matched OINV DocEntry=206862: MATCHED
+[2026-12-01 15:02:19] [TxID: 233594] [SUCCESS] [RECONCILED] AR Document '233594' (DocEntry: 15, ID: 83531): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:02:19] [TxID: 233593] [INFO] [SAP_RECONCILED] AR Doc '233593' matched OINV DocEntry=206861: MATCHED
+[2026-12-01 15:02:19] [TxID: 233593] [SUCCESS] [RECONCILED] AR Document '233593' (DocEntry: 14, ID: 83401): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:02:19] [TxID: 1992] [INFO] [SAP_RECONCILED] AR Doc '1992' matched ORIN DocEntry=1876: MATCHED
+[2026-12-01 15:02:19] [TxID: 1992] [SUCCESS] [RECONCILED] AR Document '1992' (DocEntry: 8, ID: 82499): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:02:20] [TxID: 233591] [INFO] [SAP_RECONCILED] AR Doc '233591' matched OINV DocEntry=206856: MATCHED
+[2026-12-01 15:02:20] [TxID: 233591] [SUCCESS] [RECONCILED] AR Document '233591' (DocEntry: 9, ID: 82498): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:02:20] [TxID: 233590] [INFO] [SAP_RECONCILED] AR Doc '233590' matched OINV DocEntry=206854: MATCHED
+[2026-12-01 15:02:20] [TxID: 233590] [SUCCESS] [RECONCILED] AR Document '233590' (DocEntry: 10, ID: 82494): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:02:20] [TxID: 233589] [INFO] [SAP_RECONCILED] AR Doc '233589' matched OINV DocEntry=206851: MATCHED
+[2026-12-01 15:02:20] [TxID: 233589] [SUCCESS] [RECONCILED] AR Document '233589' (DocEntry: 11, ID: 82291): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:02:20] [TxID: 233587] [INFO] [SAP_RECONCILED] AR Doc '233587' matched OINV DocEntry=206845: MATCHED
+[2026-12-01 15:02:20] [TxID: 233587] [SUCCESS] [RECONCILED] AR Document '233587' (DocEntry: 12, ID: 82289): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:02:20] [TxID: 233577] [INFO] [SAP_RECONCILED] AR Doc '233577' matched OINV DocEntry=206823: MATCHED
+[2026-12-01 15:02:20] [TxID: 233577] [SUCCESS] [RECONCILED] AR Document '233577' (DocEntry: 13, ID: 81060): STATUS: VALIDATION_FAILED | Tax: NOT_INITIATED | SAP: MATCHED | ERR: []-[ibr-149-ae]-The buyer legal registration identifier (IBT-047) MUST be provid
+[2026-12-01 15:02:20] [TxID: GENERAL] [SUCCESS] TronStride AR Invoices Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Processed: 8, Skipped: 0.
+[2026-12-01 15:07:30] [TxID: 1000692515_ARINV_2600547] [SUCCESS] [RECONCILED] AP Document '1000692515_ARINV_2600547' (DocEntry: 16, ID: 83612): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:07:30] [TxID: 233593] [WARNING] Skipping TronStride Doc '233593' (ID: 82744, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 15:07:30] [TxID: 1984] [SUCCESS] [RECONCILED] AP Document '1984' (DocEntry: 1, ID: 80748): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:07:31] [TxID: 233582] [SUCCESS] [RECONCILED] AP Document '233582' (DocEntry: 2, ID: 80747): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:07:31] [TxID: 1983] [SUCCESS] [RECONCILED] AP Document '1983' (DocEntry: 3, ID: 80746): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:07:31] [TxID: 233581] [SUCCESS] [RECONCILED] AP Document '233581' (DocEntry: 4, ID: 80745): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:07:31] [TxID: 233580] [SUCCESS] [RECONCILED] AP Document '233580' (DocEntry: 5, ID: 80744): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:07:31] [TxID: 233579] [SUCCESS] [RECONCILED] AP Document '233579' (DocEntry: 6, ID: 80742): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:07:32] [TxID: 1000692515_ARINV_2600542] [SUCCESS] [RECONCILED] AP Document '1000692515_ARINV_2600542' (DocEntry: 7, ID: 80735): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:07:32] [TxID: GENERAL] [SUCCESS] TronStride Document Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Created: 0, Reconciled: 8, Skipped: 1.
+[2026-12-01 15:12:25] [TxID: 233594] [INFO] [SAP_RECONCILED] AR Doc '233594' matched OINV DocEntry=206862: MATCHED
+[2026-12-01 15:12:25] [TxID: 233594] [SUCCESS] [RECONCILED] AR Document '233594' (DocEntry: 15, ID: 83531): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:12:25] [TxID: 233593] [INFO] [SAP_RECONCILED] AR Doc '233593' matched OINV DocEntry=206861: MATCHED
+[2026-12-01 15:12:25] [TxID: 233593] [SUCCESS] [RECONCILED] AR Document '233593' (DocEntry: 14, ID: 83401): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:12:25] [TxID: 1992] [INFO] [SAP_RECONCILED] AR Doc '1992' matched ORIN DocEntry=1876: MATCHED
+[2026-12-01 15:12:25] [TxID: 1992] [SUCCESS] [RECONCILED] AR Document '1992' (DocEntry: 8, ID: 82499): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:12:25] [TxID: 233591] [INFO] [SAP_RECONCILED] AR Doc '233591' matched OINV DocEntry=206856: MATCHED
+[2026-12-01 15:12:25] [TxID: 233591] [SUCCESS] [RECONCILED] AR Document '233591' (DocEntry: 9, ID: 82498): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:12:26] [TxID: 233590] [INFO] [SAP_RECONCILED] AR Doc '233590' matched OINV DocEntry=206854: MATCHED
+[2026-12-01 15:12:26] [TxID: 233590] [SUCCESS] [RECONCILED] AR Document '233590' (DocEntry: 10, ID: 82494): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:12:26] [TxID: 233589] [INFO] [SAP_RECONCILED] AR Doc '233589' matched OINV DocEntry=206851: MATCHED
+[2026-12-01 15:12:26] [TxID: 233589] [SUCCESS] [RECONCILED] AR Document '233589' (DocEntry: 11, ID: 82291): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:12:26] [TxID: 233587] [INFO] [SAP_RECONCILED] AR Doc '233587' matched OINV DocEntry=206845: MATCHED
+[2026-12-01 15:12:26] [TxID: 233587] [SUCCESS] [RECONCILED] AR Document '233587' (DocEntry: 12, ID: 82289): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:12:26] [TxID: 233577] [INFO] [SAP_RECONCILED] AR Doc '233577' matched OINV DocEntry=206823: MATCHED
+[2026-12-01 15:12:26] [TxID: 233577] [SUCCESS] [RECONCILED] AR Document '233577' (DocEntry: 13, ID: 81060): STATUS: VALIDATION_FAILED | Tax: NOT_INITIATED | SAP: MATCHED | ERR: []-[ibr-149-ae]-The buyer legal registration identifier (IBT-047) MUST be provid
+[2026-12-01 15:12:26] [TxID: GENERAL] [SUCCESS] TronStride AR Invoices Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Processed: 8, Skipped: 0.
+[2026-12-01 15:17:19] [TxID: 1000692515_ARINV_2600547] [SUCCESS] [RECONCILED] AP Document '1000692515_ARINV_2600547' (DocEntry: 16, ID: 83612): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:17:19] [TxID: 233593] [WARNING] Skipping TronStride Doc '233593' (ID: 82744, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 15:17:20] [TxID: 1984] [SUCCESS] [RECONCILED] AP Document '1984' (DocEntry: 1, ID: 80748): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:17:20] [TxID: 233582] [SUCCESS] [RECONCILED] AP Document '233582' (DocEntry: 2, ID: 80747): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:17:20] [TxID: 1983] [SUCCESS] [RECONCILED] AP Document '1983' (DocEntry: 3, ID: 80746): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:17:20] [TxID: 233581] [SUCCESS] [RECONCILED] AP Document '233581' (DocEntry: 4, ID: 80745): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:17:20] [TxID: 233580] [SUCCESS] [RECONCILED] AP Document '233580' (DocEntry: 5, ID: 80744): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:17:20] [TxID: 233579] [SUCCESS] [RECONCILED] AP Document '233579' (DocEntry: 6, ID: 80742): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:17:21] [TxID: 1000692515_ARINV_2600542] [SUCCESS] [RECONCILED] AP Document '1000692515_ARINV_2600542' (DocEntry: 7, ID: 80735): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:17:21] [TxID: GENERAL] [SUCCESS] TronStride Document Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Created: 0, Reconciled: 8, Skipped: 1.
+[2026-12-01 15:22:30] [TxID: 233594] [INFO] [SAP_RECONCILED] AR Doc '233594' matched OINV DocEntry=206862: MATCHED
+[2026-12-01 15:22:30] [TxID: 233594] [SUCCESS] [RECONCILED] AR Document '233594' (DocEntry: 15, ID: 83531): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:22:30] [TxID: 233593] [INFO] [SAP_RECONCILED] AR Doc '233593' matched OINV DocEntry=206861: MATCHED
+[2026-12-01 15:22:30] [TxID: 233593] [SUCCESS] [RECONCILED] AR Document '233593' (DocEntry: 14, ID: 83401): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:22:30] [TxID: 1992] [INFO] [SAP_RECONCILED] AR Doc '1992' matched ORIN DocEntry=1876: MATCHED
+[2026-12-01 15:22:30] [TxID: 1992] [SUCCESS] [RECONCILED] AR Document '1992' (DocEntry: 8, ID: 82499): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:22:31] [TxID: 233591] [INFO] [SAP_RECONCILED] AR Doc '233591' matched OINV DocEntry=206856: MATCHED
+[2026-12-01 15:22:31] [TxID: 233591] [SUCCESS] [RECONCILED] AR Document '233591' (DocEntry: 9, ID: 82498): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:22:31] [TxID: 233590] [INFO] [SAP_RECONCILED] AR Doc '233590' matched OINV DocEntry=206854: MATCHED
+[2026-12-01 15:22:31] [TxID: 233590] [SUCCESS] [RECONCILED] AR Document '233590' (DocEntry: 10, ID: 82494): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:22:31] [TxID: 233589] [INFO] [SAP_RECONCILED] AR Doc '233589' matched OINV DocEntry=206851: MATCHED
+[2026-12-01 15:22:31] [TxID: 233589] [SUCCESS] [RECONCILED] AR Document '233589' (DocEntry: 11, ID: 82291): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:22:31] [TxID: 233587] [INFO] [SAP_RECONCILED] AR Doc '233587' matched OINV DocEntry=206845: MATCHED
+[2026-12-01 15:22:31] [TxID: 233587] [SUCCESS] [RECONCILED] AR Document '233587' (DocEntry: 12, ID: 82289): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:22:31] [TxID: 233577] [INFO] [SAP_RECONCILED] AR Doc '233577' matched OINV DocEntry=206823: MATCHED
+[2026-12-01 15:22:32] [TxID: 233577] [SUCCESS] [RECONCILED] AR Document '233577' (DocEntry: 13, ID: 81060): STATUS: VALIDATION_FAILED | Tax: NOT_INITIATED | SAP: MATCHED | ERR: []-[ibr-149-ae]-The buyer legal registration identifier (IBT-047) MUST be provid
+[2026-12-01 15:22:32] [TxID: GENERAL] [SUCCESS] TronStride AR Invoices Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Processed: 8, Skipped: 0.
+[2026-12-01 15:27:25] [TxID: 1000692515_ARINV_2600547] [SUCCESS] [RECONCILED] AP Document '1000692515_ARINV_2600547' (DocEntry: 16, ID: 83612): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:27:25] [TxID: 233593] [WARNING] Skipping TronStride Doc '233593' (ID: 82744, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 15:27:25] [TxID: 1984] [SUCCESS] [RECONCILED] AP Document '1984' (DocEntry: 1, ID: 80748): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:27:25] [TxID: 233582] [SUCCESS] [RECONCILED] AP Document '233582' (DocEntry: 2, ID: 80747): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:27:26] [TxID: 1983] [SUCCESS] [RECONCILED] AP Document '1983' (DocEntry: 3, ID: 80746): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:27:26] [TxID: 233581] [SUCCESS] [RECONCILED] AP Document '233581' (DocEntry: 4, ID: 80745): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:27:26] [TxID: 233580] [SUCCESS] [RECONCILED] AP Document '233580' (DocEntry: 5, ID: 80744): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:27:26] [TxID: 233579] [SUCCESS] [RECONCILED] AP Document '233579' (DocEntry: 6, ID: 80742): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:27:27] [TxID: 1000692515_ARINV_2600542] [SUCCESS] [RECONCILED] AP Document '1000692515_ARINV_2600542' (DocEntry: 7, ID: 80735): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:27:27] [TxID: GENERAL] [SUCCESS] TronStride Document Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Created: 0, Reconciled: 8, Skipped: 1.
+[2026-12-01 15:32:19] [TxID: 233594] [INFO] [SAP_RECONCILED] AR Doc '233594' matched OINV DocEntry=206862: MATCHED
+[2026-12-01 15:32:20] [TxID: 233594] [SUCCESS] [RECONCILED] AR Document '233594' (DocEntry: 15, ID: 83531): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:32:20] [TxID: 233593] [INFO] [SAP_RECONCILED] AR Doc '233593' matched OINV DocEntry=206861: MATCHED
+[2026-12-01 15:32:20] [TxID: 233593] [SUCCESS] [RECONCILED] AR Document '233593' (DocEntry: 14, ID: 83401): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:32:20] [TxID: 1992] [INFO] [SAP_RECONCILED] AR Doc '1992' matched ORIN DocEntry=1876: MATCHED
+[2026-12-01 15:32:20] [TxID: 1992] [SUCCESS] [RECONCILED] AR Document '1992' (DocEntry: 8, ID: 82499): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:32:20] [TxID: 233591] [INFO] [SAP_RECONCILED] AR Doc '233591' matched OINV DocEntry=206856: MATCHED
+[2026-12-01 15:32:20] [TxID: 233591] [SUCCESS] [RECONCILED] AR Document '233591' (DocEntry: 9, ID: 82498): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:32:20] [TxID: 233590] [INFO] [SAP_RECONCILED] AR Doc '233590' matched OINV DocEntry=206854: MATCHED
+[2026-12-01 15:32:20] [TxID: 233590] [SUCCESS] [RECONCILED] AR Document '233590' (DocEntry: 10, ID: 82494): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:32:20] [TxID: 233589] [INFO] [SAP_RECONCILED] AR Doc '233589' matched OINV DocEntry=206851: MATCHED
+[2026-12-01 15:32:21] [TxID: 233589] [SUCCESS] [RECONCILED] AR Document '233589' (DocEntry: 11, ID: 82291): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:32:21] [TxID: 233587] [INFO] [SAP_RECONCILED] AR Doc '233587' matched OINV DocEntry=206845: MATCHED
+[2026-12-01 15:32:21] [TxID: 233587] [SUCCESS] [RECONCILED] AR Document '233587' (DocEntry: 12, ID: 82289): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:32:21] [TxID: 233577] [INFO] [SAP_RECONCILED] AR Doc '233577' matched OINV DocEntry=206823: MATCHED
+[2026-12-01 15:32:21] [TxID: 233577] [SUCCESS] [RECONCILED] AR Document '233577' (DocEntry: 13, ID: 81060): STATUS: VALIDATION_FAILED | Tax: NOT_INITIATED | SAP: MATCHED | ERR: []-[ibr-149-ae]-The buyer legal registration identifier (IBT-047) MUST be provid
+[2026-12-01 15:32:21] [TxID: GENERAL] [SUCCESS] TronStride AR Invoices Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Processed: 8, Skipped: 0.
+[2026-12-01 15:37:32] [TxID: 1000692515_ARINV_2600547] [SUCCESS] [RECONCILED] AP Document '1000692515_ARINV_2600547' (DocEntry: 16, ID: 83612): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:37:33] [TxID: 233593] [WARNING] Skipping TronStride Doc '233593' (ID: 82744, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 15:37:33] [TxID: 1984] [SUCCESS] [RECONCILED] AP Document '1984' (DocEntry: 1, ID: 80748): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:37:33] [TxID: 233582] [SUCCESS] [RECONCILED] AP Document '233582' (DocEntry: 2, ID: 80747): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:37:33] [TxID: 1983] [SUCCESS] [RECONCILED] AP Document '1983' (DocEntry: 3, ID: 80746): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:37:33] [TxID: 233581] [SUCCESS] [RECONCILED] AP Document '233581' (DocEntry: 4, ID: 80745): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:37:34] [TxID: 233580] [SUCCESS] [RECONCILED] AP Document '233580' (DocEntry: 5, ID: 80744): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:37:34] [TxID: 233579] [SUCCESS] [RECONCILED] AP Document '233579' (DocEntry: 6, ID: 80742): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:37:34] [TxID: 1000692515_ARINV_2600542] [SUCCESS] [RECONCILED] AP Document '1000692515_ARINV_2600542' (DocEntry: 7, ID: 80735): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:37:34] [TxID: GENERAL] [SUCCESS] TronStride Document Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Created: 0, Reconciled: 8, Skipped: 1.
+[2026-12-01 15:42:23] [TxID: 233594] [INFO] [SAP_RECONCILED] AR Doc '233594' matched OINV DocEntry=206862: MATCHED
+[2026-12-01 15:42:24] [TxID: 233594] [SUCCESS] [RECONCILED] AR Document '233594' (DocEntry: 15, ID: 83531): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:42:24] [TxID: 233593] [INFO] [SAP_RECONCILED] AR Doc '233593' matched OINV DocEntry=206861: MATCHED
+[2026-12-01 15:42:24] [TxID: 233593] [SUCCESS] [RECONCILED] AR Document '233593' (DocEntry: 14, ID: 83401): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:42:24] [TxID: 1992] [INFO] [SAP_RECONCILED] AR Doc '1992' matched ORIN DocEntry=1876: MATCHED
+[2026-12-01 15:42:24] [TxID: 1992] [SUCCESS] [RECONCILED] AR Document '1992' (DocEntry: 8, ID: 82499): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:42:24] [TxID: 233591] [INFO] [SAP_RECONCILED] AR Doc '233591' matched OINV DocEntry=206856: MATCHED
+[2026-12-01 15:42:24] [TxID: 233591] [SUCCESS] [RECONCILED] AR Document '233591' (DocEntry: 9, ID: 82498): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:42:24] [TxID: 233590] [INFO] [SAP_RECONCILED] AR Doc '233590' matched OINV DocEntry=206854: MATCHED
+[2026-12-01 15:42:24] [TxID: 233590] [SUCCESS] [RECONCILED] AR Document '233590' (DocEntry: 10, ID: 82494): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:42:24] [TxID: 233589] [INFO] [SAP_RECONCILED] AR Doc '233589' matched OINV DocEntry=206851: MATCHED
+[2026-12-01 15:42:25] [TxID: 233589] [SUCCESS] [RECONCILED] AR Document '233589' (DocEntry: 11, ID: 82291): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:42:25] [TxID: 233587] [INFO] [SAP_RECONCILED] AR Doc '233587' matched OINV DocEntry=206845: MATCHED
+[2026-12-01 15:42:25] [TxID: 233587] [SUCCESS] [RECONCILED] AR Document '233587' (DocEntry: 12, ID: 82289): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:42:25] [TxID: 233577] [INFO] [SAP_RECONCILED] AR Doc '233577' matched OINV DocEntry=206823: MATCHED
+[2026-12-01 15:42:25] [TxID: 233577] [SUCCESS] [RECONCILED] AR Document '233577' (DocEntry: 13, ID: 81060): STATUS: VALIDATION_FAILED | Tax: NOT_INITIATED | SAP: MATCHED | ERR: []-[ibr-149-ae]-The buyer legal registration identifier (IBT-047) MUST be provid
+[2026-12-01 15:42:25] [TxID: GENERAL] [SUCCESS] TronStride AR Invoices Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Processed: 8, Skipped: 0.
+[2026-12-01 15:47:19] [TxID: 1000692515_ARINV_2600547] [SUCCESS] [RECONCILED] AP Document '1000692515_ARINV_2600547' (DocEntry: 16, ID: 83612): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:47:19] [TxID: 233593] [WARNING] Skipping TronStride Doc '233593' (ID: 82744, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 15:47:19] [TxID: 1984] [SUCCESS] [RECONCILED] AP Document '1984' (DocEntry: 1, ID: 80748): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:47:19] [TxID: 233582] [SUCCESS] [RECONCILED] AP Document '233582' (DocEntry: 2, ID: 80747): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:47:19] [TxID: 1983] [SUCCESS] [RECONCILED] AP Document '1983' (DocEntry: 3, ID: 80746): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:47:20] [TxID: 233581] [SUCCESS] [RECONCILED] AP Document '233581' (DocEntry: 4, ID: 80745): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:47:20] [TxID: 233580] [SUCCESS] [RECONCILED] AP Document '233580' (DocEntry: 5, ID: 80744): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:47:20] [TxID: 233579] [SUCCESS] [RECONCILED] AP Document '233579' (DocEntry: 6, ID: 80742): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:47:20] [TxID: 1000692515_ARINV_2600542] [SUCCESS] [RECONCILED] AP Document '1000692515_ARINV_2600542' (DocEntry: 7, ID: 80735): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:47:20] [TxID: GENERAL] [SUCCESS] TronStride Document Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Created: 0, Reconciled: 8, Skipped: 1.
+[2026-12-01 15:52:30] [TxID: 233594] [INFO] [SAP_RECONCILED] AR Doc '233594' matched OINV DocEntry=206862: MATCHED
+[2026-12-01 15:52:30] [TxID: 233594] [SUCCESS] [RECONCILED] AR Document '233594' (DocEntry: 15, ID: 83531): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:52:30] [TxID: 233593] [INFO] [SAP_RECONCILED] AR Doc '233593' matched OINV DocEntry=206861: MATCHED
+[2026-12-01 15:52:30] [TxID: 233593] [SUCCESS] [RECONCILED] AR Document '233593' (DocEntry: 14, ID: 83401): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:52:30] [TxID: 1992] [INFO] [SAP_RECONCILED] AR Doc '1992' matched ORIN DocEntry=1876: MATCHED
+[2026-12-01 15:52:30] [TxID: 1992] [SUCCESS] [RECONCILED] AR Document '1992' (DocEntry: 8, ID: 82499): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:52:30] [TxID: 233591] [INFO] [SAP_RECONCILED] AR Doc '233591' matched OINV DocEntry=206856: MATCHED
+[2026-12-01 15:52:30] [TxID: 233591] [SUCCESS] [RECONCILED] AR Document '233591' (DocEntry: 9, ID: 82498): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:52:30] [TxID: 233590] [INFO] [SAP_RECONCILED] AR Doc '233590' matched OINV DocEntry=206854: MATCHED
+[2026-12-01 15:52:30] [TxID: 233590] [SUCCESS] [RECONCILED] AR Document '233590' (DocEntry: 10, ID: 82494): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:52:31] [TxID: 233589] [INFO] [SAP_RECONCILED] AR Doc '233589' matched OINV DocEntry=206851: MATCHED
+[2026-12-01 15:52:31] [TxID: 233589] [SUCCESS] [RECONCILED] AR Document '233589' (DocEntry: 11, ID: 82291): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:52:31] [TxID: 233587] [INFO] [SAP_RECONCILED] AR Doc '233587' matched OINV DocEntry=206845: MATCHED
+[2026-12-01 15:52:31] [TxID: 233587] [SUCCESS] [RECONCILED] AR Document '233587' (DocEntry: 12, ID: 82289): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 15:52:31] [TxID: 233577] [INFO] [SAP_RECONCILED] AR Doc '233577' matched OINV DocEntry=206823: MATCHED
+[2026-12-01 15:52:31] [TxID: 233577] [SUCCESS] [RECONCILED] AR Document '233577' (DocEntry: 13, ID: 81060): STATUS: VALIDATION_FAILED | Tax: NOT_INITIATED | SAP: MATCHED | ERR: []-[ibr-149-ae]-The buyer legal registration identifier (IBT-047) MUST be provid
+[2026-12-01 15:52:31] [TxID: GENERAL] [SUCCESS] TronStride AR Invoices Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Processed: 8, Skipped: 0.
+[2026-12-01 15:57:24] [TxID: 1000692515_ARINV_2600547] [SUCCESS] [RECONCILED] AP Document '1000692515_ARINV_2600547' (DocEntry: 16, ID: 83612): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:57:24] [TxID: 233593] [WARNING] Skipping TronStride Doc '233593' (ID: 82744, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 15:57:25] [TxID: 1984] [SUCCESS] [RECONCILED] AP Document '1984' (DocEntry: 1, ID: 80748): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:57:25] [TxID: 233582] [SUCCESS] [RECONCILED] AP Document '233582' (DocEntry: 2, ID: 80747): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:57:25] [TxID: 1983] [SUCCESS] [RECONCILED] AP Document '1983' (DocEntry: 3, ID: 80746): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:57:25] [TxID: 233581] [SUCCESS] [RECONCILED] AP Document '233581' (DocEntry: 4, ID: 80745): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:57:25] [TxID: 233580] [SUCCESS] [RECONCILED] AP Document '233580' (DocEntry: 5, ID: 80744): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:57:26] [TxID: 233579] [SUCCESS] [RECONCILED] AP Document '233579' (DocEntry: 6, ID: 80742): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:57:26] [TxID: 1000692515_ARINV_2600542] [SUCCESS] [RECONCILED] AP Document '1000692515_ARINV_2600542' (DocEntry: 7, ID: 80735): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 15:57:26] [TxID: GENERAL] [SUCCESS] TronStride Document Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Created: 0, Reconciled: 8, Skipped: 1.
+[2026-12-01 16:25:20] [TENANT_ROSTER] Configured Tenants (20):
+  - [SAMPLE1] (DB: Z_TESTEINVOICE) Enabled=True, Inbound AP=AP, Outbound AR=True
+  - [SAMPLE2] (DB: SAMPLE_DB2) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE3] (DB: SAMPLE_DB3) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE4] (DB: SAMPLE_DB4) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE5] (DB: SAMPLE_DB5) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE6] (DB: SAMPLE_DB6) Enabled=False, Inbound AP=AP, Outbound AR=True
+  - [SAMPLE7] (DB: SAMPLE_DB7) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE8] (DB: SAMPLE_DB8) Enabled=False, Inbound AP=AP, Outbound AR=True
+  - [SAMPLE9] (DB: SAMPLE_DB9) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE10] (DB: SAMPLE_DB10) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE11] (DB: SAMPLE_DB11) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE12] (DB: SAMPLE_DB12) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE13] (DB: SAMPLE_DB13) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE14] (DB: SAMPLE_DB14) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE15] (DB: SAMPLE_DB15) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE16] (DB: SAMPLE_DB16) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE17] (DB: SAMPLE_DB17) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE18] (DB: SAMPLE_DB18) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE19] (DB: SAMPLE_DB19) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE20] (DB: SAMPLE_DB20) Enabled=False, Inbound AP=AP, Outbound AR=False
+[2026-12-01 16:25:23] [TxID: 233595] [INFO] [SAP_RECONCILED] AR Doc '233595' matched OINV DocEntry=206863: MATCHED
+[2026-12-01 16:25:24] [TxID: 1000692515_ARINV_2600547] [SUCCESS] [RECONCILED] AP Document '1000692515_ARINV_2600547' (DocEntry: 16, ID: 83612): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 16:25:24] [TxID: 233593] [WARNING] Skipping TronStride Doc '233593' (ID: 82744, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 16:25:25] [TxID: 1984] [SUCCESS] [RECONCILED] AP Document '1984' (DocEntry: 1, ID: 80748): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 16:25:25] [TxID: 233582] [SUCCESS] [RECONCILED] AP Document '233582' (DocEntry: 2, ID: 80747): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 16:25:25] [TxID: 1983] [SUCCESS] [RECONCILED] AP Document '1983' (DocEntry: 3, ID: 80746): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 16:25:26] [TxID: 233581] [SUCCESS] [RECONCILED] AP Document '233581' (DocEntry: 4, ID: 80745): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 16:25:26] [TxID: 233580] [SUCCESS] [RECONCILED] AP Document '233580' (DocEntry: 5, ID: 80744): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 16:25:26] [TxID: 233579] [SUCCESS] [RECONCILED] AP Document '233579' (DocEntry: 6, ID: 80742): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 16:25:26] [TxID: 1000692515_ARINV_2600542] [SUCCESS] [RECONCILED] AP Document '1000692515_ARINV_2600542' (DocEntry: 7, ID: 80735): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 16:25:26] [TxID: GENERAL] [SUCCESS] TronStride Document Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Created: 0, Reconciled: 8, Skipped: 1.
+[2026-12-01 16:25:31] [TxID: 233595] [SUCCESS] [TRONSTRIDE] UDO created successfully. DocEntry/Code: 17 (DocType: 380)
+[2026-12-01 16:25:31] [TxID: 233595] [SUCCESS] [SUCCESS] Created AR Invoice '233595' (ID: 83848, Status: ACKNOWLEDGED, MATCHED) in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 16:25:31] [TxID: 233594] [INFO] [SAP_RECONCILED] AR Doc '233594' matched OINV DocEntry=206862: MATCHED
+[2026-12-01 16:25:31] [TxID: 233594] [SUCCESS] [RECONCILED] AR Document '233594' (DocEntry: 15, ID: 83531): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 16:25:31] [TxID: 233593] [INFO] [SAP_RECONCILED] AR Doc '233593' matched OINV DocEntry=206861: MATCHED
+[2026-12-01 16:25:31] [TxID: 233593] [SUCCESS] [RECONCILED] AR Document '233593' (DocEntry: 14, ID: 83401): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 16:25:31] [TxID: 1992] [INFO] [SAP_RECONCILED] AR Doc '1992' matched ORIN DocEntry=1876: MATCHED
+[2026-12-01 16:25:32] [TxID: 1992] [SUCCESS] [RECONCILED] AR Document '1992' (DocEntry: 8, ID: 82499): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 16:25:32] [TxID: 233591] [INFO] [SAP_RECONCILED] AR Doc '233591' matched OINV DocEntry=206856: MATCHED
+[2026-12-01 16:25:32] [TxID: 233591] [SUCCESS] [RECONCILED] AR Document '233591' (DocEntry: 9, ID: 82498): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 16:25:32] [TxID: 233590] [INFO] [SAP_RECONCILED] AR Doc '233590' matched OINV DocEntry=206854: MATCHED
+[2026-12-01 16:25:32] [TxID: 233590] [SUCCESS] [RECONCILED] AR Document '233590' (DocEntry: 10, ID: 82494): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 16:25:32] [TxID: 233589] [INFO] [SAP_RECONCILED] AR Doc '233589' matched OINV DocEntry=206851: MATCHED
+[2026-12-01 16:25:32] [TxID: 233589] [SUCCESS] [RECONCILED] AR Document '233589' (DocEntry: 11, ID: 82291): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 16:25:32] [TxID: 233587] [INFO] [SAP_RECONCILED] AR Doc '233587' matched OINV DocEntry=206845: MATCHED
+[2026-12-01 16:25:32] [TxID: 233587] [SUCCESS] [RECONCILED] AR Document '233587' (DocEntry: 12, ID: 82289): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 16:25:33] [TxID: 233577] [INFO] [SAP_RECONCILED] AR Doc '233577' matched OINV DocEntry=206823: MATCHED
+[2026-12-01 16:25:33] [TxID: 233577] [SUCCESS] [RECONCILED] AR Document '233577' (DocEntry: 13, ID: 81060): STATUS: VALIDATION_FAILED | Tax: NOT_INITIATED | SAP: MATCHED | ERR: []-[ibr-149-ae]-The buyer legal registration identifier (IBT-047) MUST be provid
+[2026-12-01 16:25:33] [TxID: GENERAL] [SUCCESS] TronStride AR Invoices Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Processed: 9, Skipped: 0.
+[2026-12-01 16:27:28] [TxID: 1000692515_ARINV_2600547] [SUCCESS] [RECONCILED] AP Document '1000692515_ARINV_2600547' (DocEntry: 16, ID: 83612): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 16:27:28] [TxID: 233593] [WARNING] Skipping TronStride Doc '233593' (ID: 82744, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 16:27:28] [TxID: 1984] [SUCCESS] [RECONCILED] AP Document '1984' (DocEntry: 1, ID: 80748): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 16:27:28] [TxID: 233582] [SUCCESS] [RECONCILED] AP Document '233582' (DocEntry: 2, ID: 80747): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 16:27:28] [TxID: 1983] [SUCCESS] [RECONCILED] AP Document '1983' (DocEntry: 3, ID: 80746): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 16:27:29] [TxID: 233581] [SUCCESS] [RECONCILED] AP Document '233581' (DocEntry: 4, ID: 80745): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 16:27:29] [TxID: 233580] [SUCCESS] [RECONCILED] AP Document '233580' (DocEntry: 5, ID: 80744): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 16:27:29] [TxID: 233579] [SUCCESS] [RECONCILED] AP Document '233579' (DocEntry: 6, ID: 80742): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 16:27:29] [TxID: 1000692515_ARINV_2600542] [SUCCESS] [RECONCILED] AP Document '1000692515_ARINV_2600542' (DocEntry: 7, ID: 80735): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 16:27:29] [TxID: GENERAL] [SUCCESS] TronStride Document Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Created: 0, Reconciled: 8, Skipped: 1.
+[2026-12-01 16:30:14] [TENANT_ROSTER] Configured Tenants (20):
+  - [SAMPLE1] (DB: Z_TESTEINVOICE) Enabled=True, Inbound AP=AP, Outbound AR=True
+  - [SAMPLE2] (DB: SAMPLE_DB2) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE3] (DB: SAMPLE_DB3) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE4] (DB: SAMPLE_DB4) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE5] (DB: SAMPLE_DB5) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE6] (DB: SAMPLE_DB6) Enabled=False, Inbound AP=AP, Outbound AR=True
+  - [SAMPLE7] (DB: SAMPLE_DB7) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE8] (DB: SAMPLE_DB8) Enabled=False, Inbound AP=AP, Outbound AR=True
+  - [SAMPLE9] (DB: SAMPLE_DB9) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE10] (DB: SAMPLE_DB10) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE11] (DB: SAMPLE_DB11) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE12] (DB: SAMPLE_DB12) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE13] (DB: SAMPLE_DB13) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE14] (DB: SAMPLE_DB14) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE15] (DB: SAMPLE_DB15) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE16] (DB: SAMPLE_DB16) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE17] (DB: SAMPLE_DB17) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE18] (DB: SAMPLE_DB18) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE19] (DB: SAMPLE_DB19) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE20] (DB: SAMPLE_DB20) Enabled=False, Inbound AP=AP, Outbound AR=False
+[2026-12-01 16:30:39] [TENANT_ROSTER] Configured Tenants (20):
+  - [SAMPLE1] (DB: Z_TESTEINVOICE) Enabled=True, Inbound AP=AP, Outbound AR=True
+  - [SAMPLE2] (DB: SAMPLE_DB2) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE3] (DB: SAMPLE_DB3) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE4] (DB: SAMPLE_DB4) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE5] (DB: SAMPLE_DB5) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE6] (DB: SAMPLE_DB6) Enabled=False, Inbound AP=AP, Outbound AR=True
+  - [SAMPLE7] (DB: SAMPLE_DB7) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE8] (DB: SAMPLE_DB8) Enabled=False, Inbound AP=AP, Outbound AR=True
+  - [SAMPLE9] (DB: SAMPLE_DB9) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE10] (DB: SAMPLE_DB10) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE11] (DB: SAMPLE_DB11) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE12] (DB: SAMPLE_DB12) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE13] (DB: SAMPLE_DB13) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE14] (DB: SAMPLE_DB14) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE15] (DB: SAMPLE_DB15) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE16] (DB: SAMPLE_DB16) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE17] (DB: SAMPLE_DB17) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE18] (DB: SAMPLE_DB18) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE19] (DB: SAMPLE_DB19) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE20] (DB: SAMPLE_DB20) Enabled=False, Inbound AP=AP, Outbound AR=False
+[2026-12-01 16:32:30] [TxID: 233595] [INFO] [SAP_RECONCILED] AR Doc '233595' matched OINV DocEntry=206863: MATCHED
+[2026-12-01 16:32:30] [TxID: 233595] [SUCCESS] [RECONCILED] AR Document '233595' (DocEntry: 17, ID: 83848): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 16:32:31] [TxID: 233594] [INFO] [SAP_RECONCILED] AR Doc '233594' matched OINV DocEntry=206862: MATCHED
+[2026-12-01 16:32:31] [TxID: 233594] [SUCCESS] [RECONCILED] AR Document '233594' (DocEntry: 15, ID: 83531): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 16:32:31] [TxID: 233593] [INFO] [SAP_RECONCILED] AR Doc '233593' matched OINV DocEntry=206861: MATCHED
+[2026-12-01 16:32:31] [TxID: 233593] [SUCCESS] [RECONCILED] AR Document '233593' (DocEntry: 14, ID: 83401): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 16:32:31] [TxID: 1992] [INFO] [SAP_RECONCILED] AR Doc '1992' matched ORIN DocEntry=1876: MATCHED
+[2026-12-01 16:32:31] [TxID: 1992] [SUCCESS] [RECONCILED] AR Document '1992' (DocEntry: 8, ID: 82499): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 16:32:31] [TxID: 233591] [INFO] [SAP_RECONCILED] AR Doc '233591' matched OINV DocEntry=206856: MATCHED
+[2026-12-01 16:32:31] [TxID: 233591] [SUCCESS] [RECONCILED] AR Document '233591' (DocEntry: 9, ID: 82498): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 16:32:31] [TxID: 233590] [INFO] [SAP_RECONCILED] AR Doc '233590' matched OINV DocEntry=206854: MATCHED
+[2026-12-01 16:32:31] [TxID: 233590] [SUCCESS] [RECONCILED] AR Document '233590' (DocEntry: 10, ID: 82494): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 16:32:32] [TxID: 233589] [INFO] [SAP_RECONCILED] AR Doc '233589' matched OINV DocEntry=206851: MATCHED
+[2026-12-01 16:32:32] [TxID: 233589] [SUCCESS] [RECONCILED] AR Document '233589' (DocEntry: 11, ID: 82291): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 16:32:32] [TxID: 233587] [INFO] [SAP_RECONCILED] AR Doc '233587' matched OINV DocEntry=206845: MATCHED
+[2026-12-01 16:32:32] [TxID: 233587] [SUCCESS] [RECONCILED] AR Document '233587' (DocEntry: 12, ID: 82289): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 16:32:32] [TxID: 233577] [INFO] [SAP_RECONCILED] AR Doc '233577' matched OINV DocEntry=206823: MATCHED
+[2026-12-01 16:32:32] [TxID: 233577] [SUCCESS] [RECONCILED] AR Document '233577' (DocEntry: 13, ID: 81060): STATUS: VALIDATION_FAILED | Tax: NOT_INITIATED | SAP: MATCHED | ERR: []-[ibr-149-ae]-The buyer legal registration identifier (IBT-047) MUST be provid
+[2026-12-01 16:32:32] [TxID: GENERAL] [SUCCESS] TronStride AR Invoices Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Processed: 9, Skipped: 0.
+[2026-12-01 16:34:17] [TENANT_ROSTER] Configured Tenants (20):
+  - [SAMPLE1] (DB: Z_TESTEINVOICE) Enabled=True, Inbound AP=AP, Outbound AR=True
+  - [SAMPLE2] (DB: SAMPLE_DB2) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE3] (DB: SAMPLE_DB3) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE4] (DB: SAMPLE_DB4) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE5] (DB: SAMPLE_DB5) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE6] (DB: SAMPLE_DB6) Enabled=False, Inbound AP=AP, Outbound AR=True
+  - [SAMPLE7] (DB: SAMPLE_DB7) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE8] (DB: SAMPLE_DB8) Enabled=False, Inbound AP=AP, Outbound AR=True
+  - [SAMPLE9] (DB: SAMPLE_DB9) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE10] (DB: SAMPLE_DB10) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE11] (DB: SAMPLE_DB11) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE12] (DB: SAMPLE_DB12) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE13] (DB: SAMPLE_DB13) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE14] (DB: SAMPLE_DB14) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE15] (DB: SAMPLE_DB15) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE16] (DB: SAMPLE_DB16) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE17] (DB: SAMPLE_DB17) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE18] (DB: SAMPLE_DB18) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE19] (DB: SAMPLE_DB19) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE20] (DB: SAMPLE_DB20) Enabled=False, Inbound AP=AP, Outbound AR=False
+[2026-12-01 16:37:25] [TxID: 1000692515_ARINV_2600547] [SUCCESS] [RECONCILED] AP Document '1000692515_ARINV_2600547' (DocEntry: 16, ID: 83612): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 16:37:25] [TxID: 233593] [WARNING] Skipping TronStride Doc '233593' (ID: 82744, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 16:37:26] [TxID: 1984] [SUCCESS] [RECONCILED] AP Document '1984' (DocEntry: 1, ID: 80748): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 16:37:26] [TxID: 233582] [SUCCESS] [RECONCILED] AP Document '233582' (DocEntry: 2, ID: 80747): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 16:37:26] [TxID: 1983] [SUCCESS] [RECONCILED] AP Document '1983' (DocEntry: 3, ID: 80746): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 16:37:26] [TxID: 233581] [SUCCESS] [RECONCILED] AP Document '233581' (DocEntry: 4, ID: 80745): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 16:37:26] [TxID: 233580] [SUCCESS] [RECONCILED] AP Document '233580' (DocEntry: 5, ID: 80744): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 16:37:27] [TxID: 233579] [SUCCESS] [RECONCILED] AP Document '233579' (DocEntry: 6, ID: 80742): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 16:37:27] [TxID: 1000692515_ARINV_2600542] [SUCCESS] [RECONCILED] AP Document '1000692515_ARINV_2600542' (DocEntry: 7, ID: 80735): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 16:37:27] [TxID: GENERAL] [SUCCESS] TronStride Document Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Created: 0, Reconciled: 8, Skipped: 1.
+[2026-12-01 16:42:21] [TxID: 233595] [INFO] [SAP_RECONCILED] AR Doc '233595' matched OINV DocEntry=206863: MATCHED
+[2026-12-01 16:42:21] [TxID: 233595] [SUCCESS] [RECONCILED] AR Document '233595' (DocEntry: 17, ID: 83848): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 16:42:21] [TxID: 233594] [INFO] [SAP_RECONCILED] AR Doc '233594' matched OINV DocEntry=206862: MATCHED
+[2026-12-01 16:42:22] [TxID: 233594] [SUCCESS] [RECONCILED] AR Document '233594' (DocEntry: 15, ID: 83531): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 16:42:22] [TxID: 233593] [INFO] [SAP_RECONCILED] AR Doc '233593' matched OINV DocEntry=206861: MATCHED
+[2026-12-01 16:42:22] [TxID: 233593] [SUCCESS] [RECONCILED] AR Document '233593' (DocEntry: 14, ID: 83401): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 16:42:22] [TxID: 1992] [INFO] [SAP_RECONCILED] AR Doc '1992' matched ORIN DocEntry=1876: MATCHED
+[2026-12-01 16:42:22] [TxID: 1992] [SUCCESS] [RECONCILED] AR Document '1992' (DocEntry: 8, ID: 82499): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 16:42:22] [TxID: 233591] [INFO] [SAP_RECONCILED] AR Doc '233591' matched OINV DocEntry=206856: MATCHED
+[2026-12-01 16:42:22] [TxID: 233591] [SUCCESS] [RECONCILED] AR Document '233591' (DocEntry: 9, ID: 82498): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 16:42:22] [TxID: 233590] [INFO] [SAP_RECONCILED] AR Doc '233590' matched OINV DocEntry=206854: MATCHED
+[2026-12-01 16:42:22] [TxID: 233590] [SUCCESS] [RECONCILED] AR Document '233590' (DocEntry: 10, ID: 82494): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 16:42:23] [TxID: 233589] [INFO] [SAP_RECONCILED] AR Doc '233589' matched OINV DocEntry=206851: MATCHED
+[2026-12-01 16:42:23] [TxID: 233589] [SUCCESS] [RECONCILED] AR Document '233589' (DocEntry: 11, ID: 82291): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 16:42:23] [TxID: 233587] [INFO] [SAP_RECONCILED] AR Doc '233587' matched OINV DocEntry=206845: MATCHED
+[2026-12-01 16:42:23] [TxID: 233587] [SUCCESS] [RECONCILED] AR Document '233587' (DocEntry: 12, ID: 82289): STATUS: DELIVERED | Tax: ACKNOWLEDGED | SAP: MATCHED
+[2026-12-01 16:42:23] [TxID: 233577] [INFO] [SAP_RECONCILED] AR Doc '233577' matched OINV DocEntry=206823: MATCHED
+[2026-12-01 16:42:23] [TxID: 233577] [SUCCESS] [RECONCILED] AR Document '233577' (DocEntry: 13, ID: 81060): STATUS: VALIDATION_FAILED | Tax: NOT_INITIATED | SAP: MATCHED | ERR: []-[ibr-149-ae]-The buyer legal registration identifier (IBT-047) MUST be provid
+[2026-12-01 16:42:23] [TxID: GENERAL] [SUCCESS] TronStride AR Invoices Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Processed: 9, Skipped: 0.
+[2026-12-01 16:43:06] [TENANT_ROSTER] Configured Tenants (20):
+  - [SAMPLE1] (DB: Z_TESTEINVOICE) Enabled=True, Inbound AP=AP, Outbound AR=True
+  - [SAMPLE2] (DB: SAMPLE_DB2) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE3] (DB: SAMPLE_DB3) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE4] (DB: SAMPLE_DB4) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE5] (DB: SAMPLE_DB5) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE6] (DB: SAMPLE_DB6) Enabled=False, Inbound AP=AP, Outbound AR=True
+  - [SAMPLE7] (DB: SAMPLE_DB7) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE8] (DB: SAMPLE_DB8) Enabled=False, Inbound AP=AP, Outbound AR=True
+  - [SAMPLE9] (DB: SAMPLE_DB9) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE10] (DB: SAMPLE_DB10) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE11] (DB: SAMPLE_DB11) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE12] (DB: SAMPLE_DB12) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE13] (DB: SAMPLE_DB13) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE14] (DB: SAMPLE_DB14) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE15] (DB: SAMPLE_DB15) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE16] (DB: SAMPLE_DB16) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE17] (DB: SAMPLE_DB17) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE18] (DB: SAMPLE_DB18) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE19] (DB: SAMPLE_DB19) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE20] (DB: SAMPLE_DB20) Enabled=False, Inbound AP=AP, Outbound AR=False
+[2026-12-01 16:44:27] [TENANT_ROSTER] Configured Tenants (20):
+  - [SAMPLE1] (DB: Z_TESTEINVOICE) Enabled=True, Inbound AP=AP, Outbound AR=True
+  - [SAMPLE2] (DB: SAMPLE_DB2) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE3] (DB: SAMPLE_DB3) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE4] (DB: SAMPLE_DB4) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE5] (DB: SAMPLE_DB5) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE6] (DB: SAMPLE_DB6) Enabled=False, Inbound AP=AP, Outbound AR=True
+  - [SAMPLE7] (DB: SAMPLE_DB7) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE8] (DB: SAMPLE_DB8) Enabled=False, Inbound AP=AP, Outbound AR=True
+  - [SAMPLE9] (DB: SAMPLE_DB9) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE10] (DB: SAMPLE_DB10) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE11] (DB: SAMPLE_DB11) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE12] (DB: SAMPLE_DB12) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE13] (DB: SAMPLE_DB13) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE14] (DB: SAMPLE_DB14) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE15] (DB: SAMPLE_DB15) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE16] (DB: SAMPLE_DB16) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE17] (DB: SAMPLE_DB17) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE18] (DB: SAMPLE_DB18) Enabled=False, Inbound AP=AP, Outbound AR=False
+  - [SAMPLE19] (DB: SAMPLE_DB19) Enabled=False, Inbound AP=AR, Outbound AR=False
+  - [SAMPLE20] (DB: SAMPLE_DB20) Enabled=False, Inbound AP=AP, Outbound AR=False
+[2026-12-01 16:47:20] [TxID: 1000692515_ARINV_2600547] [SUCCESS] [RECONCILED] AP Document '1000692515_ARINV_2600547' (DocEntry: 16, ID: 83612): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 16:47:21] [TxID: 233593] [WARNING] Skipping TronStride Doc '233593' (ID: 82744, Type: 380) - Already exists in SAP UDO (@TNX_INV_HDR).
+[2026-12-01 16:47:22] [TxID: 1984] [SUCCESS] [RECONCILED] AP Document '1984' (DocEntry: 1, ID: 80748): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 16:47:22] [TxID: 233582] [SUCCESS] [RECONCILED] AP Document '233582' (DocEntry: 2, ID: 80747): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 16:47:23] [TxID: 1983] [SUCCESS] [RECONCILED] AP Document '1983' (DocEntry: 3, ID: 80746): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 16:47:23] [TxID: 233581] [SUCCESS] [RECONCILED] AP Document '233581' (DocEntry: 4, ID: 80745): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 16:47:23] [TxID: 233580] [SUCCESS] [RECONCILED] AP Document '233580' (DocEntry: 5, ID: 80744): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 16:47:23] [TxID: 233579] [SUCCESS] [RECONCILED] AP Document '233579' (DocEntry: 6, ID: 80742): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 16:47:24] [TxID: 1000692515_ARINV_2600542] [SUCCESS] [RECONCILED] AP Document '1000692515_ARINV_2600542' (DocEntry: 7, ID: 80735): STATUS: ACKNOWLEDGED | Tax: ACKNOWLEDGED | SAP: NOT_POSTED
+[2026-12-01 16:47:24] [TxID: GENERAL] [SUCCESS] TronStride Document Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Created: 0, Reconciled: 8, Skipped: 1.

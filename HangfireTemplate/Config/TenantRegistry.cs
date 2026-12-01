@@ -444,7 +444,12 @@ namespace HangfireTemplate.Config
                         isLegacy: false,
                         hanaConnectionSource: "disabled",
                         isReady: false,
-                        notReadyReason: null
+                        notReadyReason: null,
+                        provider: el.Provider,
+                        routingType: el.RoutingType,
+                        tronStrideCompanyId: el.TronStrideCompanyId,
+                        tronStrideBaseUrl: el.TronStrideBaseUrl,
+                        tronStrideApiKey: el.TronStrideApiKey
                     );
 
                     validTenants.Add(disabledTenant);
@@ -498,7 +503,12 @@ namespace HangfireTemplate.Config
                         isLegacy: false,
                         hanaConnectionSource: "tenants.config",
                         isReady: false,
-                        notReadyReason: notReadyReason
+                        notReadyReason: notReadyReason,
+                        provider: el.Provider,
+                        routingType: el.RoutingType,
+                        tronStrideCompanyId: el.TronStrideCompanyId,
+                        tronStrideBaseUrl: el.TronStrideBaseUrl,
+                        tronStrideApiKey: el.TronStrideApiKey
                     );
 
                     allConfiguredTenants.Add(notReadyTenant);
@@ -552,7 +562,12 @@ namespace HangfireTemplate.Config
                     isLegacy: false,
                     hanaConnectionSource: "tenants.config",
                     isReady: true,
-                    notReadyReason: null
+                    notReadyReason: null,
+                    provider: el.Provider,
+                    routingType: el.RoutingType,
+                    tronStrideCompanyId: el.TronStrideCompanyId,
+                    tronStrideBaseUrl: el.TronStrideBaseUrl,
+                    tronStrideApiKey: el.TronStrideApiKey
                 );
 
                 validTenants.Add(readyTenant);
@@ -759,7 +774,10 @@ namespace HangfireTemplate.Config
                 childCollection: childColl,
                 setProcStatus: setProc,
                 isLegacy: true,
-                hanaConnectionSource: "web.config:HanaConnection"
+                hanaConnectionSource: "web.config:HanaConnection",
+                tronStrideCompanyId: readSetting("TronStrideCompanyId"),
+                tronStrideBaseUrl: readSetting("TronStrideBaseUrl"),
+                tronStrideApiKey: readSetting("TronStrideApiKey")
             );
         }
 

@@ -1809,3 +1809,37 @@ Date: Mon, 30 Nov 2026 10:26:02 GMT | Body: {"message":"invalid_client : Invalid
 [2026-11-30 15:56:02] [DATABASE: EINVOICE] [TxID: GENERAL] [ERROR] Taxilla Auth Failed. (WebException: The remote server returned an error: (400) Bad Request.)
 [2026-11-30 15:56:02] [DATABASE: EINVOICE] [STATUS: ERROR] [ERROR] Taxilla Auth Failed. (WebException: The remote server returned an error: (400) Bad Request.)
 [2026-11-30 16:33:19] [DATABASE: EINVOICE] [STATUS: TIMEOUT] TENANT_TIMEOUT tenant=SAMPLE1 - Exceeded timeout cap of 240s (remaining cycle budget: 539s); current document completed and sync stopped cooperatively. [SUCCESS] TronStride Document Sync Completed for range 2026-09-01 to 2026-11-30. Processed: 134, Skipped (Duplicates/Errors): 82.
+[2026-11-30 17:47:40] [DATABASE: Z_TESTEINVOICE] [STATUS: SUCCESS] [SUCCESS] TronStride Sync: No inbound documents found for period 2026-09-01 to 2026-11-30.
+[2026-11-30 17:57:44] [DATABASE: Z_TESTEINVOICE] [STATUS: SUCCESS] [SUCCESS] TronStride Sync: No inbound documents found for period 2026-09-01 to 2026-11-30.
+[2026-11-30 18:07:50] [DATABASE: Z_TESTEINVOICE] [STATUS: SUCCESS] [SUCCESS] TronStride Sync: No inbound documents found for period 2026-09-01 to 2026-11-30.
+[2026-12-01 09:38:30] [DATABASE: Z_TESTEINVOICE] [STATUS: SUCCESS] [SUCCESS] TronStride Sync: No inbound documents found for period 2026-09-02 to 2026-12-01.
+[2026-12-01 10:00:11] [DATABASE: Z_TESTEINVOICE] [STATUS: SUCCESS] [SUCCESS] TronStride Document Sync Completed for range 2026-09-02 to 2026-12-01. Processed: 0, Skipped (Duplicates/Errors): 7.
+[2026-12-01 10:07:37] [DATABASE: Z_TESTEINVOICE] [STATUS: SUCCESS] [SUCCESS] TronStride Document Sync Completed for range 2026-09-02 to 2026-12-01. Processed: 0, Skipped (Duplicates/Errors): 7.
+[2026-12-01 10:31:17] [DATABASE: Z_TESTEINVOICE] [STATUS: SUCCESS] [SUCCESS] TronStride Document Sync Completed for range 2026-09-02 to 2026-12-01. Processed: 7, Skipped (Duplicates/Errors): 0.
+[2026-12-01 10:37:21] [DATABASE: Z_TESTEINVOICE] [STATUS: SUCCESS] [SUCCESS] TronStride Document Sync Completed for range 2026-09-02 to 2026-12-01. Processed: 0, Skipped (Duplicates/Errors): 7.
+[2026-12-01 11:42:50] [DATABASE: Z_TESTEINVOICE] [STATUS: SUCCESS] [SUCCESS] TronStride Document Sync Completed for range 2026-09-02 to 2026-12-01. Processed: 0, Skipped (Duplicates/Errors): 7.
+[2026-12-01 11:47:20] [DATABASE: Z_TESTEINVOICE] [STATUS: SUCCESS] [SUCCESS] TronStride Document Sync Completed for range 2026-09-02 to 2026-12-01. Processed: 0, Skipped (Duplicates/Errors): 7.
+[2026-12-01 11:57:25] [DATABASE: Z_TESTEINVOICE] [STATUS: SUCCESS] [SUCCESS] TronStride Document Sync Completed for range 2026-09-02 to 2026-12-01. Processed: 0, Skipped (Duplicates/Errors): 7.
+[2026-12-01 12:07:32] [DATABASE: Z_TESTEINVOICE] [STATUS: SUCCESS] [SUCCESS] TronStride Document Sync Completed for range 2026-09-02 to 2026-12-01. Processed: 0, Skipped (Duplicates/Errors): 8.
+[2026-12-01 12:17:24] [DATABASE: Z_TESTEINVOICE] [STATUS: SUCCESS] [SUCCESS] TronStride Document Sync Completed for range 2026-09-02 to 2026-12-01. Processed: 0, Skipped (Duplicates/Errors): 8.
+[2026-12-01 12:27:30] [DATABASE: Z_TESTEINVOICE] [STATUS: SUCCESS] [SUCCESS] TronStride Document Sync Completed for range 2026-09-02 to 2026-12-01. Processed: 0, Skipped (Duplicates/Errors): 8.
+[2026-12-01 12:37:34] [DATABASE: Z_TESTEINVOICE] [STATUS: SUCCESS] [SUCCESS] TronStride Document Sync Completed for range 2026-09-02 to 2026-12-01. Processed: 0, Skipped (Duplicates/Errors): 8.
+[2026-12-01 12:47:25] [DATABASE: Z_TESTEINVOICE] [STATUS: SUCCESS] [SUCCESS] TronStride Document Sync Completed for range 2026-09-02 to 2026-12-01. Processed: 0, Skipped (Duplicates/Errors): 8.
+[2026-12-01 12:57:29] [DATABASE: Z_TESTEINVOICE] [STATUS: SUCCESS] [SUCCESS] TronStride Document Sync Completed for range 2026-09-02 to 2026-12-01. Processed: 0, Skipped (Duplicates/Errors): 8.
+[2026-12-01 13:07:20] [DATABASE: Z_TESTEINVOICE] [STATUS: SUCCESS] [SUCCESS] TronStride Document Sync Completed for range 2026-09-02 to 2026-12-01. Processed: 0, Skipped (Duplicates/Errors): 8.
+[2026-12-01 13:17:26] [DATABASE: Z_TESTEINVOICE] [STATUS: SUCCESS] [SUCCESS] TronStride Document Sync Completed for range 2026-09-02 to 2026-12-01. Processed: 0, Skipped (Duplicates/Errors): 8.
+[2026-12-01 13:27:31] [DATABASE: Z_TESTEINVOICE] [STATUS: SUCCESS] [SUCCESS] TronStride Document Sync Completed for range 2026-09-02 to 2026-12-01. Processed: 0, Skipped (Duplicates/Errors): 8.
+[2026-12-01 13:37:34] [DATABASE: Z_TESTEINVOICE] [STATUS: SUCCESS] [SUCCESS] TronStride Document Sync Completed for range 2026-09-02 to 2026-12-01. Processed: 0, Skipped (Duplicates/Errors): 8.
+[2026-12-01 13:50:31] [DATABASE: Z_TESTEINVOICE] [STATUS: SUCCESS] [SUCCESS] TronStride Document Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Created: 0, Reconciled: 7, Skipped: 1.
+[2026-12-01 13:57:31] [DATABASE: Z_TESTEINVOICE] [STATUS: SUCCESS] [SUCCESS] TronStride Document Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Created: 0, Reconciled: 7, Skipped: 1.
+[2026-12-01 15:01:40] [DATABASE: Z_TESTEINVOICE] [STATUS: SUCCESS] [SUCCESS] TronStride Document Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Created: 1, Reconciled: 7, Skipped: 1.
+[2026-12-01 15:07:32] [DATABASE: Z_TESTEINVOICE] [STATUS: SUCCESS] [SUCCESS] TronStride Document Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Created: 0, Reconciled: 8, Skipped: 1.
+[2026-12-01 15:17:21] [DATABASE: Z_TESTEINVOICE] [STATUS: SUCCESS] [SUCCESS] TronStride Document Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Created: 0, Reconciled: 8, Skipped: 1.
+[2026-12-01 15:27:27] [DATABASE: Z_TESTEINVOICE] [STATUS: SUCCESS] [SUCCESS] TronStride Document Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Created: 0, Reconciled: 8, Skipped: 1.
+[2026-12-01 15:37:34] [DATABASE: Z_TESTEINVOICE] [STATUS: SUCCESS] [SUCCESS] TronStride Document Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Created: 0, Reconciled: 8, Skipped: 1.
+[2026-12-01 15:47:20] [DATABASE: Z_TESTEINVOICE] [STATUS: SUCCESS] [SUCCESS] TronStride Document Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Created: 0, Reconciled: 8, Skipped: 1.
+[2026-12-01 15:57:26] [DATABASE: Z_TESTEINVOICE] [STATUS: SUCCESS] [SUCCESS] TronStride Document Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Created: 0, Reconciled: 8, Skipped: 1.
+[2026-12-01 16:25:26] [DATABASE: Z_TESTEINVOICE] [STATUS: SUCCESS] [SUCCESS] TronStride Document Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Created: 0, Reconciled: 8, Skipped: 1.
+[2026-12-01 16:27:29] [DATABASE: Z_TESTEINVOICE] [STATUS: SUCCESS] [SUCCESS] TronStride Document Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Created: 0, Reconciled: 8, Skipped: 1.
+[2026-12-01 16:37:27] [DATABASE: Z_TESTEINVOICE] [STATUS: SUCCESS] [SUCCESS] TronStride Document Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Created: 0, Reconciled: 8, Skipped: 1.
+[2026-12-01 16:47:24] [DATABASE: Z_TESTEINVOICE] [STATUS: SUCCESS] [SUCCESS] TronStride Document Sync & Reconciliation Completed (2026-09-02 to 2026-12-01). Created: 0, Reconciled: 8, Skipped: 1.

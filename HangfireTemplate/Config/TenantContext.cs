@@ -25,6 +25,11 @@ namespace HangfireTemplate.Config
         public bool SetProcStatus { get; }
         public bool IsLegacy { get; }
         public string HanaConnectionSource { get; }
+        public string Provider { get; }
+        public string RoutingType { get; }
+        public string TronStrideCompanyId { get; }
+        public string TronStrideBaseUrl { get; }
+        public string TronStrideApiKey { get; }
         public bool IsReady { get; set; }
         public string NotReadyReason { get; set; }
         public bool HasPlaceholderCredentials =>
@@ -60,7 +65,12 @@ namespace HangfireTemplate.Config
             bool isLegacy = false,
             string hanaConnectionSource = "tenants.config",
             bool isReady = true,
-            string notReadyReason = null)
+            string notReadyReason = null,
+            string provider = null,
+            string routingType = null,
+            string tronStrideCompanyId = null,
+            string tronStrideBaseUrl = null,
+            string tronStrideApiKey = null)
         {
             Id = id ?? string.Empty;
             Enabled = enabled;
@@ -79,6 +89,11 @@ namespace HangfireTemplate.Config
             SetProcStatus = setProcStatus;
             IsLegacy = isLegacy;
             HanaConnectionSource = string.IsNullOrWhiteSpace(hanaConnectionSource) ? "tenants.config" : hanaConnectionSource.Trim();
+            Provider = string.IsNullOrWhiteSpace(provider) ? null : provider.Trim();
+            RoutingType = string.IsNullOrWhiteSpace(routingType) ? null : routingType.Trim();
+            TronStrideCompanyId = string.IsNullOrWhiteSpace(tronStrideCompanyId) ? null : tronStrideCompanyId.Trim();
+            TronStrideBaseUrl = string.IsNullOrWhiteSpace(tronStrideBaseUrl) ? null : tronStrideBaseUrl.Trim().TrimEnd('/');
+            TronStrideApiKey = string.IsNullOrWhiteSpace(tronStrideApiKey) ? null : tronStrideApiKey.Trim();
             IsReady = isReady;
             NotReadyReason = notReadyReason;
         }

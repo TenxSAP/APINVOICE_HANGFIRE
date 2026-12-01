@@ -39,7 +39,7 @@ namespace HangfireTemplate.Services
             if (routing == "1")
             {
                 var tronManager = new TronStrideSyncManager();
-                return tronManager.SyncAllIncomingDocuments();
+                return tronManager.SyncAllIncomingDocuments(cancellationToken);
             }
 
             var sb = new StringBuilder();
