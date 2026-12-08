@@ -284,12 +284,23 @@ namespace HangfireTemplate.Services
 
                                 if (cts.IsCancellationRequested)
                                 {
-                                    status = "TIMEOUT";
-                                    summaryStage = "Timeout";
-                                    message = $"TENANT_TIMEOUT tenant={tenant.Id} - Exceeded timeout cap of {effectiveTimeoutSec}s (remaining cycle budget: {remainingBudgetSec}s); current document completed and sync stopped cooperatively. " + result;
-                                    TenXLogger.Warn("Hangfire", tenant.Id, "-", "-", "TENANT_TIMEOUT", message);
-                                    summaryEx = new TimeoutException(message);
-                                    TenantFailureTracker.RecordFailure(tenant.Id, summaryEx, "AP_SYNC");
+                                    bool partialSuccess = result != null && result.StartsWith("[SUCCESS]", StringComparison.OrdinalIgnoreCase);
+                                    if (partialSuccess)
+                                    {
+                                        status = "WARNING";
+                                        summaryStage = "Timeout";
+                                        message = $"TENANT_TIMEOUT_COOPERATIVE tenant={tenant.Id} - Reached timeout cap of {effectiveTimeoutSec}s (remaining cycle budget: {remainingBudgetSec}s); completed batch stopped cooperatively. " + result;
+                                        TenXLogger.Warn("Hangfire", tenant.Id, "-", "-", "TENANT_TIMEOUT", message);
+                                    }
+                                    else
+                                    {
+                                        status = "TIMEOUT";
+                                        summaryStage = "Timeout";
+                                        message = $"TENANT_TIMEOUT tenant={tenant.Id} - Exceeded timeout cap of {effectiveTimeoutSec}s (remaining cycle budget: {remainingBudgetSec}s); current document completed and sync stopped cooperatively. " + result;
+                                        TenXLogger.Warn("Hangfire", tenant.Id, "-", "-", "TENANT_TIMEOUT", message);
+                                        summaryEx = new TimeoutException(message);
+                                        TenantFailureTracker.RecordFailure(tenant.Id, summaryEx, "AP_SYNC");
+                                    }
                                 }
                                 else if (result != null && result.StartsWith("[ERROR]", StringComparison.OrdinalIgnoreCase))
                                 {

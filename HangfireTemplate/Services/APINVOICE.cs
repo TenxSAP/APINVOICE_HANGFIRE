@@ -115,7 +115,7 @@ namespace HangfireTemplate.Services
 
                 // TAXILLA CONFIGURATION
                 dynamic rsConfig = _objMain.objCompany.GetBusinessObject(8); // BoRecordset = 8
-                rsConfig.DoQuery("SELECT \"U_UTA\", \"U_CPL\",\"U_USM\",\"U_BPI\",\"U_ACMQRC\" FROM \"@TNX_INVF\" ORDER BY \"Code\" LIMIT 1");
+                rsConfig.DoQuery("SELECT TOP 1 \"U_UTA\", \"U_CPL\",\"U_USM\",\"U_BPI\",\"U_ACMQRC\" FROM \"@TNX_INVF\" ORDER BY \"Code\"");
 
                 string tokenUrl = rsConfig.Fields.Item("U_UTA").Value.ToString().Trim();
                 string clientId = rsConfig.Fields.Item("U_USM").Value.ToString().Trim();
@@ -261,7 +261,15 @@ namespace HangfireTemplate.Services
                 }
 
                 oRs = _objMain.objCompany.GetBusinessObject(8);
-                string sQuery = string.Format("CALL \"TNX_PEPPOL_XML_DATA_v2\"({0})", docEntry);
+                bool isHanaDb = false;
+                try
+                {
+                    isHanaDb = Convert.ToInt32(_objMain.objCompany.DbServerType) == 9; // dst_HANADB = 9
+                }
+                catch { }
+                string sQuery = isHanaDb
+                    ? string.Format("CALL \"TNX_PEPPOL_XML_DATA_v2\"({0})", docEntry)
+                    : string.Format("EXEC [dbo].[TNX_PEPPOL_XML_DATA_v2] {0}", docEntry);
                 oRs.DoQuery(sQuery);
 
                 if (oRs.RecordCount == 0) return "";

@@ -52,7 +52,7 @@ namespace HangfireTemplate.Services
             string currentSchema = null;
             using (var cmd = connection.CreateCommand())
             {
-                cmd.CommandText = "SELECT CURRENT_SCHEMA FROM DUMMY";
+                cmd.CommandText = HanaConnectionFactory.GetCurrentSchemaQuery(connection);
                 object result = cmd.ExecuteScalar();
                 currentSchema = result?.ToString()?.Trim();
             }
@@ -116,7 +116,7 @@ namespace HangfireTemplate.Services
                 // Check @TNX_INV_HDR columns TYPE and SAPID
                 using (var cmd = connection.CreateCommand())
                 {
-                    cmd.CommandText = "SELECT COUNT(*) FROM CUFD WHERE \"TableID\" = '@TNX_INV_HDR' AND \"AliasID\" IN ('TYPE', 'SAPID')";
+                    cmd.CommandText = HanaConnectionFactory.AdaptSql(connection, "SELECT COUNT(*) FROM CUFD WHERE \"TableID\" = '@TNX_INV_HDR' AND \"AliasID\" IN ('TYPE', 'SAPID')");
                     int count = Convert.ToInt32(cmd.ExecuteScalar());
                     if (count < 2)
                     {
@@ -131,14 +131,8 @@ namespace HangfireTemplate.Services
                 string udoCode = (!string.IsNullOrWhiteSpace(tenant.UdoEndpoint) ? tenant.UdoEndpoint : TaxillaSyncManager.DefaultUdoEndpoint).Trim().TrimStart('/');
                 using (var cmd = connection.CreateCommand())
                 {
-                    cmd.CommandText = "SELECT COUNT(*) FROM \"OUDO\" WHERE \"Code\" = ?";
-                    var pCode = cmd.CreateParameter();
-                    if (pCode != null)
-                    {
-                        pCode.ParameterName = "pCode";
-                        pCode.Value = udoCode;
-                        cmd.Parameters.Add(pCode);
-                    }
+                    cmd.CommandText = HanaConnectionFactory.AdaptSql(connection, "SELECT COUNT(*) FROM \"OUDO\" WHERE \"Code\" = ?");
+                    HanaConnectionFactory.AddParameter(cmd, "pCode", udoCode);
                     int udoCount = Convert.ToInt32(cmd.ExecuteScalar());
                     if (udoCount == 0)
                     {
@@ -157,7 +151,7 @@ namespace HangfireTemplate.Services
                 {
                     using (var cmd = connection.CreateCommand())
                     {
-                        cmd.CommandText = "SELECT COUNT(*) FROM CUFD WHERE \"TableID\" = 'OINV' AND \"AliasID\" IN ('ARSYNC', 'ARSYNCDT', 'ARSYNCMSG')";
+                        cmd.CommandText = HanaConnectionFactory.AdaptSql(connection, "SELECT COUNT(*) FROM CUFD WHERE \"TableID\" = 'OINV' AND \"AliasID\" IN ('ARSYNC', 'ARSYNCDT', 'ARSYNCMSG')");
                         int countOinv = Convert.ToInt32(cmd.ExecuteScalar());
                         if (countOinv < 3)
                         {
@@ -170,7 +164,7 @@ namespace HangfireTemplate.Services
 
                     using (var cmd = connection.CreateCommand())
                     {
-                        cmd.CommandText = "SELECT COUNT(*) FROM CUFD WHERE \"TableID\" = 'ORIN' AND \"AliasID\" IN ('ARSYNC', 'ARSYNCDT', 'ARSYNCMSG')";
+                        cmd.CommandText = HanaConnectionFactory.AdaptSql(connection, "SELECT COUNT(*) FROM CUFD WHERE \"TableID\" = 'ORIN' AND \"AliasID\" IN ('ARSYNC', 'ARSYNCDT', 'ARSYNCMSG')");
                         int countOrin = Convert.ToInt32(cmd.ExecuteScalar());
                         if (countOrin < 3)
                         {
@@ -183,7 +177,7 @@ namespace HangfireTemplate.Services
 
                     using (var cmd = connection.CreateCommand())
                     {
-                        cmd.CommandText = "SELECT COUNT(*) FROM CUFD WHERE \"TableID\" = 'ORPC' AND \"AliasID\" IN ('ARSYNC', 'ARSYNCDT', 'ARSYNCMSG')";
+                        cmd.CommandText = HanaConnectionFactory.AdaptSql(connection, "SELECT COUNT(*) FROM CUFD WHERE \"TableID\" = 'ORPC' AND \"AliasID\" IN ('ARSYNC', 'ARSYNCDT', 'ARSYNCMSG')");
                         int countOrpc = Convert.ToInt32(cmd.ExecuteScalar());
                         if (countOrpc < 3)
                         {

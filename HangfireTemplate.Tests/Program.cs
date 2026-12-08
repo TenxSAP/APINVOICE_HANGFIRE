@@ -199,7 +199,12 @@ namespace HangfireTemplate.Tests
                 ("TronStride_ArSyncJobRunsAutomaticallyForTronStrideAndSkipsForTaxilla", TestTronStride_ArSyncJobRunsAutomaticallyForTronStrideAndSkipsForTaxilla),
                 ("TronStride_ApCancellationAndRoutingScope", TestTronStride_ApCancellationAndRoutingScope),
                 ("TronStride_TnxInvfDynamicFieldResolution", TestTronStride_TnxInvfDynamicFieldResolution),
-                ("TronStride_ReconciliationHelpersAndTableRouting", TestTronStride_ReconciliationHelpersAndTableRouting)
+                ("TronStride_ReconciliationHelpersAndTableRouting", TestTronStride_ReconciliationHelpersAndTableRouting),
+                ("SqlServer_DialectDetectionAndConnectionFactory", TestSqlServer_DialectDetectionAndConnectionFactory),
+                ("SqlServer_AdaptSql_TranslatesQueriesAndParametersCorrectly", TestSqlServer_AdaptSql_TranslatesQueriesAndParametersCorrectly),
+                ("SqlServer_ParameterBindingAndReadOnlyWrapper", TestSqlServer_ParameterBindingAndReadOnlyWrapper),
+                ("SqlServer_TenantRegistryValidationAndFailureTracker", TestSqlServer_TenantRegistryValidationAndFailureTracker),
+                ("CooperativeTimeoutWithPartialSuccessDoesNotFailCycle", TestCooperativeTimeoutWithPartialSuccessDoesNotFailCycle)
             };
 
             int passed = 0;
@@ -2097,16 +2102,24 @@ namespace HangfireTemplate.Tests
 
                 if (id == "SAMPLE1")
                 {
-                    AssertTrue(companyDb == "ECCF_TESTLIVENEW" || companyDb == "EINVOICE" || companyDb == "Z_TESTEINVOICE", "SAMPLE1 companyDb");
-                    string expectedMask = companyDb == "ECCF_TESTLIVENEW"
-                        ? "Driver={HDBODBC32};UID=[REDACTED];PWD=[REDACTED];SERVERNODE=sapdb:30015;CS={ECCF_TESTLIVENEW}"
-                        : companyDb == "Z_TESTEINVOICE"
-                            ? "Driver={HDBODBC32};UID=[REDACTED];PWD=[REDACTED];SERVERNODE=192.168.1.43:30015;CS={Z_TESTEINVOICE}"
-                            : $"Driver={{HDBODBC32}};UID=[REDACTED];PWD=[REDACTED];SERVERNODE=192.168.1.43:30015;CS={{{companyDb}}}";
+                    AssertTrue(companyDb == "SBODemoGB" || companyDb == "ECCF_TESTLIVENEW" || companyDb == "EINVOICE" || companyDb == "Z_TESTEINVOICE", "SAMPLE1 companyDb");
+                    string expectedMask = companyDb == "SBODemoGB"
+                        ? @"Server=MAXELL01\SAPB12511;Database=SBODemoGB;User Id=[REDACTED];Password=[REDACTED];Encrypt=False;TrustServerCertificate=True;"
+                        : companyDb == "ECCF_TESTLIVENEW"
+                            ? "Driver={HDBODBC32};UID=[REDACTED];PWD=[REDACTED];SERVERNODE=sapdb:30015;CS={ECCF_TESTLIVENEW}"
+                            : companyDb == "Z_TESTEINVOICE"
+                                ? "Driver={HDBODBC32};UID=[REDACTED];PWD=[REDACTED];SERVERNODE=192.168.1.43:30015;CS={Z_TESTEINVOICE}"
+                                : $"Driver={{HDBODBC32}};UID=[REDACTED];PWD=[REDACTED];SERVERNODE=192.168.1.43:30015;CS={{{companyDb}}}";
                     AssertEqual(expectedMask, HanaConnectionFactory.Mask(rawConn), "SAMPLE1 hanaConnection masked");
                 }
 
-                if (HanaConnectionFactory.IsOdbc(rawConn))
+                string dbTypeAttr = (string)el.Attribute("dbType");
+                if (HanaConnectionFactory.DetectDatabaseDialect(rawConn, dbTypeAttr) == DatabaseDialect.SqlServer)
+                {
+                    string schema = HanaConnectionFactory.ParseSchema(rawConn);
+                    AssertEqual(companyDb, schema, $"Tenant '{id}' HanaConnectionFactory.ParseSchema (SqlServer)");
+                }
+                else if (HanaConnectionFactory.IsOdbc(rawConn))
                 {
                     string schema = HanaConnectionFactory.ParseSchema(rawConn);
                     AssertEqual(companyDb, schema, $"Tenant '{id}' HanaConnectionFactory.ParseSchema (ODBC)");
@@ -3432,6 +3445,7 @@ namespace HangfireTemplate.Tests
                     Id = (string)el.Attribute("id"),
                     Enabled = (bool?)el.Attribute("enabled") ?? false,
                     CompanyDb = (string)el.Attribute("companyDb"),
+                    DbType = (string)el.Attribute("dbType"),
                     HanaConnection = (string)el.Attribute("hanaConnection"),
                     ServiceLayerUrl = (string)el.Attribute("serviceLayerUrl"),
                     SapUser = (string)el.Attribute("sapUser"),
@@ -3454,16 +3468,18 @@ namespace HangfireTemplate.Tests
             AssertTrue(realTenants.Count >= 5, $"All sample tenants must load cleanly from tenants.config, loaded: {realTenants.Count}");
             var sample1 = realTenants.FirstOrDefault(t => t.Id == "SAMPLE1");
             AssertTrue(sample1 != null, "SAMPLE1 tenant must be loaded");
-            AssertTrue(sample1.CompanyDb == "ECCF_TESTLIVENEW" || sample1.CompanyDb == "EINVOICE" || sample1.CompanyDb == "Z_TESTEINVOICE", "SAMPLE1 companyDb must be ECCF_TESTLIVENEW, EINVOICE, or Z_TESTEINVOICE");
+            AssertTrue(sample1.CompanyDb == "SBODemoGB" || sample1.CompanyDb == "ECCF_TESTLIVENEW" || sample1.CompanyDb == "EINVOICE" || sample1.CompanyDb == "Z_TESTEINVOICE", "SAMPLE1 companyDb must be SBODemoGB, ECCF_TESTLIVENEW, EINVOICE, or Z_TESTEINVOICE");
             AssertEqual("tenants.config", sample1.HanaConnectionSource, "SAMPLE1 HanaConnectionSource");
-            AssertTrue(HanaConnectionFactory.IsOdbc(sample1.HanaConnection), "SAMPLE1 must use ODBC format");
+            AssertTrue(HanaConnectionFactory.IsSqlServer(sample1.HanaConnection, sample1.DbType) || HanaConnectionFactory.IsOdbc(sample1.HanaConnection), "SAMPLE1 must use SQL Server or HANA ODBC format");
             AssertEqual(sample1.CompanyDb, HanaConnectionFactory.ParseSchema(sample1.HanaConnection), "SAMPLE1 schema matches companyDb");
-            string expMask = sample1.CompanyDb == "ECCF_TESTLIVENEW"
-                ? "Driver={HDBODBC32};UID=[REDACTED];PWD=[REDACTED];SERVERNODE=sapdb:30015;CS={ECCF_TESTLIVENEW}"
-                : sample1.CompanyDb == "Z_TESTEINVOICE"
-                    ? "Driver={HDBODBC32};UID=[REDACTED];PWD=[REDACTED];SERVERNODE=192.168.1.43:30015;CS={Z_TESTEINVOICE}"
-                    : $"Driver={{HDBODBC32}};UID=[REDACTED];PWD=[REDACTED];SERVERNODE=192.168.1.43:30015;CS={{{sample1.CompanyDb}}}";
-            AssertEqual(expMask, HanaConnectionFactory.Mask(sample1.HanaConnection), "SAMPLE1 ODBC string masked");
+            string expMask = sample1.CompanyDb == "SBODemoGB"
+                ? @"Server=MAXELL01\SAPB12511;Database=SBODemoGB;User Id=[REDACTED];Password=[REDACTED];Encrypt=False;TrustServerCertificate=True;"
+                : sample1.CompanyDb == "ECCF_TESTLIVENEW"
+                    ? "Driver={HDBODBC32};UID=[REDACTED];PWD=[REDACTED];SERVERNODE=sapdb:30015;CS={ECCF_TESTLIVENEW}"
+                    : sample1.CompanyDb == "Z_TESTEINVOICE"
+                        ? "Driver={HDBODBC32};UID=[REDACTED];PWD=[REDACTED];SERVERNODE=192.168.1.43:30015;CS={Z_TESTEINVOICE}"
+                        : $"Driver={{HDBODBC32}};UID=[REDACTED];PWD=[REDACTED];SERVERNODE=192.168.1.43:30015;CS={{{sample1.CompanyDb}}}";
+            AssertEqual(expMask, HanaConnectionFactory.Mask(sample1.HanaConnection), "SAMPLE1 connection string masked");
             AssertTrue(sample1.HasPlaceholderCredentials || sample1.HanaConnection.Contains("Ecf@BS321") || sample1.HanaConnection.Contains("Abcd@1234"), "SAMPLE1 credentials check");
             AssertTrue(sample1.ServiceLayerUrl.Contains(":50000/b1s/v1/"), "SAMPLE1 serviceLayerUrl");
             AssertTrue(!string.IsNullOrEmpty(sample1.SapUser), "SAMPLE1 sapUser");
@@ -6850,6 +6866,287 @@ namespace HangfireTemplate.Tests
             TronStrideSyncManager.ResolveEndpointAndScheme(null, null, "1000692515", "0235", "100231311000003", out string sch3, out string ep3);
             AssertEqual("0235", sch3, "Scheme must preserve raw scheme when EndpointID differs from VAT TRN");
             AssertEqual("1000692515", ep3, "Endpoint must preserve valid non-TRN EndpointID");
+        }
+
+        private static void TestSqlServer_DialectDetectionAndConnectionFactory()
+        {
+            string sqlNative1 = "Server=sqlsrv01,1433;Database=SBO_SQL_TEST;User Id=sa;Password=MySecret!;Encrypt=False;";
+            string sqlNative2 = "Data Source=sqlsrv02\\SQLEXPRESS;Initial Catalog=SBO_EXPR;Integrated Security=True;";
+            string sqlOdbc = "Driver={ODBC Driver 17 for SQL Server};Server=sqlsrv03;Database=SBO_ODBC;Uid=sa;Pwd=Pass!;";
+            string hanaOdbc = "Driver={HDBODBC};SERVERNODE=hanadb:30015;UID=SYSTEM;PWD=Pass!;CS={SBO_HANA};";
+            string hanaNative = "Server=hanadb:30015;UserName=SYSTEM;Password=Pass!;CurrentSchema=SBO_HANA;";
+
+            AssertEqual(DatabaseDialect.SqlServer, HanaConnectionFactory.DetectDatabaseDialect(sqlNative1), "sqlNative1 must be SqlServer");
+            AssertEqual(DatabaseDialect.SqlServer, HanaConnectionFactory.DetectDatabaseDialect(sqlNative2), "sqlNative2 must be SqlServer");
+            AssertEqual(DatabaseDialect.SqlServer, HanaConnectionFactory.DetectDatabaseDialect(sqlOdbc), "sqlOdbc must be SqlServer");
+            AssertEqual(DatabaseDialect.Hana, HanaConnectionFactory.DetectDatabaseDialect(hanaOdbc), "hanaOdbc must be Hana");
+            AssertEqual(DatabaseDialect.Hana, HanaConnectionFactory.DetectDatabaseDialect(hanaNative), "hanaNative must be Hana");
+
+            // Explicit dbType override
+            AssertEqual(DatabaseDialect.SqlServer,
+                HanaConnectionFactory.DetectDatabaseDialect("Server=customhost;Database=DB1;User Id=u;Password=p;", "MSSQL"),
+                "Explicit MSSQL dbType must resolve to SqlServer");
+            AssertEqual(DatabaseDialect.Hana,
+                HanaConnectionFactory.DetectDatabaseDialect("Server=hanadb:30015;UserName=u;Password=p;CurrentSchema=DB1;", "HANA"),
+                "Explicit HANA dbType must resolve to Hana");
+
+            AssertTrue(!HanaConnectionFactory.IsOdbc(sqlNative1), "Native SQL Server string must not be treated as ODBC");
+            AssertTrue(HanaConnectionFactory.IsOdbc(sqlOdbc), "ODBC SQL Server string must be treated as ODBC");
+            AssertTrue(HanaConnectionFactory.IsSqlServerOdbc(sqlOdbc), "IsSqlServerOdbc must return true for SQL Server ODBC");
+            AssertTrue(!HanaConnectionFactory.IsSqlServerOdbc(hanaOdbc), "IsSqlServerOdbc must return false for HANA ODBC");
+
+            // ParseSchema & ParseServerHost for SQL Server
+            AssertEqual("SBO_SQL_TEST", HanaConnectionFactory.ParseSchema(sqlNative1), "ParseSchema Database=");
+            AssertEqual("SBO_EXPR", HanaConnectionFactory.ParseSchema(sqlNative2), "ParseSchema Initial Catalog=");
+            AssertEqual("SBO_ODBC", HanaConnectionFactory.ParseSchema(sqlOdbc), "ParseSchema SQL ODBC Database=");
+
+            AssertTrue(HanaConnectionFactory.ParseServerHost(sqlNative1, out string h1, out int p1), "ParseServerHost sqlNative1");
+            AssertEqual("sqlsrv01", h1, "SQL Server host with comma port");
+            AssertEqual(1433, p1, "SQL Server explicit port");
+
+            AssertTrue(HanaConnectionFactory.ParseServerHost(sqlNative2, out string h2, out int p2), "ParseServerHost sqlNative2");
+            AssertEqual("sqlsrv02", h2, "SQL Server host must strip instance name");
+            AssertEqual(1433, p2, "SQL Server default port must be 1433");
+
+            // Connection instantiation
+            using (var connSql = HanaConnectionFactory.CreateConnection(sqlNative1))
+            {
+                AssertTrue(connSql is System.Data.SqlClient.SqlConnection, "Native SQL Server must create SqlConnection");
+                AssertEqual("SELECT DB_NAME()", HanaConnectionFactory.GetCurrentSchemaQuery(connSql), "SqlConnection schema query");
+                AssertEqual("SELECT @@VERSION", HanaConnectionFactory.GetServerVersionQuery(connSql), "SqlConnection version query");
+            }
+            using (var connSqlOdbc = HanaConnectionFactory.CreateConnection(sqlOdbc))
+            {
+                AssertTrue(connSqlOdbc is System.Data.Odbc.OdbcConnection, "SQL Server ODBC must create OdbcConnection");
+                AssertEqual("SELECT DB_NAME()", HanaConnectionFactory.GetCurrentSchemaQuery(connSqlOdbc), "SQL Server ODBC schema query");
+            }
+            using (var connHanaOdbc = HanaConnectionFactory.CreateConnection(hanaOdbc))
+            {
+                AssertTrue(connHanaOdbc is System.Data.Odbc.OdbcConnection, "HANA ODBC must create OdbcConnection");
+                AssertEqual(DatabaseDialect.Hana, HanaConnectionFactory.GetConnectionDialect(connHanaOdbc), "HANA ODBC dialect");
+                AssertEqual("SELECT CURRENT_SCHEMA FROM DUMMY", HanaConnectionFactory.GetCurrentSchemaQuery(connHanaOdbc), "HANA schema query");
+                AssertEqual("SELECT VERSION FROM M_DATABASE", HanaConnectionFactory.GetServerVersionQuery(connHanaOdbc), "HANA version query");
+            }
+        }
+
+        private static void TestSqlServer_AdaptSql_TranslatesQueriesAndParametersCorrectly()
+        {
+            // 1. AR pending query (OINV & ORPC) -> named params (@p0 before @p1 moved into TOP (@p1))
+            string oinvHana = ARInvoiceSyncManager.GetPendingDocsSql("OINV");
+            string oinvSql = HanaConnectionFactory.AdaptSql(DatabaseDialect.SqlServer, oinvHana, useNamedParameters: true);
+            AssertTrue(oinvSql.Contains("SELECT TOP (@p1)"), "Must rewrite LIMIT ? to TOP (@p1): " + oinvSql);
+            AssertTrue(!oinvSql.Contains("LIMIT"), "Must remove trailing LIMIT: " + oinvSql);
+            AssertTrue(!oinvSql.Contains("IFNULL("), "Must replace IFNULL: " + oinvSql);
+            AssertTrue(oinvSql.Contains("ISNULL("), "Must use ISNULL: " + oinvSql);
+            AssertTrue(oinvSql.Contains("DATALENGTH([U_XML]) > 0"), "Must use DATALENGTH([U_XML]) > 0: " + oinvSql);
+            AssertTrue(oinvSql.Contains("FROM [OINV]"), "Must bracket table name [OINV]: " + oinvSql);
+            AssertTrue(oinvSql.Contains("[DocDate] >= @p0"), "First ? must map to @p0 in WHERE: " + oinvSql);
+
+            // 2. AR pending query for SQL Server ODBC (!useNamedParameters) -> keeps ? order via OFFSET/FETCH
+            string oinvSqlOdbc = HanaConnectionFactory.AdaptSql(DatabaseDialect.SqlServer, oinvHana, useNamedParameters: false);
+            AssertTrue(oinvSqlOdbc.Contains("[DocDate] >= ?"), "ODBC mode must keep ? in WHERE");
+            AssertTrue(oinvSqlOdbc.Contains("OFFSET 0 ROWS FETCH NEXT ? ROWS ONLY"), "ODBC mode must keep LIMIT ? at tail via OFFSET/FETCH: " + oinvSqlOdbc);
+
+            // 3. Direct AR UPDATE with CURRENT_DATE and 3 parameters
+            string updHana = @"UPDATE ""OINV"" SET ""U_ARSYNC"" = ?, ""U_ARSYNCDT"" = CURRENT_DATE, ""U_ARSYNCMSG"" = ? WHERE ""DocEntry"" = ?";
+            string updSql = HanaConnectionFactory.AdaptSql(DatabaseDialect.SqlServer, updHana, useNamedParameters: true);
+            AssertEqual("UPDATE [OINV] SET [U_ARSYNC] = @p0, [U_ARSYNCDT] = CAST(GETDATE() AS DATE), [U_ARSYNCMSG] = @p1 WHERE [DocEntry] = @p2", updSql, "Direct UPDATE T-SQL translation");
+
+            // 4. Nested UPPER(TRIM(...)), LENGTH, string literals preserved, ADD_DAYS + FROM DUMMY, concatenation ||
+            string nestedHana = @"SELECT IFNULL(""U_TYPE"", 'FROM DUMMY TRIM(""A"")') FROM ""@TNX_INV_HDR"" WHERE UPPER(TRIM(""U_InstId"")) = UPPER(?) AND LENGTH(""U_XML"") > 0";
+            string nestedSql = HanaConnectionFactory.AdaptSql(DatabaseDialect.SqlServer, nestedHana, useNamedParameters: true);
+            AssertEqual("SELECT ISNULL([U_TYPE], 'FROM DUMMY TRIM(\"A\")') FROM [@TNX_INV_HDR] WHERE UPPER(LTRIM(RTRIM([U_InstId]))) = UPPER(@p0) AND DATALENGTH([U_XML]) > 0", nestedSql, "Nested TRIM and literal preservation");
+
+            string concatHana = @"SELECT (SELECT COUNT(*) FROM ""OINV"" WHERE ""DocDate"" < ADD_DAYS(CURRENT_DATE, -7)), CAST(""ObjType"" AS NVARCHAR(50)) || ':' || CAST(""DocEntry"" AS NVARCHAR(50)) FROM DUMMY";
+            string concatSql = HanaConnectionFactory.AdaptSql(DatabaseDialect.SqlServer, concatHana, useNamedParameters: true);
+            AssertTrue(concatSql.Contains("DATEADD(DAY, -7, CAST(GETDATE() AS DATE))"), "ADD_DAYS must become DATEADD(DAY, offset, expr): " + concatSql);
+            AssertTrue(concatSql.Contains(" + ':' + "), "|| outside literals must become +: " + concatSql);
+            AssertTrue(!concatSql.Contains("FROM DUMMY"), "FROM DUMMY must be removed: " + concatSql);
+
+            // 5. UNION ALL with LIMIT N wraps in derived table
+            string unionHana = @"SELECT 'OINV' AS ""Table"", ""DocEntry"" FROM ""OINV"" UNION ALL SELECT 'ORIN' AS ""Table"", ""DocEntry"" FROM ""ORIN"" LIMIT 20";
+            string unionSql = HanaConnectionFactory.AdaptSql(DatabaseDialect.SqlServer, unionHana, useNamedParameters: true);
+            AssertTrue(unionSql.StartsWith("SELECT TOP 20 * FROM ("), "UNION ALL with LIMIT 20 must wrap in SELECT TOP 20 * FROM (...): " + unionSql);
+
+            // 6. HANA dialect leaves SQL byte-identical
+            AssertEqual(oinvHana, HanaConnectionFactory.AdaptSql(DatabaseDialect.Hana, oinvHana), "HANA dialect must keep SQL untouched");
+        }
+
+        private static void TestSqlServer_ParameterBindingAndReadOnlyWrapper()
+        {
+            using (var sqlConn = new System.Data.SqlClient.SqlConnection("Server=sql01;Database=SBO_SQL;User Id=sa;Password=Secret!;"))
+            {
+                using (var roConn = new ReadOnlyHanaConnection(sqlConn))
+                {
+                    AssertEqual(DatabaseDialect.SqlServer, HanaConnectionFactory.GetConnectionDialect(roConn),
+                        "ReadOnlyHanaConnection wrapping SqlConnection must report SqlServer dialect");
+
+                    string adapted = HanaConnectionFactory.AdaptSql(roConn, @"SELECT ""DocEntry"" FROM ""OINV"" WHERE ""DocDate"" >= ? LIMIT ?");
+                    AssertTrue(adapted.Contains("SELECT TOP (@p1)"), "ReadOnlyHanaConnection wrapping SqlConnection must adapt to named @p1 TOP: " + adapted);
+
+                    // Ensure ReadOnlyHanaConnection enforces read-only on T-SQL queries as well
+                    using (var cmd = roConn.CreateCommand())
+                    {
+                        cmd.CommandText = "UPDATE [OINV] SET [U_ARSYNC] = @p0";
+                        bool threw = false;
+                        try { cmd.ExecuteNonQuery(); }
+                        catch (InvalidOperationException) { threw = true; }
+                        AssertTrue(threw, "ReadOnlyHanaConnection must reject T-SQL UPDATE");
+                    }
+                }
+
+                // Parameter naming for SqlCommand via AddParameter
+                using (var cmd = sqlConn.CreateCommand())
+                {
+                    cmd.CommandText = "SELECT [DocEntry] FROM [OINV] WHERE [DocDate] >= @p0 AND [DocEntry] = @p1";
+                    HanaConnectionFactory.AddParameter(cmd, "ignoredName", new DateTime(2026, 1, 1));
+                    HanaConnectionFactory.AddParameter(cmd, "limit", null);
+                    AssertEqual(2, cmd.Parameters.Count, "Two parameters must be added");
+                    AssertEqual("@p0", cmd.Parameters[0].ParameterName, "First SqlCommand parameter must be @p0");
+                    AssertEqual("@p1", cmd.Parameters[1].ParameterName, "Second SqlCommand parameter must be @p1");
+                    AssertEqual(DBNull.Value, cmd.Parameters[1].Value, "Null parameter value must map to DBNull.Value");
+                }
+            }
+        }
+
+        private static void TestSqlServer_TenantRegistryValidationAndFailureTracker()
+        {
+            var section = new TenantsSection();
+            var sqlTenant = new TenantElement
+            {
+                Id = "SQLTENANT",
+                Enabled = true,
+                CompanyDb = "SBO_SQL_LIVE",
+                DbType = "SqlServer",
+                HanaConnection = "Server=sql01;Database=SBO_SQL_LIVE;User Id=sa;Password=MyPass!;Encrypt=False;",
+                ServiceLayerUrl = "https://sl01:50000/b1s/v1/",
+                SapUser = "manager",
+                SapPassword = "slPassword",
+                DocTypeCode = "AP"
+            };
+            var badSchemaTenant = new TenantElement
+            {
+                Id = "SQLBADDB",
+                Enabled = true,
+                CompanyDb = "SBO_EXPECTED",
+                DbType = "SqlServer",
+                HanaConnection = "Server=sql01;Database=SBO_OTHER;User Id=sa;Password=MyPass!;",
+                ServiceLayerUrl = "https://sl01:50000/b1s/v1/",
+                SapUser = "manager",
+                SapPassword = "slPassword",
+                DocTypeCode = "AP"
+            };
+            section.Tenants.Add(sqlTenant);
+            section.Tenants.Add(badSchemaTenant);
+
+            var all = TenantRegistry.LoadAllTenants(
+                sectionProvider: () => section,
+                appSettingReader: key => key == "TenantLoopEnabled" ? "true" : null);
+
+            var loadedOk = all.FirstOrDefault(t => t.Id == "SQLTENANT");
+            AssertTrue(loadedOk != null && loadedOk.IsReady, "Valid SQL Server tenant must be ready, got reason: " + (loadedOk?.NotReadyReason ?? "null"));
+            AssertEqual("SqlServer", loadedOk.DbType, "DbType must be propagated to TenantContext");
+
+            var loadedMismatch = all.FirstOrDefault(t => t.Id == "SQLBADDB");
+            AssertTrue(loadedMismatch != null && !loadedMismatch.IsReady, "SQL Server Database/CompanyDb mismatch must mark tenant not ready");
+            AssertEqual("hanaConnection_invalid", loadedMismatch.NotReadyReason, "Database mismatch must report hanaConnection_invalid");
+
+            // Driver/connect message recognition
+            AssertTrue(TenantFailureTracker.IsConnectDnsOrDriverFailure(new TimeoutException("Connection timed out")),
+                "Timeout connect failure must trigger backoff");
+        }
+
+        private class FakeCooperativeTimeoutService : IAPInvoiceService
+        {
+            private readonly string _result;
+            private readonly bool _throwOce;
+
+            public FakeCooperativeTimeoutService(string result, bool throwOce = false)
+            {
+                _result = result;
+                _throwOce = throwOce;
+            }
+
+            public string SyncAllIncomingDocuments() => SyncAllIncomingDocuments(CancellationToken.None);
+            public string SyncAllIncomingDocuments(int? docEntry) => _result;
+            public string SyncTronStrideAPInvoices(string startDate = null, string endDate = null) => _result;
+            public string SyncTronStrideAPCreditMemos(string startDate = null, string endDate = null) => _result;
+            public string SyncTronStrideARInvoices(string startDate = null, string endDate = null) => _result;
+            public string GetRoutingType(int? docEntry = null) => "1";
+
+            public string SyncAllIncomingDocuments(CancellationToken cancellationToken)
+            {
+                // Force cooperative token cancellation to simulate hitting per-tenant timeout mid-batch
+                var field = typeof(CancellationToken).GetField("m_source", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                var cts = field?.GetValue(cancellationToken) as CancellationTokenSource;
+                cts?.Cancel();
+
+                if (_throwOce)
+                {
+                    throw new OperationCanceledException(cancellationToken);
+                }
+                return _result;
+            }
+        }
+
+        private static void TestCooperativeTimeoutWithPartialSuccessDoesNotFailCycle()
+        {
+            var tenant = new TenantContext(
+                id: "COOP1",
+                enabled: true,
+                companyDb: "SBO_COOP",
+                hanaConnection: "Server=sql01;Database=SBO_COOP;User Id=sa;Password=MyPass!;",
+                serviceLayerUrl: "https://sl01:50000/b1s/v1/",
+                sapUser: "manager",
+                sapPassword: "slPassword",
+                docTypeCode: "AP",
+                arSyncEnabled: true,
+                lookbackDays: 30,
+                batchSize: 50,
+                timeoutMinutes: 1,
+                provider: "TronStride",
+                dbType: "SqlServer");
+
+            // 1. AP job: cooperative stop returning [SUCCESS] must NOT throw and must NOT enter backoff
+            TenantFailureTracker.ResetAll();
+            var apSuccessTimeoutJob = new APInvoiceSyncJob(
+                tenantsProvider: () => new List<TenantContext> { tenant },
+                serviceFactory: _ => new FakeCooperativeTimeoutService("[SUCCESS] TronStride Document Sync Completed. Created: 41."));
+            apSuccessTimeoutJob.SyncAllIncomingDocuments();
+            AssertTrue(!TenantFailureTracker.ShouldSkipTenant(tenant.Id, out _),
+                "Cooperative partial [SUCCESS] stop must not put tenant in failure backoff");
+
+            // 2. AP job: timeout with OperationCanceledException must still throw InvalidOperationException
+            TenantFailureTracker.ResetAll();
+            var apHardTimeoutJob = new APInvoiceSyncJob(
+                tenantsProvider: () => new List<TenantContext> { tenant },
+                serviceFactory: _ => new FakeCooperativeTimeoutService(null, throwOce: true));
+            AssertThrows<InvalidOperationException>(() => apHardTimeoutJob.SyncAllIncomingDocuments(),
+                "Hard timeout throwing OperationCanceledException must still fail cycle");
+
+            // 3. AP job: timeout returning [ERROR] must still throw InvalidOperationException
+            TenantFailureTracker.ResetAll();
+            var apErrTimeoutJob = new APInvoiceSyncJob(
+                tenantsProvider: () => new List<TenantContext> { tenant },
+                serviceFactory: _ => new FakeCooperativeTimeoutService("[ERROR] Failed after cancel"));
+            AssertThrows<InvalidOperationException>(() => apErrTimeoutJob.SyncAllIncomingDocuments(),
+                "Timeout returning [ERROR] must still fail cycle");
+
+            // 4. AR job (TronStride): cooperative partial [SUCCESS] stop must NOT throw
+            TenantFailureTracker.ResetAll();
+            var arCoopJob = new ARInvoiceSyncJob(
+                tenantsProvider: () => new List<TenantContext> { tenant },
+                serviceFactory: _ => null,
+                tronStrideArSyncFactory: (t, ct) =>
+                {
+                    var field = typeof(CancellationToken).GetField("m_source", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                    (field?.GetValue(ct) as CancellationTokenSource)?.Cancel();
+                    return "[SUCCESS] TronStride AR Invoices Sync Completed. Processed: 42, Skipped: 1.";
+                });
+            arCoopJob.SyncAllArDocuments();
+            AssertTrue(!TenantFailureTracker.ShouldSkipTenant(tenant.Id, out _),
+                "AR cooperative partial [SUCCESS] stop must not put tenant in failure backoff");
+            TenantFailureTracker.ResetAll();
         }
 
 

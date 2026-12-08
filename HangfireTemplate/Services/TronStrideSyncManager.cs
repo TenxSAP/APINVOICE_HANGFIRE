@@ -38,6 +38,18 @@ namespace HangfireTemplate.Services
         private static readonly ConcurrentDictionary<string, SemaphoreSlim> _syncSemaphores =
             new ConcurrentDictionary<string, SemaphoreSlim>(StringComparer.OrdinalIgnoreCase);
 
+        private sealed class CachedSlSession
+        {
+            public CookieContainer Cookies { get; set; }
+            public DateTime ExpiresUtc { get; set; }
+        }
+
+        private static readonly ConcurrentDictionary<string, CachedSlSession> _slSessionCache =
+            new ConcurrentDictionary<string, CachedSlSession>(StringComparer.OrdinalIgnoreCase);
+
+        private static readonly ConcurrentDictionary<string, object> _slLoginLocks =
+            new ConcurrentDictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+
         internal static SemaphoreSlim GetSyncSemaphore(string scope, string tenantId = null)
         {
             string tid = !string.IsNullOrWhiteSpace(tenantId)
@@ -231,7 +243,7 @@ namespace HangfireTemplate.Services
         {
             using (var cmd = conn.CreateCommand())
             {
-                cmd.CommandText = query;
+                cmd.CommandText = HanaConnectionFactory.AdaptSql(conn, query);
                 using (var reader = cmd.ExecuteReader())
                 {
                     if (!reader.Read()) return null;
@@ -435,7 +447,7 @@ namespace HangfireTemplate.Services
                             conn.Open();
                             using (var cmd = conn.CreateCommand())
                             {
-                                cmd.CommandText = @"SELECT ""U_TY"" FROM ""ORIN"" WHERE ""DocEntry"" = ?";
+                                cmd.CommandText = HanaConnectionFactory.AdaptSql(conn, @"SELECT ""U_TY"" FROM ""ORIN"" WHERE ""DocEntry"" = ?");
                                 HanaConnectionFactory.AddParameter(cmd, "p1", docEntry.Value);
                                 object res = cmd.ExecuteScalar();
                                 if (res != null && res != DBNull.Value)
@@ -456,7 +468,7 @@ namespace HangfireTemplate.Services
                             conn.Open();
                             using (var cmd = conn.CreateCommand())
                             {
-                                cmd.CommandText = @"SELECT ""U_TY"" FROM ""OINV"" WHERE ""DocEntry"" = ?";
+                                cmd.CommandText = HanaConnectionFactory.AdaptSql(conn, @"SELECT ""U_TY"" FROM ""OINV"" WHERE ""DocEntry"" = ?");
                                 HanaConnectionFactory.AddParameter(cmd, "p1", docEntry.Value);
                                 object res = cmd.ExecuteScalar();
                                 if (res != null && res != DBNull.Value)
@@ -477,9 +489,9 @@ namespace HangfireTemplate.Services
                             conn.Open();
                             using (var cmd = conn.CreateCommand())
                             {
-                                cmd.CommandText = @"SELECT TOP 1 ""U_TY"" FROM ""@TNX_INV_HDR"" 
+                                cmd.CommandText = HanaConnectionFactory.AdaptSql(conn, @"SELECT TOP 1 ""U_TY"" FROM ""@TNX_INV_HDR"" 
                                                  WHERE ""DocEntry"" = ? 
-                                                    OR UPPER(TRIM(""U_InstId"")) = ?";
+                                                    OR UPPER(TRIM(""U_InstId"")) = ?");
                                 HanaConnectionFactory.AddParameter(cmd, "p1", docEntry.Value);
                                 HanaConnectionFactory.AddParameter(cmd, "p2", docEntry.Value.ToString());
                                 object res = cmd.ExecuteScalar();
@@ -521,7 +533,7 @@ namespace HangfireTemplate.Services
                         conn.Open();
                         using (var cmd = conn.CreateCommand())
                         {
-                            cmd.CommandText = @"SELECT TOP 1 T0.""U_TY"" FROM ""@TNX_INVF"" T0";
+                            cmd.CommandText = HanaConnectionFactory.AdaptSql(conn, @"SELECT TOP 1 T0.""U_TY"" FROM ""@TNX_INVF"" T0");
                             object res = cmd.ExecuteScalar();
                             if (res != null && res != DBNull.Value)
                             {
@@ -1307,7 +1319,7 @@ namespace HangfireTemplate.Services
 
                     using (var cmd = conn.CreateCommand())
                     {
-                        cmd.CommandText = query;
+                        cmd.CommandText = HanaConnectionFactory.AdaptSql(conn, query);
                         HanaConnectionFactory.AddParameter(cmd, "p1", trimmedId);
                         HanaConnectionFactory.AddParameter(cmd, "p2", trimmedId);
                         int count = Convert.ToInt32(cmd.ExecuteScalar());
@@ -1778,126 +1790,194 @@ namespace HangfireTemplate.Services
             return SendJsonToServiceLayer(patchFields, transactionId, "PATCH", "PATCH", docEntry);
         }
 
+        private CookieContainer GetOrLoginServiceLayerCookies(
+            string serviceLayerUrl,
+            string companyDb,
+            string serviceUser,
+            string servicePassword,
+            string transactionId,
+            bool forceRefresh)
+        {
+            string sessionKey = $"{serviceLayerUrl}|{companyDb}|{serviceUser}";
+            if (!forceRefresh &&
+                _slSessionCache.TryGetValue(sessionKey, out CachedSlSession existing) &&
+                existing?.Cookies != null &&
+                DateTime.UtcNow < existing.ExpiresUtc)
+            {
+                return existing.Cookies;
+            }
+
+            object loginLock = _slLoginLocks.GetOrAdd(sessionKey, _ => new object());
+            lock (loginLock)
+            {
+                if (!forceRefresh &&
+                    _slSessionCache.TryGetValue(sessionKey, out CachedSlSession rechecked) &&
+                    rechecked?.Cookies != null &&
+                    DateTime.UtcNow < rechecked.ExpiresUtc)
+                {
+                    return rechecked.Cookies;
+                }
+
+                string loginUrl = serviceLayerUrl + "Login";
+                var dicLoginUser = new Dictionary<string, string>
+                {
+                    { "CompanyDB", companyDb },
+                    { "UserName", serviceUser },
+                    { "Password", servicePassword }
+                };
+                string loginJsonString = JsonConvert.SerializeObject(dicLoginUser);
+
+                Exception lastEx = null;
+                for (int attempt = 0; attempt < 2; attempt++)
+                {
+                    try
+                    {
+                        var container = new CookieContainer();
+                        var loginRequest = (HttpWebRequest)WebRequest.Create(loginUrl);
+                        loginRequest.ContentType = "application/json";
+                        loginRequest.Method = "POST";
+                        loginRequest.CookieContainer = container;
+                        loginRequest.ProtocolVersion = HttpVersion.Version10;
+
+                        using (var sw = new StreamWriter(loginRequest.GetRequestStream()))
+                        {
+                            sw.Write(loginJsonString);
+                            sw.Flush();
+                        }
+
+                        using (var loginResponse = (HttpWebResponse)loginRequest.GetResponse())
+                        {
+                            Uri slUri = new Uri(serviceLayerUrl);
+                            string[] setCookieHeaders = loginResponse.Headers.GetValues("Set-Cookie");
+                            if (setCookieHeaders != null)
+                            {
+                                foreach (string headerVal in setCookieHeaders)
+                                {
+                                    if (string.IsNullOrWhiteSpace(headerVal)) continue;
+                                    try
+                                    {
+                                        container.SetCookies(slUri, headerVal);
+                                    }
+                                    catch { }
+                                }
+                            }
+                        }
+
+                        _slSessionCache[sessionKey] = new CachedSlSession
+                        {
+                            Cookies = container,
+                            ExpiresUtc = DateTime.UtcNow.AddMinutes(20)
+                        };
+                        return container;
+                    }
+                    catch (WebException ex)
+                    {
+                        string errRespBody = string.Empty;
+                        if (ex.Response != null)
+                        {
+                            using (var sr = new StreamReader(ex.Response.GetResponseStream()))
+                            {
+                                errRespBody = sr.ReadToEnd();
+                            }
+                        }
+
+                        bool isTransientSaml = (ex.Response as HttpWebResponse)?.StatusCode == HttpStatusCode.InternalServerError ||
+                                               errRespBody.IndexOf("SAML", StringComparison.OrdinalIgnoreCase) >= 0;
+                        if (attempt == 0 && isTransientSaml)
+                        {
+                            Thread.Sleep(500);
+                            continue;
+                        }
+
+                        string loginErrMsg = "Service Layer Login Failed: " + ex.Message + " | Response: " + errRespBody;
+                        lastEx = new Exception(loginErrMsg);
+                        break;
+                    }
+                }
+
+                _slSessionCache.TryRemove(sessionKey, out _);
+                if (lastEx != null)
+                {
+                    WriteLogToFileAsync(transactionId, "ERROR", lastEx.Message).GetAwaiter().GetResult();
+                    throw lastEx;
+                }
+
+                throw new Exception("Service Layer Login Failed.");
+            }
+        }
+
         private async Task<bool> SendJsonToServiceLayer(JObject oJson, string transactionId, string invType, string httpMethod, int? patchDocEntry)
         {
             string serviceLayerUrl = GetServiceLayerUrl();
             if (!serviceLayerUrl.EndsWith("/")) serviceLayerUrl += "/";
-            string loginUrl = serviceLayerUrl + "Login";
 
             ServicePointManager.Expect100Continue = true;
             ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
             ServicePointManager.ServerCertificateValidationCallback = (sender, cert, chain, sslPolicyErrors) => true;
 
-            var loginRequest = (HttpWebRequest)WebRequest.Create(loginUrl);
-            loginRequest.ContentType = "application/json";
-            loginRequest.Method = "POST";
-
             string companyDb = GetCompanyDb();
             string serviceUser = GetSapUser();
             string servicePassword = GetSapPassword();
 
-            var dicLoginUser = new Dictionary<string, string>
-            {
-                { "CompanyDB", companyDb },
-                { "UserName", serviceUser },
-                { "Password", servicePassword }
-            };
+            CookieContainer cookieContainer = GetOrLoginServiceLayerCookies(
+                serviceLayerUrl, companyDb, serviceUser, servicePassword, transactionId, forceRefresh: false);
 
-            string loginJsonString = JsonConvert.SerializeObject(dicLoginUser);
-            using (var sw = new StreamWriter(loginRequest.GetRequestStream()))
-            {
-                sw.Write(loginJsonString);
-                sw.Flush();
-            }
-
-            loginRequest.ProtocolVersion = HttpVersion.Version10;
-
-            string b1SessionCookie = string.Empty;
-            try
-            {
-                using (var loginResponse = (HttpWebResponse)loginRequest.GetResponse())
-                {
-                    for (int i = 0; i < loginResponse.Headers.Count; i++)
-                    {
-                        string headerKey = loginResponse.Headers.GetKey(i);
-                        if (headerKey == "Set-Cookie")
-                        {
-                            string headerVal = loginResponse.Headers.Get(i);
-                            if (headerVal.Contains("B1SESSION"))
-                            {
-                                var parts = headerVal.Split(';');
-                                b1SessionCookie = parts[0].Trim();
-                                break;
-                            }
-                        }
-                    }
-                }
-            }
-            catch (WebException ex)
-            {
-                string errRespBody = string.Empty;
-                if (ex.Response != null)
-                {
-                    using (var sr = new StreamReader(ex.Response.GetResponseStream()))
-                    {
-                        errRespBody = sr.ReadToEnd();
-                    }
-                }
-                string loginErrMsg = "Service Layer Login Failed: " + ex.Message + " | Response: " + errRespBody;
-                await WriteLogToFileAsync(transactionId, "ERROR", loginErrMsg);
-                throw new Exception(loginErrMsg);
-            }
-
-            // POST or PATCH UDO to Service Layer
+            // POST or PATCH UDO to Service Layer (with 401 session refresh retry)
             string targetUdo = TenantContext.Current?.UdoEndpoint ?? "TNX_INV_UDO";
             string udoUrl = patchDocEntry.HasValue
                 ? $"{serviceLayerUrl}{targetUdo}({patchDocEntry.Value})"
                 : $"{serviceLayerUrl}{targetUdo}";
-            var udoRequest = (HttpWebRequest)WebRequest.Create(udoUrl);
-            udoRequest.ContentType = "application/json";
-            udoRequest.Method = string.IsNullOrWhiteSpace(httpMethod) ? "POST" : httpMethod;
-
-            if (!string.IsNullOrEmpty(b1SessionCookie))
-            {
-                var container = new CookieContainer();
-                container.Add(new Uri(udoUrl), new Cookie("B1SESSION", b1SessionCookie.Replace("B1SESSION=", "")));
-                udoRequest.CookieContainer = container;
-            }
-
             string jsonText = oJson.ToString(Formatting.None);
-            using (var sw = new StreamWriter(udoRequest.GetRequestStream()))
-            {
-                sw.Write(jsonText);
-                sw.Flush();
-            }
-
-            udoRequest.ProtocolVersion = HttpVersion.Version10;
+            string effectiveMethod = string.IsNullOrWhiteSpace(httpMethod) ? "POST" : httpMethod;
 
             string responseText = string.Empty;
-            try
+            for (int udoAttempt = 0; udoAttempt < 2; udoAttempt++)
             {
-                using (var udoResponse = (HttpWebResponse)udoRequest.GetResponse())
-                using (var sr = new StreamReader(udoResponse.GetResponseStream()))
+                var udoRequest = (HttpWebRequest)WebRequest.Create(udoUrl);
+                udoRequest.ContentType = "application/json";
+                udoRequest.Method = effectiveMethod;
+                udoRequest.CookieContainer = cookieContainer;
+                udoRequest.ProtocolVersion = HttpVersion.Version10;
+
+                using (var sw = new StreamWriter(udoRequest.GetRequestStream()))
                 {
-                    responseText = sr.ReadToEnd();
+                    sw.Write(jsonText);
+                    sw.Flush();
                 }
-            }
-            catch (WebException ex)
-            {
-                string errRespBody = string.Empty;
-                if (ex.Response != null)
+
+                try
                 {
-                    using (var sr = new StreamReader(ex.Response.GetResponseStream()))
+                    using (var udoResponse = (HttpWebResponse)udoRequest.GetResponse())
+                    using (var sr = new StreamReader(udoResponse.GetResponseStream()))
                     {
-                        errRespBody = sr.ReadToEnd();
+                        responseText = sr.ReadToEnd();
                     }
+                    break;
                 }
-                string udoErrMsg = $"Service Layer UDO {udoRequest.Method} Failed: " + ex.Message + " | Response: " + errRespBody;
-                await WriteLogToFileAsync(transactionId, "ERROR", udoErrMsg);
-                throw new Exception(udoErrMsg);
+                catch (WebException ex)
+                {
+                    if (udoAttempt == 0 && (ex.Response as HttpWebResponse)?.StatusCode == HttpStatusCode.Unauthorized)
+                    {
+                        cookieContainer = GetOrLoginServiceLayerCookies(
+                            serviceLayerUrl, companyDb, serviceUser, servicePassword, transactionId, forceRefresh: true);
+                        continue;
+                    }
+
+                    string errRespBody = string.Empty;
+                    if (ex.Response != null)
+                    {
+                        using (var sr = new StreamReader(ex.Response.GetResponseStream()))
+                        {
+                            errRespBody = sr.ReadToEnd();
+                        }
+                    }
+                    string udoErrMsg = $"Service Layer UDO {effectiveMethod} Failed: " + ex.Message + " | Response: " + errRespBody;
+                    await WriteLogToFileAsync(transactionId, "ERROR", udoErrMsg);
+                    throw new Exception(udoErrMsg);
+                }
             }
 
-            if (string.Equals(udoRequest.Method, "PATCH", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(effectiveMethod, "PATCH", StringComparison.OrdinalIgnoreCase))
             {
                 await WriteLogToFileAsync(transactionId, "INFO", $"[TRONSTRIDE] UDO patched successfully (DocEntry: {patchDocEntry}).");
                 return true;
@@ -2258,7 +2338,7 @@ namespace HangfireTemplate.Services
                     {
                         using (var cmd = conn.CreateCommand())
                         {
-                            cmd.CommandText = $@"SELECT TOP 1 ""DocEntry"", ""DocTotal"", COALESCE(""U_UUID"", '') FROM ""{targetTable}"" WHERE UPPER(TRIM(""U_UUID"")) = UPPER(?)";
+                            cmd.CommandText = HanaConnectionFactory.AdaptSql(conn, $@"SELECT TOP 1 ""DocEntry"", ""DocTotal"", COALESCE(""U_UUID"", '') FROM ""{targetTable}"" WHERE UPPER(TRIM(""U_UUID"")) = UPPER(?)");
                             HanaConnectionFactory.AddParameter(cmd, "pUuid", uuid);
                             using (var r = cmd.ExecuteReader())
                             {
@@ -2279,10 +2359,10 @@ namespace HangfireTemplate.Services
                         string altKey = !string.IsNullOrWhiteSpace(invoiceRef) ? invoiceRef : numKey;
                         using (var cmd = conn.CreateCommand())
                         {
-                            cmd.CommandText = $@"SELECT TOP 1 ""DocEntry"", ""DocTotal"", COALESCE(""U_UUID"", '') FROM ""{targetTable}""
+                            cmd.CommandText = HanaConnectionFactory.AdaptSql(conn, $@"SELECT TOP 1 ""DocEntry"", ""DocTotal"", COALESCE(""U_UUID"", '') FROM ""{targetTable}""
                                                  WHERE CAST(""DocNum"" AS NVARCHAR(50)) = ?
                                                     OR UPPER(TRIM(""NumAtCard"")) = UPPER(?)
-                                                    OR UPPER(TRIM(""NumAtCard"")) = UPPER(?)";
+                                                    OR UPPER(TRIM(""NumAtCard"")) = UPPER(?)");
                             HanaConnectionFactory.AddParameter(cmd, "p1", numKey);
                             HanaConnectionFactory.AddParameter(cmd, "p2", numKey);
                             HanaConnectionFactory.AddParameter(cmd, "p3", altKey);
@@ -2314,12 +2394,12 @@ namespace HangfireTemplate.Services
 
                     using (var upd = conn.CreateCommand())
                     {
-                        upd.CommandText = $@"UPDATE ""{targetTable}""
+                        upd.CommandText = HanaConnectionFactory.AdaptSql(conn, $@"UPDATE ""{targetTable}""
                                              SET ""U_RECONID"" = ?,
                                                  ""U_RECONSTS"" = ?,
                                                  ""U_STATUS"" = ?,
                                                  ""U_UUID"" = ?
-                                             WHERE ""DocEntry"" = ?";
+                                             WHERE ""DocEntry"" = ?");
                         HanaConnectionFactory.AddParameter(upd, "p1", ClampField(entryId, 200));
                         HanaConnectionFactory.AddParameter(upd, "p2", ClampField(sapReconText, 200));
                         HanaConnectionFactory.AddParameter(upd, "p3", ClampField(status, 254));
@@ -2383,7 +2463,7 @@ namespace HangfireTemplate.Services
                                              WHERE ""DocEntry"" = ?";
                         using (var cmd = conn.CreateCommand())
                         {
-                            cmd.CommandText = updateSql;
+                            cmd.CommandText = HanaConnectionFactory.AdaptSql(conn, updateSql);
                             HanaConnectionFactory.AddParameter(cmd, "p1", ClampField(direction, 15));
                             HanaConnectionFactory.AddParameter(cmd, "p2", status ?? "");
                             HanaConnectionFactory.AddParameter(cmd, "p3", ClampField(reconSummary, 200));
@@ -2406,7 +2486,7 @@ namespace HangfireTemplate.Services
 
                         using (var xmlCheck = conn.CreateCommand())
                         {
-                            xmlCheck.CommandText = @"SELECT CASE WHEN (""U_XML"" IS NULL OR LENGTH(""U_XML"") = 0) THEN 1 ELSE 0 END FROM ""@TNX_INV_HDR"" WHERE ""DocEntry"" = ?";
+                            xmlCheck.CommandText = HanaConnectionFactory.AdaptSql(conn, @"SELECT CASE WHEN (""U_XML"" IS NULL OR LENGTH(""U_XML"") = 0) THEN 1 ELSE 0 END FROM ""@TNX_INV_HDR"" WHERE ""DocEntry"" = ?");
                             HanaConnectionFactory.AddParameter(xmlCheck, "pDoc", existingDocEntry);
                             object res = xmlCheck.ExecuteScalar();
                             needsXmlBackfill = res != null && Convert.ToInt32(res) == 1;
@@ -2474,7 +2554,7 @@ namespace HangfireTemplate.Services
                                       OR UPPER(TRIM(""U_UUID"")) = UPPER(?))";
                     using (var cmd = conn.CreateCommand())
                     {
-                        cmd.CommandText = sql;
+                        cmd.CommandText = HanaConnectionFactory.AdaptSql(conn, sql);
                         if (filterByType && !string.Equals(docType.Trim(), "AP", StringComparison.OrdinalIgnoreCase))
                         {
                             HanaConnectionFactory.AddParameter(cmd, "pType", docType.Trim());

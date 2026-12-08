@@ -185,7 +185,7 @@ namespace HangfireTemplate.Diagnostics.Commands
                     // Validate schema matches companyDb
                     using (var cmd = roConn.CreateCommand())
                     {
-                        cmd.CommandText = "SELECT CURRENT_SCHEMA FROM DUMMY";
+                        cmd.CommandText = HanaConnectionFactory.GetCurrentSchemaQuery(roConn);
                         report.HanaCurrentSchema = cmd.ExecuteScalar()?.ToString()?.Trim();
                     }
 
@@ -194,13 +194,13 @@ namespace HangfireTemplate.Diagnostics.Commands
                     {
                         using (var cmd = roConn.CreateCommand())
                         {
-                            cmd.CommandText = "SELECT VERSION FROM M_DATABASE";
+                            cmd.CommandText = HanaConnectionFactory.GetServerVersionQuery(roConn);
                             report.HanaVersion = cmd.ExecuteScalar()?.ToString()?.Trim();
                         }
                     }
                     catch
                     {
-                        report.HanaVersion = "HANA (version query unavailable)";
+                        report.HanaVersion = "DB version query unavailable";
                     }
 
                     // CUFD check
@@ -225,7 +225,7 @@ namespace HangfireTemplate.Diagnostics.Commands
             {
                 using (var cmd = roConn.CreateCommand())
                 {
-                    cmd.CommandText = "SELECT \"TableID\", \"AliasID\" FROM CUFD WHERE \"TableID\" IN ('@TNX_INV_HDR', 'OINV', 'ORIN') AND \"AliasID\" IN ('TYPE', 'SAPID', 'ARSYNC', 'ARSYNCDT', 'ARSYNCMSG')";
+                    cmd.CommandText = HanaConnectionFactory.AdaptSql(roConn, "SELECT \"TableID\", \"AliasID\" FROM CUFD WHERE \"TableID\" IN ('@TNX_INV_HDR', 'OINV', 'ORIN') AND \"AliasID\" IN ('TYPE', 'SAPID', 'ARSYNC', 'ARSYNCDT', 'ARSYNCMSG')");
                     using (var reader = cmd.ExecuteReader())
                     {
                         var found = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -264,7 +264,7 @@ namespace HangfireTemplate.Diagnostics.Commands
                 // Counts by U_TYPE
                 using (var cmd = roConn.CreateCommand())
                 {
-                    cmd.CommandText = "SELECT IFNULL(\"U_TYPE\", '(empty)'), COUNT(*) FROM \"@TNX_INV_HDR\" GROUP BY IFNULL(\"U_TYPE\", '(empty)')";
+                    cmd.CommandText = HanaConnectionFactory.AdaptSql(roConn, "SELECT IFNULL(\"U_TYPE\", '(empty)'), COUNT(*) FROM \"@TNX_INV_HDR\" GROUP BY IFNULL(\"U_TYPE\", '(empty)')");
                     using (var reader = cmd.ExecuteReader())
                     {
                         while (reader.Read())
@@ -279,14 +279,14 @@ namespace HangfireTemplate.Diagnostics.Commands
                 // Missing U_TYPE
                 using (var cmd = roConn.CreateCommand())
                 {
-                    cmd.CommandText = "SELECT COUNT(*) FROM \"@TNX_INV_HDR\" WHERE \"U_TYPE\" IS NULL OR TRIM(\"U_TYPE\") = ''";
+                    cmd.CommandText = HanaConnectionFactory.AdaptSql(roConn, "SELECT COUNT(*) FROM \"@TNX_INV_HDR\" WHERE \"U_TYPE\" IS NULL OR TRIM(\"U_TYPE\") = ''");
                     report.RowsMissingType = Convert.ToInt32(cmd.ExecuteScalar());
                 }
 
                 // Counts by status
                 using (var cmd = roConn.CreateCommand())
                 {
-                    cmd.CommandText = "SELECT IFNULL(\"U_STATUS\", '(null)'), COUNT(*) FROM \"@TNX_INV_HDR\" GROUP BY IFNULL(\"U_STATUS\", '(null)')";
+                    cmd.CommandText = HanaConnectionFactory.AdaptSql(roConn, "SELECT IFNULL(\"U_STATUS\", '(null)'), COUNT(*) FROM \"@TNX_INV_HDR\" GROUP BY IFNULL(\"U_STATUS\", '(null)')");
                     using (var reader = cmd.ExecuteReader())
                     {
                         while (reader.Read())
@@ -301,7 +301,7 @@ namespace HangfireTemplate.Diagnostics.Commands
                 // Last 10 headers
                 using (var cmd = roConn.CreateCommand())
                 {
-                    cmd.CommandText = "SELECT \"DocEntry\", \"U_InstId\", \"U_TransID\", \"U_TYPE\", \"U_SAPID\", IFNULL(CAST(\"CreateDate\" AS NVARCHAR(30)), '') FROM \"@TNX_INV_HDR\" ORDER BY \"DocEntry\" DESC LIMIT 10";
+                    cmd.CommandText = HanaConnectionFactory.AdaptSql(roConn, "SELECT \"DocEntry\", \"U_InstId\", \"U_TransID\", \"U_TYPE\", \"U_SAPID\", IFNULL(CAST(\"CreateDate\" AS NVARCHAR(30)), '') FROM \"@TNX_INV_HDR\" ORDER BY \"DocEntry\" DESC LIMIT 10");
                     using (var reader = cmd.ExecuteReader())
                     {
                         while (reader.Read())

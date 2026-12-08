@@ -3,11 +3,13 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Data;
 using System.Data.Odbc;
+using System.Data.SqlClient;
 using System.Diagnostics;
 using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Principal;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using HangfireTemplate.Config;
@@ -15,9 +17,15 @@ using Microsoft.Win32;
 
 namespace HangfireTemplate.Services
 {
+    public enum DatabaseDialect
+    {
+        Hana,
+        SqlServer
+    }
+
     /// <summary>
-    /// Central factory for SAP HANA database connectivity supporting both
-    /// ODBC (System.Data.Odbc) and Native (Sap.Data.Hana) drivers automatically.
+    /// Central factory for SAP HANA and Microsoft SQL Server database connectivity supporting
+    /// SAP HANA ODBC / Native (Sap.Data.Hana) and SQL Server (SqlClient / ODBC) automatically.
     /// </summary>
     public static class HanaConnectionFactory
     {
@@ -164,9 +172,96 @@ namespace HangfireTemplate.Services
         }
 
         /// <summary>
-        /// Creates an IDbConnection instance using either OdbcConnection (for ODBC strings)
-        /// or Sap.Data.Hana.HanaConnection (for native strings).
-        /// For ODBC strings with HDBODBC32/HDBODBC, driver auto-matching is applied in memory.
+        /// Detects if an ODBC connection string targets Microsoft SQL Server.
+        /// </summary>
+        public static bool IsSqlServerOdbc(string connectionString)
+        {
+            if (string.IsNullOrWhiteSpace(connectionString)) return false;
+            if (connectionString.IndexOf("DRIVER=", StringComparison.OrdinalIgnoreCase) < 0) return false;
+            string driver = ParseDriverName(connectionString);
+            return !string.IsNullOrWhiteSpace(driver)
+                && driver.IndexOf("SQL Server", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        /// <summary>
+        /// Detects whether the connection string (or optional explicit dbType) targets Microsoft SQL Server.
+        /// </summary>
+        public static bool IsSqlServer(string connectionString, string explicitDbType = null)
+        {
+            return DetectDatabaseDialect(connectionString, explicitDbType) == DatabaseDialect.SqlServer;
+        }
+
+        /// <summary>
+        /// Determines the database dialect (Hana or SqlServer) from an optional explicit dbType
+        /// or by inspecting connection string keywords without hardcoding environment values.
+        /// </summary>
+        public static DatabaseDialect DetectDatabaseDialect(string connectionString, string explicitDbType = null)
+        {
+            if (!string.IsNullOrWhiteSpace(explicitDbType))
+            {
+                string norm = explicitDbType.Trim();
+                if (norm.Equals("SqlServer", StringComparison.OrdinalIgnoreCase)
+                    || norm.Equals("MSSQL", StringComparison.OrdinalIgnoreCase)
+                    || norm.Equals("SQL", StringComparison.OrdinalIgnoreCase))
+                {
+                    return DatabaseDialect.SqlServer;
+                }
+                if (norm.Equals("Hana", StringComparison.OrdinalIgnoreCase)
+                    || norm.Equals("HANA", StringComparison.OrdinalIgnoreCase))
+                {
+                    return DatabaseDialect.Hana;
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(connectionString))
+            {
+                return DatabaseDialect.Hana;
+            }
+
+            // Explicit HANA markers take precedence
+            if (connectionString.IndexOf("SERVERNODE=", StringComparison.OrdinalIgnoreCase) >= 0
+                || connectionString.IndexOf("CurrentSchema=", StringComparison.OrdinalIgnoreCase) >= 0
+                || connectionString.IndexOf("Current Schema=", StringComparison.OrdinalIgnoreCase) >= 0
+                || Regex.IsMatch(connectionString, @"\bCS\s*=", RegexOptions.IgnoreCase)
+                || connectionString.IndexOf("HDBODBC", StringComparison.OrdinalIgnoreCase) >= 0
+                || connectionString.IndexOf("B1CRH", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return DatabaseDialect.Hana;
+            }
+
+            // SQL Server markers (SqlClient or SQL Server ODBC)
+            if (IsSqlServerOdbc(connectionString)
+                || Regex.IsMatch(connectionString, @"\b(?:Database|Initial\s+Catalog|Data\s+Source|Integrated\s+Security|Trusted_Connection|TrustServerCertificate|MultipleActiveResultSets)\s*=", RegexOptions.IgnoreCase))
+            {
+                return DatabaseDialect.SqlServer;
+            }
+
+            return DatabaseDialect.Hana;
+        }
+
+        /// <summary>
+        /// Determines the DatabaseDialect for an open or initialized IDbConnection.
+        /// </summary>
+        public static DatabaseDialect GetConnectionDialect(IDbConnection connection)
+        {
+            if (connection == null) return DatabaseDialect.Hana;
+            if (connection is SqlConnection) return DatabaseDialect.SqlServer;
+            if (connection is Sap.Data.Hana.HanaConnection) return DatabaseDialect.Hana;
+
+            string connStr = null;
+            try { connStr = connection.ConnectionString; } catch { }
+            if (!string.IsNullOrWhiteSpace(connStr))
+            {
+                return DetectDatabaseDialect(connStr, TenantContext.Current?.DbType);
+            }
+
+            return DatabaseDialect.Hana;
+        }
+
+        /// <summary>
+        /// Creates an IDbConnection instance using SqlConnection (for SQL Server native),
+        /// OdbcConnection (for HANA or SQL Server ODBC), or Sap.Data.Hana.HanaConnection (for HANA native).
+        /// For HANA ODBC strings with HDBODBC32/HDBODBC, driver auto-matching is applied in memory.
         /// </summary>
         public static IDbConnection CreateConnection(string connectionString)
         {
@@ -175,8 +270,16 @@ namespace HangfireTemplate.Services
 
             if (IsOdbc(connectionString))
             {
+                if (IsSqlServerOdbc(connectionString))
+                {
+                    return new OdbcConnection(connectionString);
+                }
                 string effectiveConn = ResolveEffectiveConnectionString(connectionString);
                 return new OdbcConnection(effectiveConn);
+            }
+            else if (IsSqlServer(connectionString, TenantContext.Current?.DbType))
+            {
+                return new SqlConnection(connectionString);
             }
             else
             {
@@ -186,7 +289,7 @@ namespace HangfireTemplate.Services
         }
 
         /// <summary>
-        /// Creates an IDbCommand with optional command text and transaction.
+        /// Creates an IDbCommand with optional command text (automatically adapted for the connection dialect) and transaction.
         /// </summary>
         public static IDbCommand CreateCommand(IDbConnection connection, string commandText = null, IDbTransaction transaction = null)
         {
@@ -194,7 +297,7 @@ namespace HangfireTemplate.Services
             var cmd = connection.CreateCommand();
             if (!string.IsNullOrWhiteSpace(commandText))
             {
-                cmd.CommandText = commandText;
+                cmd.CommandText = AdaptSql(connection, commandText);
             }
             if (transaction != null)
             {
@@ -205,61 +308,552 @@ namespace HangfireTemplate.Services
 
         /// <summary>
         /// Adds a positional parameter in a driver-neutral way.
-        /// Both ODBC and Sap.Data.Hana use '?' placeholders and positional order.
+        /// ODBC and Sap.Data.Hana use '?' placeholders; SqlCommand uses sequential '@p0', '@p1', ... named parameters.
         /// </summary>
         public static IDbDataParameter AddParameter(IDbCommand command, string name, object value)
         {
             if (command == null) throw new ArgumentNullException(nameof(command));
             var param = command.CreateParameter();
-            param.ParameterName = name ?? string.Empty;
+            if (command is SqlCommand)
+            {
+                param.ParameterName = "@p" + command.Parameters.Count;
+            }
+            else
+            {
+                param.ParameterName = name ?? string.Empty;
+            }
             param.Value = value ?? DBNull.Value;
             command.Parameters.Add(param);
             return param;
         }
 
         /// <summary>
-        /// Reads schema from CS=, CURRENTSCHEMA=, or "Current Schema=" (strips braces and whitespace).
+        /// Returns the query to retrieve the active schema/database name for the connection dialect.
+        /// </summary>
+        public static string GetCurrentSchemaQuery(IDbConnection connection)
+        {
+            return GetConnectionDialect(connection) == DatabaseDialect.SqlServer
+                ? "SELECT DB_NAME()"
+                : "SELECT CURRENT_SCHEMA FROM DUMMY";
+        }
+
+        /// <summary>
+        /// Returns the query to retrieve the database server version for the connection dialect.
+        /// </summary>
+        public static string GetServerVersionQuery(IDbConnection connection)
+        {
+            return GetConnectionDialect(connection) == DatabaseDialect.SqlServer
+                ? "SELECT @@VERSION"
+                : "SELECT VERSION FROM M_DATABASE";
+        }
+
+        /// <summary>
+        /// Adapts a HANA-authored SQL statement to Microsoft SQL Server T-SQL when executing against
+        /// a SQL Server connection. Returns HANA SQL unchanged when executing against SAP HANA.
+        /// </summary>
+        public static string AdaptSql(IDbConnection connection, string hanaSql)
+        {
+            if (string.IsNullOrWhiteSpace(hanaSql)) return hanaSql;
+            if (GetConnectionDialect(connection) != DatabaseDialect.SqlServer)
+            {
+                return hanaSql;
+            }
+
+            bool useNamedParams = connection is SqlConnection || (!IsOdbc(connection.ConnectionString) && GetConnectionDialect(connection) == DatabaseDialect.SqlServer);
+            return AdaptSql(DatabaseDialect.SqlServer, hanaSql, useNamedParams);
+        }
+
+        /// <summary>
+        /// Adapts a HANA-authored SQL statement for the specified dialect.
+        /// </summary>
+        public static string AdaptSql(DatabaseDialect dialect, string hanaSql, bool useNamedParameters = true)
+        {
+            if (dialect != DatabaseDialect.SqlServer || string.IsNullOrWhiteSpace(hanaSql))
+            {
+                return hanaSql;
+            }
+
+            string sql = hanaSql;
+
+            // 1. Replace positional '?' placeholders with '@p0', '@p1', ... BEFORE moving LIMIT into TOP (@pN)
+            if (useNamedParameters)
+            {
+                sql = ReplacePositionalParametersOutsideLiterals(sql);
+            }
+
+            // 2. Replace double-quoted identifiers "..." with [...] outside single-quoted literals
+            sql = ReplaceDoubleQuotedIdentifiersOutsideLiterals(sql);
+
+            // 3. Replace HANA-specific functions, concatenation, CURRENT_DATE, ADD_DAYS, TRIM, and FROM DUMMY outside literals
+            sql = ReplaceHanaFunctionsOutsideLiterals(sql);
+
+            // 4. Rewrite trailing LIMIT clauses to T-SQL TOP or OFFSET/FETCH
+            sql = RewriteLimitToSqlServer(sql, useNamedParameters);
+
+            return sql;
+        }
+
+        private static string ReplacePositionalParametersOutsideLiterals(string sql)
+        {
+            var sb = new StringBuilder(sql.Length + 16);
+            bool inSingleQuote = false;
+            bool inDoubleQuote = false;
+            bool inBracket = false;
+            int paramIndex = 0;
+
+            for (int i = 0; i < sql.Length; i++)
+            {
+                char c = sql[i];
+                if (inSingleQuote)
+                {
+                    sb.Append(c);
+                    if (c == '\'')
+                    {
+                        if (i + 1 < sql.Length && sql[i + 1] == '\'')
+                        {
+                            sb.Append(sql[++i]);
+                        }
+                        else
+                        {
+                            inSingleQuote = false;
+                        }
+                    }
+                }
+                else if (inDoubleQuote)
+                {
+                    sb.Append(c);
+                    if (c == '"')
+                    {
+                        if (i + 1 < sql.Length && sql[i + 1] == '"')
+                        {
+                            sb.Append(sql[++i]);
+                        }
+                        else
+                        {
+                            inDoubleQuote = false;
+                        }
+                    }
+                }
+                else if (inBracket)
+                {
+                    sb.Append(c);
+                    if (c == ']')
+                    {
+                        inBracket = false;
+                    }
+                }
+                else if (c == '\'')
+                {
+                    inSingleQuote = true;
+                    sb.Append(c);
+                }
+                else if (c == '"')
+                {
+                    inDoubleQuote = true;
+                    sb.Append(c);
+                }
+                else if (c == '[')
+                {
+                    inBracket = true;
+                    sb.Append(c);
+                }
+                else if (c == '?')
+                {
+                    sb.Append("@p").Append(paramIndex++);
+                }
+                else
+                {
+                    sb.Append(c);
+                }
+            }
+
+            return sb.ToString();
+        }
+
+        private static string ReplaceDoubleQuotedIdentifiersOutsideLiterals(string sql)
+        {
+            var sb = new StringBuilder(sql.Length);
+            bool inSingleQuote = false;
+
+            for (int i = 0; i < sql.Length; i++)
+            {
+                char c = sql[i];
+                if (inSingleQuote)
+                {
+                    sb.Append(c);
+                    if (c == '\'')
+                    {
+                        if (i + 1 < sql.Length && sql[i + 1] == '\'')
+                        {
+                            sb.Append(sql[++i]);
+                        }
+                        else
+                        {
+                            inSingleQuote = false;
+                        }
+                    }
+                }
+                else if (c == '\'')
+                {
+                    inSingleQuote = true;
+                    sb.Append(c);
+                }
+                else if (c == '"')
+                {
+                    int closeIdx = -1;
+                    var ident = new StringBuilder();
+                    for (int j = i + 1; j < sql.Length; j++)
+                    {
+                        if (sql[j] == '"')
+                        {
+                            if (j + 1 < sql.Length && sql[j + 1] == '"')
+                            {
+                                ident.Append('"');
+                                j++;
+                            }
+                            else
+                            {
+                                closeIdx = j;
+                                break;
+                            }
+                        }
+                        else
+                        {
+                            ident.Append(sql[j]);
+                        }
+                    }
+
+                    if (closeIdx > i)
+                    {
+                        sb.Append('[').Append(ident.ToString()).Append(']');
+                        i = closeIdx;
+                    }
+                    else
+                    {
+                        sb.Append(c);
+                    }
+                }
+                else
+                {
+                    sb.Append(c);
+                }
+            }
+
+            return sb.ToString();
+        }
+
+        private static string ReplaceHanaFunctionsOutsideLiterals(string sql)
+        {
+            // Transform outside '...' and [...] spans
+            var sb = new StringBuilder(sql.Length + 32);
+            int i = 0;
+            while (i < sql.Length)
+            {
+                char c = sql[i];
+                if (c == '\'')
+                {
+                    int end = ScanSingleQuotedEnd(sql, i);
+                    sb.Append(sql, i, end - i);
+                    i = end;
+                    continue;
+                }
+                if (c == '[')
+                {
+                    int end = ScanBracketEnd(sql, i);
+                    sb.Append(sql, i, end - i);
+                    i = end;
+                    continue;
+                }
+
+                if (c == '|' && i + 1 < sql.Length && sql[i + 1] == '|')
+                {
+                    sb.Append('+');
+                    i += 2;
+                    continue;
+                }
+
+                // Word-level checks
+                if (IsWordBoundaryBefore(sql, i))
+                {
+                    if (MatchesKeywordAt(sql, i, "IFNULL") && IsNextNonSpaceChar(sql, i + 6, '('))
+                    {
+                        sb.Append("ISNULL");
+                        i += 6;
+                        continue;
+                    }
+                    if (MatchesKeywordAt(sql, i, "LENGTH") && IsNextNonSpaceChar(sql, i + 6, '('))
+                    {
+                        sb.Append("DATALENGTH");
+                        i += 6;
+                        continue;
+                    }
+                    if (MatchesKeywordAt(sql, i, "CURRENT_DATE") && IsWordBoundaryAfter(sql, i + 12))
+                    {
+                        sb.Append("CAST(GETDATE() AS DATE)");
+                        i += 12;
+                        continue;
+                    }
+                    if (MatchesKeywordAt(sql, i, "FROM"))
+                    {
+                        var mDummy = Regex.Match(sql.Substring(i), @"^FROM\s+DUMMY\b", RegexOptions.IgnoreCase);
+                        if (mDummy.Success)
+                        {
+                            i += mDummy.Length;
+                            continue;
+                        }
+                    }
+                    if (MatchesKeywordAt(sql, i, "TRIM"))
+                    {
+                        int openParen = FindNextNonSpaceCharIndex(sql, i + 4, '(');
+                        if (openParen >= 0)
+                        {
+                            int closeParen = FindMatchingCloseParen(sql, openParen);
+                            if (closeParen > openParen)
+                            {
+                                string innerRaw = sql.Substring(openParen + 1, closeParen - openParen - 1);
+                                string innerTransformed = ReplaceHanaFunctionsOutsideLiterals(innerRaw);
+                                sb.Append("LTRIM(RTRIM(").Append(innerTransformed).Append("))");
+                                i = closeParen + 1;
+                                continue;
+                            }
+                        }
+                    }
+                    if (MatchesKeywordAt(sql, i, "ADD_DAYS"))
+                    {
+                        int openParen = FindNextNonSpaceCharIndex(sql, i + 8, '(');
+                        if (openParen >= 0)
+                        {
+                            int closeParen = FindMatchingCloseParen(sql, openParen);
+                            if (closeParen > openParen)
+                            {
+                                string innerRaw = sql.Substring(openParen + 1, closeParen - openParen - 1);
+                                if (SplitTopLevelCommaArgs(innerRaw, out string arg1, out string arg2))
+                                {
+                                    string tArg1 = ReplaceHanaFunctionsOutsideLiterals(arg1.Trim());
+                                    string tArg2 = ReplaceHanaFunctionsOutsideLiterals(arg2.Trim());
+                                    sb.Append("DATEADD(DAY, ").Append(tArg2).Append(", ").Append(tArg1).Append(')');
+                                    i = closeParen + 1;
+                                    continue;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                sb.Append(c);
+                i++;
+            }
+
+            return sb.ToString();
+        }
+
+        private static string RewriteLimitToSqlServer(string sql, bool useNamedParameters)
+        {
+            var mLimit = Regex.Match(sql, @"\s+LIMIT\s+(@p\d+|\?|\d+)\s*;?\s*$", RegexOptions.IgnoreCase);
+            if (!mLimit.Success)
+            {
+                return sql;
+            }
+
+            string limitToken = mLimit.Groups[1].Value.Trim();
+            string withoutLimit = sql.Substring(0, mLimit.Index).TrimEnd();
+
+            // For ODBC SQL Server (positional '?'), keep '?' at the end via OFFSET/FETCH when ORDER BY is present
+            if (!useNamedParameters && limitToken == "?" && Regex.IsMatch(withoutLimit, @"\bORDER\s+BY\b", RegexOptions.IgnoreCase))
+            {
+                return withoutLimit + " OFFSET 0 ROWS FETCH NEXT ? ROWS ONLY";
+            }
+
+            string topClause = int.TryParse(limitToken, out _)
+                ? $"TOP {limitToken}"
+                : $"TOP ({limitToken})";
+
+            // If top-level UNION / UNION ALL is present outside parentheses, wrap in subquery so TOP applies to entire union
+            if (HasTopLevelUnion(withoutLimit))
+            {
+                return $"SELECT {topClause} * FROM ({withoutLimit}) AS _u";
+            }
+
+            // Inject TOP after leading SELECT [DISTINCT] if TOP is not already present
+            var mSelect = Regex.Match(withoutLimit, @"^(\s*SELECT(?:\s+DISTINCT)?)\b(?!\s+TOP\b)", RegexOptions.IgnoreCase);
+            if (mSelect.Success)
+            {
+                return withoutLimit.Substring(0, mSelect.Length) + " " + topClause + withoutLimit.Substring(mSelect.Length);
+            }
+
+            return withoutLimit;
+        }
+
+        private static int ScanSingleQuotedEnd(string s, int start)
+        {
+            int i = start + 1;
+            while (i < s.Length)
+            {
+                if (s[i] == '\'')
+                {
+                    if (i + 1 < s.Length && s[i + 1] == '\'') i += 2;
+                    else return i + 1;
+                }
+                else i++;
+            }
+            return s.Length;
+        }
+
+        private static int ScanBracketEnd(string s, int start)
+        {
+            int i = start + 1;
+            while (i < s.Length)
+            {
+                if (s[i] == ']') return i + 1;
+                i++;
+            }
+            return s.Length;
+        }
+
+        private static bool IsWordBoundaryBefore(string s, int idx)
+        {
+            if (idx <= 0) return true;
+            char prev = s[idx - 1];
+            return !(char.IsLetterOrDigit(prev) || prev == '_');
+        }
+
+        private static bool IsWordBoundaryAfter(string s, int idx)
+        {
+            if (idx >= s.Length) return true;
+            char next = s[idx];
+            return !(char.IsLetterOrDigit(next) || next == '_');
+        }
+
+        private static bool MatchesKeywordAt(string s, int idx, string keyword)
+        {
+            if (idx + keyword.Length > s.Length) return false;
+            return string.Compare(s, idx, keyword, 0, keyword.Length, StringComparison.OrdinalIgnoreCase) == 0;
+        }
+
+        private static bool IsNextNonSpaceChar(string s, int idx, char target)
+        {
+            return FindNextNonSpaceCharIndex(s, idx, target) >= 0;
+        }
+
+        private static int FindNextNonSpaceCharIndex(string s, int idx, char target)
+        {
+            while (idx < s.Length && char.IsWhiteSpace(s[idx])) idx++;
+            return (idx < s.Length && s[idx] == target) ? idx : -1;
+        }
+
+        private static int FindMatchingCloseParen(string s, int openIdx)
+        {
+            int depth = 0;
+            for (int i = openIdx; i < s.Length; i++)
+            {
+                char c = s[i];
+                if (c == '\'') { i = ScanSingleQuotedEnd(s, i) - 1; continue; }
+                if (c == '[') { i = ScanBracketEnd(s, i) - 1; continue; }
+                if (c == '(') depth++;
+                else if (c == ')')
+                {
+                    depth--;
+                    if (depth == 0) return i;
+                }
+            }
+            return -1;
+        }
+
+        private static bool SplitTopLevelCommaArgs(string inner, out string arg1, out string arg2)
+        {
+            arg1 = null;
+            arg2 = null;
+            int depth = 0;
+            for (int i = 0; i < inner.Length; i++)
+            {
+                char c = inner[i];
+                if (c == '\'') { i = ScanSingleQuotedEnd(inner, i) - 1; continue; }
+                if (c == '[') { i = ScanBracketEnd(inner, i) - 1; continue; }
+                if (c == '(') depth++;
+                else if (c == ')') depth--;
+                else if (c == ',' && depth == 0)
+                {
+                    arg1 = inner.Substring(0, i);
+                    arg2 = inner.Substring(i + 1);
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static bool HasTopLevelUnion(string sql)
+        {
+            int depth = 0;
+            for (int i = 0; i < sql.Length; i++)
+            {
+                char c = sql[i];
+                if (c == '\'') { i = ScanSingleQuotedEnd(sql, i) - 1; continue; }
+                if (c == '[') { i = ScanBracketEnd(sql, i) - 1; continue; }
+                if (c == '(') depth++;
+                else if (c == ')') depth--;
+                else if (depth == 0 && IsWordBoundaryBefore(sql, i) && MatchesKeywordAt(sql, i, "UNION") && IsWordBoundaryAfter(sql, i + 5))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Reads schema/database from CS=, CURRENTSCHEMA=, "Current Schema=" (HANA), or Database= / Initial Catalog= (SQL Server).
         /// </summary>
         public static string ParseSchema(string connectionString)
         {
             if (string.IsNullOrWhiteSpace(connectionString)) return string.Empty;
 
-            // 1. Check CS={schema} or CS=schema (ODBC syntax)
+            // 1. Check CS={schema} or CS=schema (HANA ODBC syntax)
             var mCs = Regex.Match(connectionString, @"\bCS\s*=\s*\{?([^{};]+)\}?", RegexOptions.IgnoreCase);
             if (mCs.Success)
             {
                 return mCs.Groups[1].Value.Trim().Trim('{', '}', '"', '\'').Trim();
             }
 
-            // 2. Check CurrentSchema= or Current Schema= (Native syntax)
+            // 2. Check CurrentSchema= or Current Schema= (HANA Native syntax)
             var mSchema = Regex.Match(connectionString, @"\bCurrent\s*Schema\s*=\s*""?([^"";]+)""?", RegexOptions.IgnoreCase);
             if (mSchema.Success)
             {
                 return mSchema.Groups[1].Value.Trim().Trim('{', '}', '"', '\'').Trim();
             }
 
+            // 3. Check Database= or Initial Catalog= (SQL Server syntax)
+            var mDb = Regex.Match(connectionString, @"\b(?:Database|Initial\s+Catalog)\s*=\s*\{?""?([^"";{}]+)""?\}?", RegexOptions.IgnoreCase);
+            if (mDb.Success)
+            {
+                return mDb.Groups[1].Value.Trim().Trim('{', '}', '"', '\'').Trim();
+            }
+
             return string.Empty;
         }
 
         /// <summary>
-        /// Reads host from SERVERNODE= or Server= (returns host without port, plus port separately).
+        /// Reads host from SERVERNODE=, Server=, or Data Source= (returns host without port/instance, plus port separately).
         /// </summary>
         public static bool ParseServerHost(string connectionString, out string host, out int port)
         {
             host = string.Empty;
-            port = 30015;
+            bool isSql = IsSqlServer(connectionString);
+            port = isSql ? 1433 : 30015;
             if (string.IsNullOrWhiteSpace(connectionString)) return false;
 
-            var m = Regex.Match(connectionString, @"\b(?:SERVERNODE|Server)\s*=\s*(?:\{(?<val>(?:[^{}]|\}\})*)\}|""?(?<val>[^"";]+)""?)", RegexOptions.IgnoreCase);
+            var m = Regex.Match(connectionString, @"\b(?:SERVERNODE|Server|Data\s+Source|Address|Addr|Network\s+Address)\s*=\s*(?:\{(?<val>(?:[^{}]|\}\})*)\}|""?(?<val>[^"";]+)""?)", RegexOptions.IgnoreCase);
             if (!m.Success) return false;
 
             string raw = m.Groups["val"].Value.Trim().Replace("}}", "}");
             if (string.IsNullOrWhiteSpace(raw)) return false;
 
-            // Handle tcp:host,port or host:port
+            // Handle tcp:host,port or np:host or host:port
             if (raw.StartsWith("tcp:", StringComparison.OrdinalIgnoreCase))
             {
                 raw = raw.Substring(4).Trim();
+            }
+            else if (raw.StartsWith("np:", StringComparison.OrdinalIgnoreCase))
+            {
+                raw = raw.Substring(3).Trim();
             }
 
             if (raw.Contains(":"))
@@ -285,16 +879,26 @@ namespace HangfireTemplate.Services
                 host = raw;
             }
 
+            // Strip SQL Server named instance suffix (e.g., HOST\SQLEXPRESS -> HOST)
+            int slashIdx = host.IndexOf('\\');
+            if (slashIdx > 0)
+            {
+                host = host.Substring(0, slashIdx).Trim();
+            }
+
             return !string.IsNullOrWhiteSpace(host);
         }
 
         /// <summary>
-        /// Reads the driver name from Driver={...} in ODBC connection strings, or "Sap.Data.Hana" for native.
+        /// Reads the driver name from Driver={...} in ODBC connection strings, "System.Data.SqlClient" for SQL Server native, or "Sap.Data.Hana" for HANA native.
         /// </summary>
         public static string ParseDriverName(string connectionString)
         {
             if (string.IsNullOrWhiteSpace(connectionString)) return string.Empty;
-            if (!IsOdbc(connectionString)) return "Sap.Data.Hana";
+            if (!IsOdbc(connectionString))
+            {
+                return IsSqlServer(connectionString) ? "System.Data.SqlClient" : "Sap.Data.Hana";
+            }
 
             var m = Regex.Match(connectionString, @"\bDriver\s*=\s*\{?([^{};]+)\}?", RegexOptions.IgnoreCase);
             if (m.Success)
@@ -340,7 +944,7 @@ namespace HangfireTemplate.Services
         }
 
         /// <summary>
-        /// Executes SET SCHEMA "&lt;schema&gt;" using a validated identifier (letters, digits, underscore only).
+        /// Executes SET SCHEMA "&lt;schema&gt;" (HANA) or ChangeDatabase (SQL Server) using a validated identifier.
         /// </summary>
         public static void SetSchema(IDbConnection connection, string schema)
         {
@@ -351,6 +955,12 @@ namespace HangfireTemplate.Services
             if (!Regex.IsMatch(clean, @"^[A-Za-z0-9_]+$"))
             {
                 throw new ArgumentException($"Invalid schema identifier: '{clean}'");
+            }
+
+            if (GetConnectionDialect(connection) == DatabaseDialect.SqlServer)
+            {
+                connection.ChangeDatabase(clean);
+                return;
             }
 
             using (var cmd = connection.CreateCommand())
@@ -442,22 +1052,23 @@ namespace HangfireTemplate.Services
                 if (string.IsNullOrWhiteSpace(connStr)) continue;
 
                 bool isOdbc = IsOdbc(connStr);
-                string format = isOdbc ? "ODBC" : "Native";
+                bool isSqlServer = IsSqlServer(connStr, t.DbType);
+                string format = isOdbc ? "ODBC" : (isSqlServer ? "SqlClient" : "Native");
                 string driver = ParseDriverName(connStr);
                 ParseServerHost(connStr, out string host, out int port);
                 string schema = ParseSchema(connStr);
 
                 string effectiveDriver = driver;
-                if (isOdbc)
+                if (isOdbc && !isSqlServer)
                 {
                     var installed = GetInstalledOdbcDrivers(is64Bit);
                     effectiveDriver = ResolveEffectiveDriver(driver, is64Bit, installed);
                 }
 
                 TenXLogger.Info("HanaDriver", t.Id, "-", "-", "HANA_DRIVER_INFO",
-                    $"Tenant '{t.Id}': source={t.HanaConnectionSource}, format={format}, configuredDriver={driver}, effectiveDriver={effectiveDriver}, host={host}:{port}, schema={schema}, processBitness={bitnessStr}");
+                    $"Tenant '{t.Id}': source={t.HanaConnectionSource}, dbEngine={(isSqlServer ? "SqlServer" : "Hana")}, format={format}, configuredDriver={driver}, effectiveDriver={effectiveDriver}, host={host}:{port}, schema={schema}, processBitness={bitnessStr}");
 
-                if (isOdbc)
+                if (isOdbc && !isSqlServer)
                 {
                     CheckOdbcDriverInstallation(t.Id, driver, effectiveDriver, is64Bit);
                 }
@@ -691,12 +1302,13 @@ namespace HangfireTemplate.Services
             // 4. Requested & Effective Driver
             string conn = connectionString ?? string.Empty;
             bool isOdbc = IsOdbc(conn);
-            string configuredDriver = isOdbc ? ParseDriverName(conn) : "Sap.Data.Hana";
+            bool isSqlServer = IsSqlServer(conn);
+            string configuredDriver = ParseDriverName(conn);
             parts.Add($"configuredDriver=\"{configuredDriver}\"");
 
             var installedCurrent = GetInstalledOdbcDrivers(is64);
             var installedOpposite = GetInstalledOdbcDrivers(!is64);
-            string effectiveDriver = isOdbc ? ResolveEffectiveDriver(configuredDriver, is64, installedCurrent) : configuredDriver;
+            string effectiveDriver = (isOdbc && !isSqlServer) ? ResolveEffectiveDriver(configuredDriver, is64, installedCurrent) : configuredDriver;
             parts.Add($"effectiveDriver=\"{effectiveDriver}\"");
             parts.Add($"installedDrivers=[{string.Join(", ", installedCurrent)}]");
             parts.Add($"installedOppositeBitnessDrivers=[{string.Join(", ", installedOpposite)}]");
@@ -742,7 +1354,7 @@ namespace HangfireTemplate.Services
                             string currentSchema = null;
                             using (var cmd = conn.CreateCommand())
                             {
-                                cmd.CommandText = "SELECT CURRENT_SCHEMA FROM DUMMY";
+                                cmd.CommandText = GetCurrentSchemaQuery(conn);
                                 currentSchema = cmd.ExecuteScalar()?.ToString()?.Trim();
                             }
 
@@ -753,7 +1365,7 @@ namespace HangfireTemplate.Services
                             {
                                 using (var cmdHdr = conn.CreateCommand())
                                 {
-                                    cmdHdr.CommandText = "SELECT COUNT(*) FROM \"@TNX_INV_HDR\" WHERE \"U_TYPE\" IS NULL OR TRIM(\"U_TYPE\") = ''";
+                                    cmdHdr.CommandText = AdaptSql(conn, "SELECT COUNT(*) FROM \"@TNX_INV_HDR\" WHERE \"U_TYPE\" IS NULL OR TRIM(\"U_TYPE\") = ''");
                                     object untypedCountObj = cmdHdr.ExecuteScalar();
                                     long untypedCount = untypedCountObj != null && long.TryParse(untypedCountObj.ToString(), out long cnt) ? cnt : 0;
                                     if (untypedCount > 0)

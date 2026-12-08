@@ -30,6 +30,7 @@ namespace HangfireTemplate.Config
         public string TronStrideCompanyId { get; }
         public string TronStrideBaseUrl { get; }
         public string TronStrideApiKey { get; }
+        public string DbType { get; }
         public bool IsReady { get; set; }
         public string NotReadyReason { get; set; }
         public bool HasPlaceholderCredentials =>
@@ -70,7 +71,8 @@ namespace HangfireTemplate.Config
             string routingType = null,
             string tronStrideCompanyId = null,
             string tronStrideBaseUrl = null,
-            string tronStrideApiKey = null)
+            string tronStrideApiKey = null,
+            string dbType = null)
         {
             Id = id ?? string.Empty;
             Enabled = enabled;
@@ -94,6 +96,7 @@ namespace HangfireTemplate.Config
             TronStrideCompanyId = string.IsNullOrWhiteSpace(tronStrideCompanyId) ? null : tronStrideCompanyId.Trim();
             TronStrideBaseUrl = string.IsNullOrWhiteSpace(tronStrideBaseUrl) ? null : tronStrideBaseUrl.Trim().TrimEnd('/');
             TronStrideApiKey = string.IsNullOrWhiteSpace(tronStrideApiKey) ? null : tronStrideApiKey.Trim();
+            DbType = string.IsNullOrWhiteSpace(dbType) ? null : dbType.Trim();
             IsReady = isReady;
             NotReadyReason = notReadyReason;
         }

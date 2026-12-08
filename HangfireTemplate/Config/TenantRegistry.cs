@@ -209,7 +209,8 @@ namespace HangfireTemplate.Config
             }
 
             string hanaConn = rawHanaConn;
-            if (!HanaConnectionFactory.IsOdbc(hanaConn))
+            var dialect = HanaConnectionFactory.DetectDatabaseDialect(hanaConn, el.DbType);
+            if (dialect == DatabaseDialect.Hana && !HanaConnectionFactory.IsOdbc(hanaConn))
             {
                 hanaConn = NormalizeHanaConnectionString(hanaConn);
             }
@@ -449,7 +450,8 @@ namespace HangfireTemplate.Config
                         routingType: el.RoutingType,
                         tronStrideCompanyId: el.TronStrideCompanyId,
                         tronStrideBaseUrl: el.TronStrideBaseUrl,
-                        tronStrideApiKey: el.TronStrideApiKey
+                        tronStrideApiKey: el.TronStrideApiKey,
+                        dbType: el.DbType
                     );
 
                     validTenants.Add(disabledTenant);
@@ -508,7 +510,8 @@ namespace HangfireTemplate.Config
                         routingType: el.RoutingType,
                         tronStrideCompanyId: el.TronStrideCompanyId,
                         tronStrideBaseUrl: el.TronStrideBaseUrl,
-                        tronStrideApiKey: el.TronStrideApiKey
+                        tronStrideApiKey: el.TronStrideApiKey,
+                        dbType: el.DbType
                     );
 
                     allConfiguredTenants.Add(notReadyTenant);
@@ -524,7 +527,8 @@ namespace HangfireTemplate.Config
                 seenIds.Add(tenantId);
 
                 string hanaConn = el.HanaConnection?.Trim();
-                if (!HanaConnectionFactory.IsOdbc(hanaConn))
+                var vDialect = HanaConnectionFactory.DetectDatabaseDialect(hanaConn, el.DbType);
+                if (vDialect == DatabaseDialect.Hana && !HanaConnectionFactory.IsOdbc(hanaConn))
                 {
                     hanaConn = NormalizeHanaConnectionString(hanaConn);
                 }
@@ -567,7 +571,8 @@ namespace HangfireTemplate.Config
                     routingType: el.RoutingType,
                     tronStrideCompanyId: el.TronStrideCompanyId,
                     tronStrideBaseUrl: el.TronStrideBaseUrl,
-                    tronStrideApiKey: el.TronStrideApiKey
+                    tronStrideApiKey: el.TronStrideApiKey,
+                    dbType: el.DbType
                 );
 
                 validTenants.Add(readyTenant);
@@ -777,7 +782,8 @@ namespace HangfireTemplate.Config
                 hanaConnectionSource: "web.config:HanaConnection",
                 tronStrideCompanyId: readSetting("TronStrideCompanyId"),
                 tronStrideBaseUrl: readSetting("TronStrideBaseUrl"),
-                tronStrideApiKey: readSetting("TronStrideApiKey")
+                tronStrideApiKey: readSetting("TronStrideApiKey"),
+                dbType: readSetting("TaxillaDbType")
             );
         }
 

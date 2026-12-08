@@ -182,7 +182,7 @@ namespace HangfireTemplate.Diagnostics.Commands
 
                     using (var cmd = roConn.CreateCommand())
                     {
-                        cmd.CommandText = @"SELECT ""TableID"", ""AliasID"", ""TypeID"", ""EditSize"" FROM CUFD WHERE ""TableID"" IN ('@TNX_INV_HDR', '@TNX_INV_DTL')";
+                        cmd.CommandText = HanaConnectionFactory.AdaptSql(roConn, @"SELECT ""TableID"", ""AliasID"", ""TypeID"", ""EditSize"" FROM CUFD WHERE ""TableID"" IN ('@TNX_INV_HDR', '@TNX_INV_DTL')");
                         using (var reader = cmd.ExecuteReader())
                         {
                             while (reader.Read())
@@ -239,7 +239,7 @@ namespace HangfireTemplate.Diagnostics.Commands
                     string udoCode = (!string.IsNullOrWhiteSpace(tenant.UdoEndpoint) ? tenant.UdoEndpoint : TaxillaSyncManager.DefaultUdoEndpoint).Trim().TrimStart('/');
                     using (var cmd = roConn.CreateCommand())
                     {
-                        cmd.CommandText = "SELECT COUNT(*) FROM \"OUDO\" WHERE \"Code\" = ?";
+                        cmd.CommandText = HanaConnectionFactory.AdaptSql(roConn, "SELECT COUNT(*) FROM \"OUDO\" WHERE \"Code\" = ?");
                         HanaConnectionFactory.AddParameter(cmd, "pCode", udoCode);
                         int count = Convert.ToInt32(cmd.ExecuteScalar());
                         result.OudoFound = count > 0;
@@ -250,14 +250,14 @@ namespace HangfireTemplate.Diagnostics.Commands
                         }
                         else
                         {
-                            sb.AppendLine($"- OUDO UDO '{udoCode}' verified in HANA.");
+                            sb.AppendLine($"- OUDO UDO '{udoCode}' verified in DB.");
                         }
                     }
 
                     // Check Untyped Headers in @TNX_INV_HDR
                     using (var cmd = roConn.CreateCommand())
                     {
-                        cmd.CommandText = "SELECT COUNT(*) FROM \"@TNX_INV_HDR\" WHERE \"U_TYPE\" IS NULL OR TRIM(\"U_TYPE\") = ''";
+                        cmd.CommandText = HanaConnectionFactory.AdaptSql(roConn, "SELECT COUNT(*) FROM \"@TNX_INV_HDR\" WHERE \"U_TYPE\" IS NULL OR TRIM(\"U_TYPE\") = ''");
                         object untypedObj = cmd.ExecuteScalar();
                         long untypedCount = untypedObj != null && long.TryParse(untypedObj.ToString(), out long cnt) ? cnt : 0;
                         result.UntypedHeaderCount = untypedCount;

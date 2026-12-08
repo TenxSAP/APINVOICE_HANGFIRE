@@ -606,6 +606,9 @@ namespace HangfireTemplate.Controllers
                 string tcpResult = Services.HanaConnectionFactory.TestTcpConnection(host, port, 2000);
                 sb.AppendLine($"TCP SOCKET  : Host '{host}:{port}' -> {tcpResult}");
 
+                var dialect = Services.HanaConnectionFactory.DetectDatabaseDialect(t.HanaConnection, t.DbType);
+                sb.AppendLine($"DB DIALECT  : {dialect}");
+
                 // Driver check
                 bool isOdbc = Services.HanaConnectionFactory.IsOdbc(t.HanaConnection);
                 if (isOdbc)
@@ -620,12 +623,15 @@ namespace HangfireTemplate.Controllers
                         sb.AppendLine($"  -> DRIVER ERROR: Neither '{cfgDriver}' nor '{effDriver}' is registered in {(Environment.Is64BitProcess ? "64-bit" : "32-bit")} ODBC Drivers registry!");
                         if (Environment.Is64BitProcess)
                         {
-                            sb.AppendLine("  -> RESOLUTION: Enable 32-bit applications on the IIS Application Pool, or install 64-bit SAP HANA Client (HDBODBC).");
+                            string hint = dialect == Services.DatabaseDialect.SqlServer
+                                ? "Enable 32-bit applications on the IIS Application Pool, or install 64-bit ODBC Driver for SQL Server."
+                                : "Enable 32-bit applications on the IIS Application Pool, or install 64-bit SAP HANA Client (HDBODBC).";
+                            sb.AppendLine($"  -> RESOLUTION: {hint}");
                         }
                     }
                 }
 
-                // HANA Open test
+                // DB Open test
                 try
                 {
                     using (var conn = Services.HanaConnectionFactory.CreateConnection(t.HanaConnection))
@@ -634,24 +640,32 @@ namespace HangfireTemplate.Controllers
                         string actualSchema = null;
                         using (var cmd = conn.CreateCommand())
                         {
-                            cmd.CommandText = "SELECT CURRENT_SCHEMA FROM DUMMY";
+                            cmd.CommandText = Services.HanaConnectionFactory.GetCurrentSchemaQuery(conn);
                             actualSchema = cmd.ExecuteScalar()?.ToString()?.Trim();
                         }
-                        sb.AppendLine($"HANA CONNECT: [PASS] Connected successfully! CURRENT_SCHEMA = '{actualSchema}'");
+                        string schemaLabel = dialect == Services.DatabaseDialect.SqlServer ? "DB_NAME()" : "CURRENT_SCHEMA";
+                        sb.AppendLine($"DB CONNECT  : [PASS] Connected successfully! {schemaLabel} = '{actualSchema}'");
                         if (!string.Equals(actualSchema, t.CompanyDb, StringComparison.OrdinalIgnoreCase))
                         {
-                            sb.AppendLine($"  -> WARNING: Connected CURRENT_SCHEMA ('{actualSchema}') != configured companyDb ('{t.CompanyDb}')!");
+                            sb.AppendLine($"  -> WARNING: Connected {schemaLabel} ('{actualSchema}') != configured companyDb ('{t.CompanyDb}')!");
                         }
                     }
                 }
                 catch (Exception ex)
                 {
-                    sb.AppendLine($"HANA CONNECT: [FAIL] {ex.GetType().FullName}: {ex.Message}");
+                    sb.AppendLine($"DB CONNECT  : [FAIL] {ex.GetType().FullName}: {ex.Message}");
                     if (ex is System.Data.Odbc.OdbcException odbcEx && odbcEx.Errors != null)
                     {
                         foreach (System.Data.Odbc.OdbcError err in odbcEx.Errors)
                         {
                             sb.AppendLine($"  -> ODBC Error: SQLSTATE={err.SQLState}, NativeError={err.NativeError}, Message={err.Message}");
+                        }
+                    }
+                    if (ex is System.Data.SqlClient.SqlException sqlEx && sqlEx.Errors != null)
+                    {
+                        foreach (System.Data.SqlClient.SqlError err in sqlEx.Errors)
+                        {
+                            sb.AppendLine($"  -> SQL Error: Number={err.Number}, State={err.State}, Message={err.Message}");
                         }
                     }
                     if (ex.InnerException != null)

@@ -99,7 +99,7 @@ namespace HangfireTemplate.Diagnostics.Commands
                         {
                             using (var cmd = roConn.CreateCommand())
                             {
-                                cmd.CommandText = OinvQuery;
+                                cmd.CommandText = HanaConnectionFactory.AdaptSql(roConn, OinvQuery);
                                 HanaConnectionFactory.AddParameter(cmd, "p1", DateTime.Today.AddDays(-30));
                                 HanaConnectionFactory.AddParameter(cmd, "p2", 1);
                                 using (var reader = cmd.ExecuteReader())
@@ -123,7 +123,7 @@ namespace HangfireTemplate.Diagnostics.Commands
                         {
                             using (var cmd = roConn.CreateCommand())
                             {
-                                cmd.CommandText = OrinQuery;
+                                cmd.CommandText = HanaConnectionFactory.AdaptSql(roConn, OrinQuery);
                                 HanaConnectionFactory.AddParameter(cmd, "p1", DateTime.Today.AddDays(-30));
                                 HanaConnectionFactory.AddParameter(cmd, "p2", 1);
                                 using (var reader = cmd.ExecuteReader())

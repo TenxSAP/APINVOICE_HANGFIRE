@@ -179,6 +179,13 @@ namespace HangfireTemplate.Config
             set => this["tronStrideApiKey"] = value;
         }
 
+        [ConfigurationProperty("dbType", IsRequired = false, DefaultValue = null)]
+        public string DbType
+        {
+            get => (string)this["dbType"];
+            set => this["dbType"] = value;
+        }
+
         protected override bool OnDeserializeUnrecognizedAttribute(string name, string value)
         {
             return true;

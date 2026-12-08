@@ -162,7 +162,7 @@ namespace HangfireTemplate.Diagnostics.Commands
 
                 using (var cmd = roConn.CreateCommand())
                 {
-                    cmd.CommandText = qYMissing;
+                    cmd.CommandText = HanaConnectionFactory.AdaptSql(roConn, qYMissing);
                     result.ArFlaggedYMissingInUdo = Convert.ToInt32(cmd.ExecuteScalar());
                 }
 
@@ -181,7 +181,7 @@ namespace HangfireTemplate.Diagnostics.Commands
 
                 using (var cmd = roConn.CreateCommand())
                 {
-                    cmd.CommandText = qInUdoNotY;
+                    cmd.CommandText = HanaConnectionFactory.AdaptSql(roConn, qInUdoNotY);
                     result.ArInUdoFlagNotY = Convert.ToInt32(cmd.ExecuteScalar());
                 }
 
@@ -196,7 +196,7 @@ namespace HangfireTemplate.Diagnostics.Commands
 
                 using (var cmd = roConn.CreateCommand())
                 {
-                    cmd.CommandText = qFlagF;
+                    cmd.CommandText = HanaConnectionFactory.AdaptSql(roConn, qFlagF);
                     using (var reader = cmd.ExecuteReader())
                     {
                         while (reader.Read())
@@ -221,7 +221,7 @@ namespace HangfireTemplate.Diagnostics.Commands
 
                 using (var cmd = roConn.CreateCommand())
                 {
-                    cmd.CommandText = qFlagD;
+                    cmd.CommandText = HanaConnectionFactory.AdaptSql(roConn, qFlagD);
                     result.ArFlaggedDCount = Convert.ToInt32(cmd.ExecuteScalar());
                 }
 
@@ -232,7 +232,7 @@ namespace HangfireTemplate.Diagnostics.Commands
 
                 using (var cmd = roConn.CreateCommand())
                 {
-                    cmd.CommandText = qCancelled;
+                    cmd.CommandText = HanaConnectionFactory.AdaptSql(roConn, qCancelled);
                     result.ArCancelledCount = Convert.ToInt32(cmd.ExecuteScalar());
                 }
 
@@ -243,7 +243,7 @@ namespace HangfireTemplate.Diagnostics.Commands
 
                 using (var cmd = roConn.CreateCommand())
                 {
-                    cmd.CommandText = qXmlNotSuccess;
+                    cmd.CommandText = HanaConnectionFactory.AdaptSql(roConn, qXmlNotSuccess);
                     result.ArHasXmlNotSuccessCount = Convert.ToInt32(cmd.ExecuteScalar());
                 }
 
@@ -254,7 +254,7 @@ namespace HangfireTemplate.Diagnostics.Commands
 
                 using (var cmd = roConn.CreateCommand())
                 {
-                    cmd.CommandText = qStuck;
+                    cmd.CommandText = HanaConnectionFactory.AdaptSql(roConn, qStuck);
                     result.ArStuckPendingCount = Convert.ToInt32(cmd.ExecuteScalar());
                 }
             }
@@ -278,7 +278,7 @@ namespace HangfireTemplate.Diagnostics.Commands
 
                 using (var cmd = roConn.CreateCommand())
                 {
-                    cmd.CommandText = qMissingChild;
+                    cmd.CommandText = HanaConnectionFactory.AdaptSql(roConn, qMissingChild);
                     result.ApMissingChildLinesCount = Convert.ToInt32(cmd.ExecuteScalar());
                 }
 
@@ -291,7 +291,7 @@ namespace HangfireTemplate.Diagnostics.Commands
 
                 using (var cmd = roConn.CreateCommand())
                 {
-                    cmd.CommandText = qMissingXml;
+                    cmd.CommandText = HanaConnectionFactory.AdaptSql(roConn, qMissingXml);
                     result.ApMissingXmlCount = Convert.ToInt32(cmd.ExecuteScalar());
                 }
 
@@ -305,7 +305,7 @@ namespace HangfireTemplate.Diagnostics.Commands
 
                 using (var cmd = roConn.CreateCommand())
                 {
-                    cmd.CommandText = qDups;
+                    cmd.CommandText = HanaConnectionFactory.AdaptSql(roConn, qDups);
                     using (var reader = cmd.ExecuteReader())
                     {
                         while (reader.Read())
@@ -329,7 +329,7 @@ namespace HangfireTemplate.Diagnostics.Commands
 
                 using (var cmd = roConn.CreateCommand())
                 {
-                    cmd.CommandText = qEmptyKeys;
+                    cmd.CommandText = HanaConnectionFactory.AdaptSql(roConn, qEmptyKeys);
                     result.ApEmptyKeyFieldsCount = Convert.ToInt32(cmd.ExecuteScalar());
                 }
             }

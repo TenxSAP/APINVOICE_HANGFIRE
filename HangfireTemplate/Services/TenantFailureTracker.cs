@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Data.Odbc;
+using System.Data.SqlClient;
 using System.Net;
 using System.Net.Sockets;
 
@@ -177,6 +178,33 @@ namespace HangfireTemplate.Services
                             string.Equals(err.SQLState, "08001", StringComparison.OrdinalIgnoreCase))
                         {
                             return true;
+                        }
+                    }
+                }
+                if (cur is SqlException sqlEx)
+                {
+                    foreach (SqlError err in sqlEx.Errors)
+                    {
+                        switch (err.Number)
+                        {
+                            case -2:    // Timeout expired
+                            case -1:    // Connection broken / transport error
+                            case 2:     // Network path / instance not found
+                            case 53:    // Named pipes / TCP connection error
+                            case 233:   // No process is on the other end of the pipe
+                            case 4060:  // Cannot open database requested by the login
+                            case 10053: // Software caused connection abort
+                            case 10054: // Connection reset by peer
+                            case 10060: // Connection timed out
+                            case 10061: // Connection refused
+                            case 10928: // Resource limit reached
+                            case 10929: // Resource limit reached
+                            case 11001: // Host not found
+                            case 18456: // Login failed
+                            case 40197: // Service encountered an error processing request
+                            case 40501: // Service is currently busy
+                            case 40613: // Database currently unavailable
+                                return true;
                         }
                     }
                 }

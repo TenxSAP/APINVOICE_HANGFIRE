@@ -275,10 +275,22 @@ namespace HangfireTemplate.Services
 
                                 if (cts.IsCancellationRequested)
                                 {
-                                    status = "TIMEOUT";
-                                    message = $"TENANT_TIMEOUT tenant={tenant.Id} - Exceeded timeout cap of {effectiveTimeoutSec}s (remaining cycle budget: {remainingBudgetSec}s); current document completed and AR sync stopped cooperatively. " + message;
-                                    TenXLogger.Warn("Hangfire", tenant.Id, "-", "-", "TENANT_TIMEOUT", message);
-                                    TenantFailureTracker.RecordFailure(tenant.Id, new TimeoutException(message), "AR_SYNC");
+                                    bool partialSuccess = !arFailed && !tronFailed &&
+                                        ((tronResult != null && tronResult.StartsWith("[SUCCESS]", StringComparison.OrdinalIgnoreCase)) ||
+                                         (result != null && result.StartsWith("AR Sync Run completed", StringComparison.OrdinalIgnoreCase)));
+                                    if (partialSuccess)
+                                    {
+                                        status = "WARNING";
+                                        message = $"TENANT_TIMEOUT_COOPERATIVE tenant={tenant.Id} - Reached timeout cap of {effectiveTimeoutSec}s (remaining cycle budget: {remainingBudgetSec}s); completed batch stopped cooperatively. " + message;
+                                        TenXLogger.Warn("Hangfire", tenant.Id, "-", "-", "TENANT_TIMEOUT", message);
+                                    }
+                                    else
+                                    {
+                                        status = "TIMEOUT";
+                                        message = $"TENANT_TIMEOUT tenant={tenant.Id} - Exceeded timeout cap of {effectiveTimeoutSec}s (remaining cycle budget: {remainingBudgetSec}s); current document completed and AR sync stopped cooperatively. " + message;
+                                        TenXLogger.Warn("Hangfire", tenant.Id, "-", "-", "TENANT_TIMEOUT", message);
+                                        TenantFailureTracker.RecordFailure(tenant.Id, new TimeoutException(message), "AR_SYNC");
+                                    }
                                 }
                                 else if (arFailed || tronFailed)
                                 {

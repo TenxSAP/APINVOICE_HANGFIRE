@@ -184,7 +184,7 @@ namespace HangfireTemplate.Services
                 conn.Open();
                 using (var cmd = conn.CreateCommand())
                 {
-                    cmd.CommandText = query;
+                    cmd.CommandText = HanaConnectionFactory.AdaptSql(conn, query);
                     using (var reader = cmd.ExecuteReader())
                     {
                         if (!reader.Read()) return null;
@@ -532,7 +532,7 @@ namespace HangfireTemplate.Services
                     conn.Open();
                     using (var cmd = conn.CreateCommand())
                     {
-                        cmd.CommandText = query;
+                        cmd.CommandText = HanaConnectionFactory.AdaptSql(conn, query);
                         using (var reader = cmd.ExecuteReader())
                     {
                         if (!reader.Read())
@@ -705,7 +705,7 @@ namespace HangfireTemplate.Services
             {
                 using (var cmd = openConn.CreateCommand())
                 {
-                    cmd.CommandText = "SELECT CURRENT_SCHEMA FROM DUMMY";
+                    cmd.CommandText = HanaConnectionFactory.GetCurrentSchemaQuery(openConn);
                     object result = cmd.ExecuteScalar();
                     string schema = result != null && result != DBNull.Value ? result.ToString()?.Trim() : null;
                     if (!string.IsNullOrWhiteSpace(schema))
@@ -1680,7 +1680,7 @@ namespace HangfireTemplate.Services
 
                         using (IDbCommand cmd = conn.CreateCommand())
                         {
-                            cmd.CommandText = query;
+                            cmd.CommandText = HanaConnectionFactory.AdaptSql(conn, query);
                             for (int i = 0; i < ids.Count; i++)
                             {
                                 HanaConnectionFactory.AddParameter(cmd, "pInst" + i, ids[i]);
@@ -1745,7 +1745,7 @@ namespace HangfireTemplate.Services
 
                         using (IDbCommand cmd = conn.CreateCommand())
                         {
-                            cmd.CommandText = query;
+                            cmd.CommandText = HanaConnectionFactory.AdaptSql(conn, query);
                             HanaConnectionFactory.AddParameter(cmd, "p1", trimmedId);
 
                             using (var reader = cmd.ExecuteReader())
@@ -1820,7 +1820,7 @@ namespace HangfireTemplate.Services
 
                         using (IDbCommand cmd = conn.CreateCommand())
                         {
-                            cmd.CommandText = query;
+                            cmd.CommandText = HanaConnectionFactory.AdaptSql(conn, query);
                             HanaConnectionFactory.AddParameter(cmd, "p1", trimmedSapKey);
                             HanaConnectionFactory.AddParameter(cmd, "p2", !string.IsNullOrWhiteSpace(trimmedInstId) ? trimmedInstId : "__NO_MATCH__");
                             HanaConnectionFactory.AddParameter(cmd, "p3", !string.IsNullOrWhiteSpace(trimmedTransId) ? trimmedTransId : "__NO_MATCH__");

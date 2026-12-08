@@ -426,7 +426,7 @@ namespace HangfireTemplate.Services
                     conn.Open();
                     using (var cmd = conn.CreateCommand())
                     {
-                        cmd.CommandText = "SELECT CURRENT_SCHEMA FROM DUMMY";
+                        cmd.CommandText = HanaConnectionFactory.GetCurrentSchemaQuery(conn);
                         object res = cmd.ExecuteScalar();
                         string hanaSchema = res?.ToString()?.Trim();
                         string slCompanyDb = config.CompanyDb?.Trim();
@@ -572,7 +572,7 @@ namespace HangfireTemplate.Services
             {
                 using (var cmd = conn.CreateCommand())
                 {
-                    cmd.CommandText = query;
+                    cmd.CommandText = HanaConnectionFactory.AdaptSql(conn, query);
                     HanaConnectionFactory.AddParameter(cmd, "p1", fromDate.Date);
                     HanaConnectionFactory.AddParameter(cmd, "p2", limit);
                     using (var reader = cmd.ExecuteReader())
@@ -856,7 +856,7 @@ namespace HangfireTemplate.Services
 
                     using (var cmd = conn.CreateCommand())
                     {
-                        cmd.CommandText = updateSql;
+                        cmd.CommandText = HanaConnectionFactory.AdaptSql(conn, updateSql);
                         HanaConnectionFactory.AddParameter(cmd, "p1", syncStatus);
                         HanaConnectionFactory.AddParameter(cmd, "p2", message);
                         HanaConnectionFactory.AddParameter(cmd, "p3", doc.DocEntry);
