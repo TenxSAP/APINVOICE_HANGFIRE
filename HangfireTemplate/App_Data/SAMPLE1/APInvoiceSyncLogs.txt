@@ -1770,3 +1770,16 @@
 [2026-11-29 12:16:47] [DATABASE: ECCF_TESTLIVENEW] [TxID: 343c4024-239e-44df-8960-40e0daf3ee4a] [SUCCESS] UDO created successfully. DocEntry/Code: 132
 [2026-11-29 12:16:47] [DATABASE: ECCF_TESTLIVENEW] [TxID: GENERAL] [SUCCESS] Document Sync Completed for range 2026-08-31 to 2026-11-29. Processed: 4, Failed: 0, Skipped (Duplicates): 53, Deferred (Backoff): 0, Permanently Failed: 0.
 [2026-11-29 12:16:47] [DATABASE: ECCF_TESTLIVENEW] [STATUS: SUCCESS] [SUCCESS] Document Sync Completed for range 2026-08-31 to 2026-11-29. Processed: 4, Failed: 0, Skipped (Duplicates): 53, Deferred (Backoff): 0, Permanently Failed: 0.
+[2026-12-08 16:31:47] [DATABASE: ZZ_TEST] [TxID: GENERAL] [ERROR] [Connection] Sync Error: ERROR [HY000] [SAP AG][LIBODBCHDB DLL][HDBODBC] General error;362 invalid schema name: ZZ_TEST: line 1 col 12 (at pos 11)
+ERROR [HY000] [SAP AG][LIBODBCHDB DLL][HDBODBC] General error;362 invalid schema name: ZZ_TEST: line 1 col 12 (at pos 11)
+[2026-12-08 16:31:47] [DATABASE: ZZ_TEST] [STATUS: ERROR] [ERROR] [Connection] Sync Error: ERROR [HY000] [SAP AG][LIBODBCHDB DLL][HDBODBC] General error;362 invalid schema name: ZZ_TEST: line 1 col 12 (at pos 11)
+ERROR [HY000] [SAP AG][LIBODBCHDB DLL][HDBODBC] General error;362 invalid schema name: ZZ_TEST: line 1 col 12 (at pos 11)
+[2026-12-08 16:32:53] [DATABASE: ZZ_TEST] [TxID: GENERAL] [ERROR] [Connection] Sync Error: ERROR [HY000] [SAP AG][LIBODBCHDB DLL][HDBODBC] General error;362 invalid schema name: ZZ_TEST: line 1 col 12 (at pos 11)
+ERROR [HY000] [SAP AG][LIBODBCHDB DLL][HDBODBC] General error;362 invalid schema name: ZZ_TEST: line 1 col 12 (at pos 11)
+[2026-12-08 16:32:53] [DATABASE: ZZ_TEST] [STATUS: ERROR] [ERROR] [Connection] Sync Error: ERROR [HY000] [SAP AG][LIBODBCHDB DLL][HDBODBC] General error;362 invalid schema name: ZZ_TEST: line 1 col 12 (at pos 11)
+ERROR [HY000] [SAP AG][LIBODBCHDB DLL][HDBODBC] General error;362 invalid schema name: ZZ_TEST: line 1 col 12 (at pos 11)
+[2026-12-08 16:35:15] [DATABASE: ZZ_TEST] [TxID: CONFIG] [INFO] Loaded Taxilla/SAP config sources: BaseUrl from derived from TokenUrl; ChildCollection from tenant:SAMPLE1; ClientId from @TNX_INVF.U_USM; ClientSecret from @TNX_INVF.U_BPI; CompanyDb from tenant:SAMPLE1; DocTypeCode from tenant:SAMPLE1; PostUrl from @TNX_INVF.U_CPL; SapPassword from tenant:SAMPLE1; SapUser from tenant:SAMPLE1; ServiceLayerUrl from tenant:SAMPLE1; TokenUrl from @TNX_INVF.U_UTA; UdoEndpoint from tenant:SAMPLE1
+[2026-12-08 16:35:20] [DATABASE: ZZ_TEST] [TxID: 6e38d5a8-ef32-4501-aa3a-12541f0c7676] [SUCCESS] UDO created successfully. DocEntry/Code: 16
+[2026-12-08 16:35:20] [DATABASE: ZZ_TEST] [TxID: 31f5c3ba-a30c-4b18-ab42-91a0e3fa2919] [SUCCESS] UDO created successfully. DocEntry/Code: 17
+[2026-12-08 16:35:20] [DATABASE: ZZ_TEST] [TxID: GENERAL] [SUCCESS] Document Sync Completed for range 2026-09-09 to 2026-12-08. Processed: 2, Failed: 0, Skipped (Duplicates): 0, Deferred (Backoff): 0, Permanently Failed: 0.
+[2026-12-08 16:35:20] [DATABASE: ZZ_TEST] [STATUS: SUCCESS] [SUCCESS] Document Sync Completed for range 2026-09-09 to 2026-12-08. Processed: 2, Failed: 0, Skipped (Duplicates): 0, Deferred (Backoff): 0, Permanently Failed: 0.
