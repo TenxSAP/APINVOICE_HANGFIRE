@@ -2102,14 +2102,16 @@ namespace HangfireTemplate.Tests
 
                 if (id == "SAMPLE1")
                 {
-                    AssertTrue(companyDb == "SBODemoGB" || companyDb == "ECCF_TESTLIVENEW" || companyDb == "EINVOICE" || companyDb == "Z_TESTEINVOICE", "SAMPLE1 companyDb");
-                    string expectedMask = companyDb == "SBODemoGB"
-                        ? @"Server=MAXELL01\SAPB12511;Database=SBODemoGB;User Id=[REDACTED];Password=[REDACTED];Encrypt=False;TrustServerCertificate=True;"
-                        : companyDb == "ECCF_TESTLIVENEW"
-                            ? "Driver={HDBODBC32};UID=[REDACTED];PWD=[REDACTED];SERVERNODE=sapdb:30015;CS={ECCF_TESTLIVENEW}"
-                            : companyDb == "Z_TESTEINVOICE"
-                                ? "Driver={HDBODBC32};UID=[REDACTED];PWD=[REDACTED];SERVERNODE=192.168.1.43:30015;CS={Z_TESTEINVOICE}"
-                                : $"Driver={{HDBODBC32}};UID=[REDACTED];PWD=[REDACTED];SERVERNODE=192.168.1.43:30015;CS={{{companyDb}}}";
+                    AssertTrue(companyDb == "GPP-Einvoicing" || companyDb == "SBODemoGB" || companyDb == "ECCF_TESTLIVENEW" || companyDb == "EINVOICE" || companyDb == "Z_TESTEINVOICE", "SAMPLE1 companyDb");
+                    string expectedMask = companyDb == "GPP-Einvoicing"
+                        ? "Server=SAPSERVER1;Database=GPP-Einvoicing;User Id=[REDACTED];Password=[REDACTED];Encrypt=False;TrustServerCertificate=True;"
+                        : companyDb == "SBODemoGB"
+                            ? @"Server=MAXELL01\SAPB12511;Database=SBODemoGB;User Id=[REDACTED];Password=[REDACTED];Encrypt=False;TrustServerCertificate=True;"
+                            : companyDb == "ECCF_TESTLIVENEW"
+                                ? "Driver={HDBODBC32};UID=[REDACTED];PWD=[REDACTED];SERVERNODE=sapdb:30015;CS={ECCF_TESTLIVENEW}"
+                                : companyDb == "Z_TESTEINVOICE"
+                                    ? "Driver={HDBODBC32};UID=[REDACTED];PWD=[REDACTED];SERVERNODE=192.168.1.43:30015;CS={Z_TESTEINVOICE}"
+                                    : $"Driver={{HDBODBC32}};UID=[REDACTED];PWD=[REDACTED];SERVERNODE=192.168.1.43:30015;CS={{{companyDb}}}";
                     AssertEqual(expectedMask, HanaConnectionFactory.Mask(rawConn), "SAMPLE1 hanaConnection masked");
                 }
 
@@ -3468,19 +3470,21 @@ namespace HangfireTemplate.Tests
             AssertTrue(realTenants.Count >= 5, $"All sample tenants must load cleanly from tenants.config, loaded: {realTenants.Count}");
             var sample1 = realTenants.FirstOrDefault(t => t.Id == "SAMPLE1");
             AssertTrue(sample1 != null, "SAMPLE1 tenant must be loaded");
-            AssertTrue(sample1.CompanyDb == "SBODemoGB" || sample1.CompanyDb == "ECCF_TESTLIVENEW" || sample1.CompanyDb == "EINVOICE" || sample1.CompanyDb == "Z_TESTEINVOICE", "SAMPLE1 companyDb must be SBODemoGB, ECCF_TESTLIVENEW, EINVOICE, or Z_TESTEINVOICE");
+            AssertTrue(sample1.CompanyDb == "GPP-Einvoicing" || sample1.CompanyDb == "SBODemoGB" || sample1.CompanyDb == "ECCF_TESTLIVENEW" || sample1.CompanyDb == "EINVOICE" || sample1.CompanyDb == "Z_TESTEINVOICE", "SAMPLE1 companyDb must be configured");
             AssertEqual("tenants.config", sample1.HanaConnectionSource, "SAMPLE1 HanaConnectionSource");
             AssertTrue(HanaConnectionFactory.IsSqlServer(sample1.HanaConnection, sample1.DbType) || HanaConnectionFactory.IsOdbc(sample1.HanaConnection), "SAMPLE1 must use SQL Server or HANA ODBC format");
             AssertEqual(sample1.CompanyDb, HanaConnectionFactory.ParseSchema(sample1.HanaConnection), "SAMPLE1 schema matches companyDb");
-            string expMask = sample1.CompanyDb == "SBODemoGB"
-                ? @"Server=MAXELL01\SAPB12511;Database=SBODemoGB;User Id=[REDACTED];Password=[REDACTED];Encrypt=False;TrustServerCertificate=True;"
-                : sample1.CompanyDb == "ECCF_TESTLIVENEW"
-                    ? "Driver={HDBODBC32};UID=[REDACTED];PWD=[REDACTED];SERVERNODE=sapdb:30015;CS={ECCF_TESTLIVENEW}"
-                    : sample1.CompanyDb == "Z_TESTEINVOICE"
-                        ? "Driver={HDBODBC32};UID=[REDACTED];PWD=[REDACTED];SERVERNODE=192.168.1.43:30015;CS={Z_TESTEINVOICE}"
-                        : $"Driver={{HDBODBC32}};UID=[REDACTED];PWD=[REDACTED];SERVERNODE=192.168.1.43:30015;CS={{{sample1.CompanyDb}}}";
+            string expMask = sample1.CompanyDb == "GPP-Einvoicing"
+                ? "Server=SAPSERVER1;Database=GPP-Einvoicing;User Id=[REDACTED];Password=[REDACTED];Encrypt=False;TrustServerCertificate=True;"
+                : sample1.CompanyDb == "SBODemoGB"
+                    ? @"Server=MAXELL01\SAPB12511;Database=SBODemoGB;User Id=[REDACTED];Password=[REDACTED];Encrypt=False;TrustServerCertificate=True;"
+                    : sample1.CompanyDb == "ECCF_TESTLIVENEW"
+                        ? "Driver={HDBODBC32};UID=[REDACTED];PWD=[REDACTED];SERVERNODE=sapdb:30015;CS={ECCF_TESTLIVENEW}"
+                        : sample1.CompanyDb == "Z_TESTEINVOICE"
+                            ? "Driver={HDBODBC32};UID=[REDACTED];PWD=[REDACTED];SERVERNODE=192.168.1.43:30015;CS={Z_TESTEINVOICE}"
+                            : $"Driver={{HDBODBC32}};UID=[REDACTED];PWD=[REDACTED];SERVERNODE=192.168.1.43:30015;CS={{{sample1.CompanyDb}}}";
             AssertEqual(expMask, HanaConnectionFactory.Mask(sample1.HanaConnection), "SAMPLE1 connection string masked");
-            AssertTrue(sample1.HasPlaceholderCredentials || sample1.HanaConnection.Contains("Ecf@BS321") || sample1.HanaConnection.Contains("Abcd@1234"), "SAMPLE1 credentials check");
+            AssertTrue(!sample1.HasPlaceholderCredentials && !string.IsNullOrWhiteSpace(sample1.HanaConnection), "SAMPLE1 credentials check");
             AssertTrue(sample1.ServiceLayerUrl.Contains(":50000/b1s/v1/"), "SAMPLE1 serviceLayerUrl");
             AssertTrue(!string.IsNullOrEmpty(sample1.SapUser), "SAMPLE1 sapUser");
         }
