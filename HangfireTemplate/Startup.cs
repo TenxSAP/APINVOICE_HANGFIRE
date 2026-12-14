@@ -67,6 +67,64 @@ namespace HangfireTemplate
             return DefaultCycleBudgetSeconds;
         }
 
+        public static bool IsSubMinuteCron(string cron)
+        {
+            return !string.IsNullOrWhiteSpace(cron) && HeartbeatEvaluator.ParseCronIntervalSeconds(cron, 600) < 60;
+        }
+
+        public static TimeSpan ResolvePollingInterval(
+            string configKey,
+            TimeSpan subMinuteDefault,
+            TimeSpan defaultInterval,
+            Func<string, string> readSetting = null,
+            string apSchedule = null,
+            string arSchedule = null)
+        {
+            var getter = readSetting ?? (k => ConfigurationManager.AppSettings[k]);
+            string cfg = getter(configKey);
+            if (!string.IsNullOrWhiteSpace(cfg) && int.TryParse(cfg.Trim(), out int val) && val > 0)
+            {
+                return TimeSpan.FromSeconds(Math.Min(60, val));
+            }
+
+            string effectiveAp = apSchedule ?? GetEffectiveApSchedule();
+            string effectiveAr = arSchedule ?? GetEffectiveArSchedule();
+            if (IsSubMinuteCron(effectiveAp) || IsSubMinuteCron(effectiveAr))
+            {
+                return subMinuteDefault;
+            }
+
+            return defaultInterval;
+        }
+
+        public static TimeSpan GetEffectiveSchedulePollingInterval(
+            Func<string, string> readSetting = null,
+            string apSchedule = null,
+            string arSchedule = null)
+        {
+            return ResolvePollingInterval(
+                "HangfireSchedulePollingSeconds",
+                TimeSpan.FromSeconds(5),
+                TimeSpan.FromSeconds(15),
+                readSetting,
+                apSchedule,
+                arSchedule);
+        }
+
+        public static TimeSpan GetEffectiveQueuePollInterval(
+            Func<string, string> readSetting = null,
+            string apSchedule = null,
+            string arSchedule = null)
+        {
+            return ResolvePollingInterval(
+                "HangfireQueuePollSeconds",
+                TimeSpan.FromSeconds(5),
+                TimeSpan.FromSeconds(15),
+                readSetting,
+                apSchedule,
+                arSchedule);
+        }
+
         public static bool GetLogDuplicateSkipDetail()
         {
             string cfg = ConfigurationManager.AppSettings["LogDuplicateSkipDetail"];
@@ -212,9 +270,11 @@ namespace HangfireTemplate
             try
             {
                 // 2. Configure Hangfire to store jobs in SQL Server with robust queue polling & batching options
+                TimeSpan queuePollInterval = GetEffectiveQueuePollInterval();
+                TimeSpan schedulePollingInterval = GetEffectiveSchedulePollingInterval();
                 var sqlOptions = new SqlServerStorageOptions
                 {
-                    QueuePollInterval = TimeSpan.FromSeconds(15),
+                    QueuePollInterval = queuePollInterval,
                     CommandBatchMaxTimeout = TimeSpan.FromMinutes(5),
                     SlidingInvisibilityTimeout = TimeSpan.FromMinutes(5)
                 };
@@ -301,6 +361,7 @@ namespace HangfireTemplate
                 {
                     ServerName = serverName,
                     WorkerCount = workerCount,
+                    SchedulePollingInterval = schedulePollingInterval,
                     ShutdownTimeout = TimeSpan.FromSeconds(15)
                 };
 
@@ -471,7 +532,7 @@ namespace HangfireTemplate
                     "-",
                     "-",
                     "STARTUP",
-                    $"Hangfire server started | serverName={serverName} | dbTag={dbTag} | {siteInfo} | workers={serverOptions.WorkerCount} | queues={queues} | recurringJob={RecurringJobId} ({apSchedule}, paused={isPaused}) | arJob={ArRecurringJobId} ({arSchedule}) | logRoot={TenXLogger.GetEffectiveLogRoot()} | retentionDays={TenXLogger.GetRetentionDays()} | version={appVersion} | buildUtc={buildDateUtc}");
+                    $"Hangfire server started | serverName={serverName} | dbTag={dbTag} | {siteInfo} | workers={serverOptions.WorkerCount} | schedulePoll={serverOptions.SchedulePollingInterval.TotalSeconds:0}s | queuePoll={sqlOptions.QueuePollInterval.TotalSeconds:0}s | queues={queues} | recurringJob={RecurringJobId} ({apSchedule}, paused={isPaused}) | arJob={ArRecurringJobId} ({arSchedule}) | logRoot={TenXLogger.GetEffectiveLogRoot()} | retentionDays={TenXLogger.GetRetentionDays()} | version={appVersion} | buildUtc={buildDateUtc}");
 
                 string buildInfoMsg = $"BUILD_INFO version={appVersion} built={buildDateUtc} apPartyMode={TaxillaSyncManager.APPartyMode}";
                 TenXLogger.Info("Hangfire", "-", "-", "-", "BUILD_INFO", buildInfoMsg);

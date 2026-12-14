@@ -113,21 +113,51 @@ namespace HangfireTemplate.Services
 
     public static class HeartbeatEvaluator
     {
+        private static int ParseStepField(string field, int defaultStep)
+        {
+            if (string.IsNullOrWhiteSpace(field)) return defaultStep;
+            string f = field.Trim();
+            if (f == "*") return 1;
+
+            var mSlash = Regex.Match(f, @"^(?:\*|\d+-\d+)/(\d+)$");
+            if (mSlash.Success && int.TryParse(mSlash.Groups[1].Value, out int stepVal) && stepVal > 0)
+            {
+                return stepVal;
+            }
+
+            return defaultStep;
+        }
+
+        public static int ParseCronIntervalSeconds(string cron, int defaultIntervalSeconds = 600)
+        {
+            if (string.IsNullOrWhiteSpace(cron)) return defaultIntervalSeconds;
+            string[] parts = cron.Trim().Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+
+            if (parts.Length == 6)
+            {
+                if (parts[0] == "*" || parts[0].Contains("/"))
+                {
+                    return ParseStepField(parts[0], defaultIntervalSeconds);
+                }
+                if (parts[1] == "*" || parts[1].Contains("/"))
+                {
+                    return ParseStepField(parts[1], 10) * 60;
+                }
+                return defaultIntervalSeconds;
+            }
+
+            if (parts.Length == 5 && (parts[0] == "*" || parts[0].Contains("/")))
+            {
+                return ParseStepField(parts[0], 10) * 60;
+            }
+
+            return defaultIntervalSeconds;
+        }
+
         public static int ParseCronIntervalMinutes(string cron, int defaultInterval = 10)
         {
-            if (string.IsNullOrWhiteSpace(cron)) return defaultInterval;
-            var mSlash = Regex.Match(cron, @"\*/(\d+)");
-            if (mSlash.Success && int.TryParse(mSlash.Groups[1].Value, out int sVal) && sVal > 0)
-            {
-                return sVal;
-            }
-            var mRange = Regex.Match(cron, @"\d+-\d+/(\d+)");
-            if (mRange.Success && int.TryParse(mRange.Groups[1].Value, out int rVal) && rVal > 0)
-            {
-                return rVal;
-            }
-            if (cron.Trim() == "* * * * *") return 1;
-            return defaultInterval;
+            int seconds = ParseCronIntervalSeconds(cron, defaultInterval * 60);
+            return Math.Max(1, seconds / 60);
         }
 
         public static HeartbeatResult Evaluate(HeartbeatContext ctx)
@@ -148,11 +178,14 @@ namespace HangfireTemplate.Services
             };
 
             // Rule: Returns 503 when sync is not paused, app has been up for more than 15 minutes,
-            // and the last AP cycle ended more than 2.5 times the AP schedule interval ago
+            // and the last AP cycle ended more than 2.5 times the AP schedule interval ago (minimum 1 minute)
             if (!ctx.IsPaused && (ctx.UtcNow - ctx.StartedUtc).TotalMinutes > 15.0)
             {
-                int apInterval = ParseCronIntervalMinutes(ctx.EffectiveApSchedule, 10);
-                double thresholdMinutes = 2.5 * apInterval;
+                int apIntervalSeconds = ParseCronIntervalSeconds(ctx.EffectiveApSchedule, 600);
+                double thresholdMinutes = Math.Max(1.0, (2.5 * apIntervalSeconds) / 60.0);
+                string scheduleDesc = apIntervalSeconds < 60
+                    ? $"{apIntervalSeconds}s"
+                    : $"{Math.Max(1, apIntervalSeconds / 60)}m";
 
                 double minutesSinceLastAp = ctx.LastApCycleEndUtc.HasValue
                     ? (ctx.UtcNow - ctx.LastApCycleEndUtc.Value).TotalMinutes
@@ -161,7 +194,7 @@ namespace HangfireTemplate.Services
                 if (minutesSinceLastAp > thresholdMinutes)
                 {
                     result.StatusCode = 503;
-                    result.Reason = $"Last AP cycle completed {minutesSinceLastAp:F1} minutes ago, exceeding threshold of {thresholdMinutes:F1} minutes (2.5x {apInterval}m schedule).";
+                    result.Reason = $"Last AP cycle completed {minutesSinceLastAp:F1} minutes ago, exceeding threshold of {thresholdMinutes:F1} minutes (2.5x {scheduleDesc} schedule).";
                     return result;
                 }
             }

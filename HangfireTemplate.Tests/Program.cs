@@ -199,7 +199,8 @@ namespace HangfireTemplate.Tests
                 ("TronStride_ArSyncJobRunsAutomaticallyForTronStrideAndSkipsForTaxilla", TestTronStride_ArSyncJobRunsAutomaticallyForTronStrideAndSkipsForTaxilla),
                 ("TronStride_ApCancellationAndRoutingScope", TestTronStride_ApCancellationAndRoutingScope),
                 ("TronStride_TnxInvfDynamicFieldResolution", TestTronStride_TnxInvfDynamicFieldResolution),
-                ("TronStride_ReconciliationHelpersAndTableRouting", TestTronStride_ReconciliationHelpersAndTableRouting)
+                ("TronStride_ReconciliationHelpersAndTableRouting", TestTronStride_ReconciliationHelpersAndTableRouting),
+                ("SubMinuteCronAndPollingIntervalResolution", TestSubMinuteCronAndPollingIntervalResolution)
             };
 
             int passed = 0;
@@ -6850,6 +6851,59 @@ namespace HangfireTemplate.Tests
             TronStrideSyncManager.ResolveEndpointAndScheme(null, null, "1000692515", "0235", "100231311000003", out string sch3, out string ep3);
             AssertEqual("0235", sch3, "Scheme must preserve raw scheme when EndpointID differs from VAT TRN");
             AssertEqual("1000692515", ep3, "Endpoint must preserve valid non-TRN EndpointID");
+        }
+
+        private static void TestSubMinuteCronAndPollingIntervalResolution()
+        {
+            AssertEqual(15, HeartbeatEvaluator.ParseCronIntervalSeconds("*/15 * * * * *"), "6-field 15s cron must parse as 15 seconds");
+            AssertEqual(600, HeartbeatEvaluator.ParseCronIntervalSeconds("0 */10 * * * *"), "6-field 10m cron must parse as 600 seconds");
+            AssertEqual(600, HeartbeatEvaluator.ParseCronIntervalSeconds("*/10 * * * *"), "5-field 10m cron must parse as 600 seconds");
+            AssertEqual(600, HeartbeatEvaluator.ParseCronIntervalSeconds("5-59/10 * * * *"), "5-field offset 10m cron must parse as 600 seconds");
+            AssertEqual(60, HeartbeatEvaluator.ParseCronIntervalSeconds("* * * * *"), "5-field per-minute cron must parse as 60 seconds");
+            AssertEqual(1, HeartbeatEvaluator.ParseCronIntervalMinutes("*/15 * * * * *"), "Sub-minute cron minutes must floor to 1 minute, not 15 minutes");
+
+            AssertTrue(Startup.IsSubMinuteCron("*/15 * * * * *"), "*/15 * * * * * must be detected as sub-minute cron");
+            AssertTrue(!Startup.IsSubMinuteCron("*/10 * * * *"), "*/10 * * * * must not be sub-minute cron");
+            AssertTrue(!Startup.IsSubMinuteCron("0 */10 * * * *"), "0 */10 * * * * must not be sub-minute cron");
+
+            AssertEqual(
+                TimeSpan.FromSeconds(5),
+                Startup.GetEffectiveSchedulePollingInterval(k => null, "*/15 * * * * *", "*/15 * * * * *"),
+                "Sub-minute cron must lower default SchedulePollingInterval to 5s");
+            AssertEqual(
+                TimeSpan.FromSeconds(5),
+                Startup.GetEffectiveQueuePollInterval(k => null, "*/15 * * * * *", "*/10 * * * *"),
+                "Sub-minute AP cron must lower default QueuePollInterval to 5s");
+            AssertEqual(
+                TimeSpan.FromSeconds(15),
+                Startup.GetEffectiveSchedulePollingInterval(k => null, "*/10 * * * *", "5-59/10 * * * *"),
+                "Standard minute cron must retain 15s default SchedulePollingInterval");
+            AssertEqual(
+                TimeSpan.FromSeconds(3),
+                Startup.GetEffectiveSchedulePollingInterval(k => k == "HangfireSchedulePollingSeconds" ? "3" : null, "*/15 * * * * *", "*/15 * * * * *"),
+                "Configured HangfireSchedulePollingSeconds must override auto-detected interval");
+
+            DateTime now = new DateTime(2026, 12, 14, 12, 0, 0, DateTimeKind.Utc);
+            var okRes = HeartbeatEvaluator.Evaluate(new HeartbeatContext
+            {
+                UtcNow = now,
+                StartedUtc = now.AddMinutes(-30),
+                IsPaused = false,
+                LastApCycleEndUtc = now.AddSeconds(-30),
+                EffectiveApSchedule = "*/15 * * * * *"
+            });
+            AssertEqual(200, okRes.StatusCode, "Heartbeat must be 200 when 15s schedule ran 30s ago");
+
+            var staleRes = HeartbeatEvaluator.Evaluate(new HeartbeatContext
+            {
+                UtcNow = now,
+                StartedUtc = now.AddMinutes(-30),
+                IsPaused = false,
+                LastApCycleEndUtc = now.AddMinutes(-2),
+                EffectiveApSchedule = "*/15 * * * * *"
+            });
+            AssertEqual(503, staleRes.StatusCode, "Heartbeat must be 503 when 15s schedule stalled for 2 minutes");
+            AssertTrue(staleRes.Reason.Contains("15s schedule"), "Heartbeat reason must reflect 15s schedule");
         }
 
 

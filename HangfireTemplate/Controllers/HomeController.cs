@@ -377,14 +377,16 @@ namespace HangfireTemplate.Controllers
                 if (pause)
                 {
                     RecurringJob.RemoveIfExists(Startup.RecurringJobId);
-                    TempData["SuccessMessage"] = $"AP Invoice sync has been PAUSED for database '{Services.TenXLogger.DatabaseTag}'. Recurring job removed.";
+                    RecurringJob.RemoveIfExists(Startup.ArRecurringJobId);
+                    TempData["SuccessMessage"] = $"AP/AR Invoice sync has been PAUSED for database '{Services.TenXLogger.DatabaseTag}'. Recurring jobs removed.";
                 }
                 else
                 {
+                    string apSchedule = Startup.GetEffectiveApSchedule();
                     RecurringJob.AddOrUpdate<Services.APInvoiceSyncJob>(
                         Startup.RecurringJobId,
                         job => job.SyncAllIncomingDocuments(),
-                        Startup.CronExpression
+                        apSchedule
                     );
 
                     // Also resume AR sync job if enabled on any tenant
@@ -402,14 +404,15 @@ namespace HangfireTemplate.Controllers
                     }
                     if (arEnabled)
                     {
+                        string arSchedule = Startup.GetEffectiveArSchedule();
                         RecurringJob.AddOrUpdate<Services.ARInvoiceSyncJob>(
                             Startup.ArRecurringJobId,
                             job => job.SyncAllArDocuments(),
-                            Startup.CronExpression
+                            arSchedule
                         );
                     }
 
-                    TempData["SuccessMessage"] = $"AP Invoice sync has been RESUMED for database '{Services.TenXLogger.DatabaseTag}'. Recurring job registered (*/5 * * * *).";
+                    TempData["SuccessMessage"] = $"AP Invoice sync has been RESUMED for database '{Services.TenXLogger.DatabaseTag}'. Recurring job registered ({apSchedule}).";
                 }
             }
             else
