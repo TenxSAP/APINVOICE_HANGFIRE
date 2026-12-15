@@ -42,19 +42,12 @@ namespace HangfireTemplate
 
         public static string GetEffectiveApSchedule()
         {
-            string cfg = ConfigurationManager.AppSettings["APInvoiceSyncSchedule"];
-            if (!string.IsNullOrWhiteSpace(cfg)) return cfg.Trim();
-            int interval = GetEffectiveSyncIntervalMinutes();
-            return $"*/{interval} * * * *";
+            return Cron.Minutely();
         }
 
         public static string GetEffectiveArSchedule()
         {
-            string cfg = ConfigurationManager.AppSettings["ARInvoiceSyncSchedule"];
-            if (!string.IsNullOrWhiteSpace(cfg)) return cfg.Trim();
-            int interval = GetEffectiveSyncIntervalMinutes();
-            int offset = Math.Max(1, interval / 2);
-            return $"{offset}-59/{interval} * * * *";
+            return Cron.Minutely();
         }
 
         public static int GetEffectiveCycleBudgetSeconds()
