@@ -128,6 +128,14 @@ namespace HangfireTemplate.Services
                 {
                     TenantContext tenant = tenants[i];
 
+                    // Check if host shutdown or operator STOP was requested
+                    if (HangfireAppLifecycleManager.ShutdownToken.IsCancellationRequested)
+                    {
+                        TenXLogger.Warn("Hangfire", "-", "-", "-", "SHUTDOWN_CYCLE_STOP",
+                            "Graceful stop: host shutdown requested; stopping AP sync cycle before next tenant.");
+                        break;
+                    }
+
                     // Check if operator pressed STOP on dashboard
                     if (ServiceStateManager.IsStopped())
                     {
@@ -260,6 +268,7 @@ namespace HangfireTemplate.Services
                         int effectiveTimeoutSec = Math.Min(tenantTimeoutSec, remainingBudgetSec);
 
                         using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(effectiveTimeoutSec)))
+                        using (var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cts.Token, HangfireAppLifecycleManager.ShutdownToken))
                         {
                             var service = _serviceFactory(tenant);
                             if (service == null)
@@ -269,7 +278,7 @@ namespace HangfireTemplate.Services
                             }
                             else
                             {
-                                string result = service.SyncAllIncomingDocuments(cts.Token);
+                                string result = service.SyncAllIncomingDocuments(linkedCts.Token);
                                 tSw.Stop();
 
                                 message = result;
@@ -282,7 +291,14 @@ namespace HangfireTemplate.Services
                                     diagStage = diagService.LastFailureStage;
                                 }
 
-                                if (cts.IsCancellationRequested)
+                                if (HangfireAppLifecycleManager.ShutdownToken.IsCancellationRequested && !cts.IsCancellationRequested)
+                                {
+                                    status = "SHUTDOWN";
+                                    summaryStage = "Shutdown";
+                                    message = $"TENANT_SHUTDOWN_CANCELED tenant={tenant.Id} - Host shutdown requested; current document completed and AP sync stopped cooperatively. " + result;
+                                    TenXLogger.Warn("Hangfire", tenant.Id, "-", "-", "TENANT_SHUTDOWN_CANCELED", message);
+                                }
+                                else if (cts.IsCancellationRequested)
                                 {
                                     status = "TIMEOUT";
                                     summaryStage = "Timeout";

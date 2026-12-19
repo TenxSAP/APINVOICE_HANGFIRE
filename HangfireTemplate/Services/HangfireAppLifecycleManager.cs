@@ -11,6 +11,9 @@ namespace HangfireTemplate.Services
     {
         private static readonly object _syncRoot = new object();
         private static HangfireAppLifecycleManager _instance;
+        private static CancellationTokenSource _shutdownCts = new CancellationTokenSource();
+
+        public static CancellationToken ShutdownToken => _shutdownCts.Token;
 
         private readonly BackgroundJobServer _server;
         private readonly Timer _healthKeepAliveTimer;
@@ -57,6 +60,12 @@ namespace HangfireTemplate.Services
 
             try
             {
+                _shutdownCts.Cancel();
+            }
+            catch { }
+
+            try
+            {
                 if (_server != null)
                 {
                     if (immediate)
@@ -77,6 +86,7 @@ namespace HangfireTemplate.Services
             }
             finally
             {
+                TenXLogger.Warn("Hangfire", "-", "-", "-", "LIFECYCLE_STOPPED", $"HangfireAppLifecycleManager.Stop completed: {reason}");
                 HostingEnvironment.UnregisterObject(this);
             }
         }

@@ -37,6 +37,7 @@ namespace HangfireTemplate.Services
             _serviceFactory = serviceFactory ?? (tenant => new ARInvoiceSyncManager(tenant));
         }
 
+        [DisableConcurrentExecution(timeoutInSeconds: 0)]
         [AutomaticRetry(Attempts = 0)]
         public void SyncAllArDocuments()
         {
@@ -44,13 +45,13 @@ namespace HangfireTemplate.Services
             var pauseSw = Stopwatch.StartNew();
             string dbTag = TenXLogger.DatabaseTag;
             string connStr = ConfigurationManager.ConnectionStrings["DBEntities"]?.ConnectionString;
-            bool isPaused = !string.IsNullOrWhiteSpace(connStr) && SyncControlService.IsPaused(connStr);
+            bool isPaused = (!string.IsNullOrWhiteSpace(connStr) && SyncControlService.IsPaused(connStr)) || ServiceStateManager.IsStopped();
             pauseSw.Stop();
             long pauseCheckMs = pauseSw.ElapsedMilliseconds;
 
             if (isPaused)
             {
-                TenXLogger.Warn("Hangfire", "-", "-", "-", "JOB_PAUSED", $"[DATABASE: {dbTag}] SKIPPED AR Sync - sync paused by administrator via SyncControl.");
+                TenXLogger.Warn("Hangfire", "-", "-", "-", "JOB_PAUSED", $"[DATABASE: {dbTag}] SKIPPED AR Sync - sync paused/stopped by administrator via SyncControl.");
                 totalJobSw.Stop();
                 TenXLogger.Info("Hangfire", "-", "-", "-", "JOB_OVERHEAD",
                     $"pauseCheckMs={pauseCheckMs}, lockAcquireMs=0, lockReleaseMs=0, finalizationMs=0, totalJobMs={totalJobSw.ElapsedMilliseconds}");
@@ -94,8 +95,8 @@ namespace HangfireTemplate.Services
                 totalJobSw.Stop();
                 TenXLogger.Info("Hangfire", "-", "-", "-", "JOB_OVERHEAD",
                     $"pauseCheckMs={pauseCheckMs}, lockAcquireMs={lockAcquireMs}, lockReleaseMs=0, finalizationMs=0, totalJobMs={totalJobSw.ElapsedMilliseconds}");
-                TenXLogger.Warn("Hangfire", "-", "-", "-", "RUN_LOCK_BUSY",
-                    $"[AR-Invoice-Sync] [DATABASE: {dbTag}] Cycle skipped; previous AR run still in progress (running for {elapsedRunning.TotalSeconds:F1}s). Lock timeout is {cycleTimeoutSec}s.");
+                TenXLogger.Warn("Hangfire", "-", "-", "-", "CYCLE_SKIPPED",
+                    $"CYCLE_SKIPPED reason=previous_running | [AR-Invoice-Sync] [DATABASE: {dbTag}] previous AR run still in progress (running for {elapsedRunning.TotalSeconds:F1}s). Lock timeout is {cycleTimeoutSec}s.");
                 return;
             }
 
@@ -124,6 +125,28 @@ namespace HangfireTemplate.Services
                 for (int i = 0; i < tenants.Count; i++)
                 {
                     TenantContext tenant = tenants[i];
+
+                    // Check if operator pressed STOP on dashboard
+                    if (ServiceStateManager.IsStopped())
+                    {
+                        TenXLogger.Info("Hangfire", "-", "-", "-", "SERVICE_STOPPED_COMPLETED",
+                            "Graceful stop: operator pressed STOP; stopping AR sync cycle.");
+                        break;
+                    }
+
+                    if (!tenant.IsReady)
+                    {
+                        summaries.Add(new APInvoiceSyncJob.TenantExecutionSummary
+                        {
+                            TenantId = tenant.Id,
+                            CompanyDb = tenant.CompanyDb,
+                            Status = "NOT READY",
+                            DurationMs = 0,
+                            Message = tenant.NotReadyReason ?? "Tenant configuration missing or invalid"
+                        });
+                        processedCount++;
+                        continue;
+                    }
 
                     // Cooperative Deadline Check before starting this tenant
                     double elapsedCycleSec = cycleSw.Elapsed.TotalSeconds;
@@ -203,7 +226,8 @@ namespace HangfireTemplate.Services
                     try
                     {
                         // Per-tenant cap: min(configuredTimeout, remainingBudget)
-                        int tenantTimeoutSec = (tenant.TimeoutMinutes > 0 ? tenant.TimeoutMinutes : 4) * 60;
+                        int defaultTimeoutSec = TenantRegistry.GetTenantTimeoutSeconds();
+                        int tenantTimeoutSec = tenant.TimeoutMinutes > 0 ? tenant.TimeoutMinutes * 60 : defaultTimeoutSec;
                         int remainingBudgetSec = Math.Max(1, (int)(cycleBudgetSeconds - cycleSw.Elapsed.TotalSeconds));
                         int effectiveTimeoutSec = Math.Min(tenantTimeoutSec, remainingBudgetSec);
 
@@ -224,7 +248,7 @@ namespace HangfireTemplate.Services
                                 if (cts.IsCancellationRequested)
                                 {
                                     status = "TIMEOUT";
-                                    message = $"Exceeded timeout cap of {effectiveTimeoutSec}s (remaining cycle budget: {remainingBudgetSec}s); current document completed and AR sync stopped cooperatively. " + result;
+                                    message = $"TENANT_TIMEOUT tenant={tenant.Id} - Exceeded timeout cap of {effectiveTimeoutSec}s (remaining cycle budget: {remainingBudgetSec}s); current document completed and AR sync stopped cooperatively. " + result;
                                     TenXLogger.Warn("Hangfire", tenant.Id, "-", "-", "TENANT_TIMEOUT", message);
                                     TenantFailureTracker.RecordFailure(tenant.Id, new TimeoutException(message), "AR_SYNC");
                                 }
@@ -249,7 +273,7 @@ namespace HangfireTemplate.Services
                     {
                         tSw.Stop();
                         status = "TIMEOUT";
-                        message = $"Operation timed out/canceled cooperatively: {oce.Message}";
+                        message = $"TENANT_TIMEOUT tenant={tenant.Id} - Operation timed out/canceled cooperatively: {oce.Message}";
                         TenXLogger.Warn("Hangfire", tenant.Id, "-", "-", "TENANT_TIMEOUT", message);
                         TenantFailureTracker.RecordFailure(tenant.Id, oce, "AR_SYNC");
                     }

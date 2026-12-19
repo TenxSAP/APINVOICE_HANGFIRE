@@ -14,6 +14,7 @@ using Hangfire;
 using Hangfire.Dashboard;
 using Hangfire.Logging;
 using Hangfire.SqlServer;
+using Hangfire.Storage;
 using HangfireTemplate.Config;
 using HangfireTemplate.Services;
 using Microsoft.Owin;
@@ -34,6 +35,7 @@ namespace HangfireTemplate
         public const int DefaultCycleBudgetSeconds = 540;
 
         private static Timer _heartbeatTimer;
+        private static int _exceptionHooksRegistered;
 
         public static int GetEffectiveSyncIntervalMinutes()
         {
@@ -96,6 +98,7 @@ namespace HangfireTemplate
             // 0. Route Hangfire internal logs and job lifecycle events to C:\10XLogs\Hangfire
             LogProvider.SetCurrentLogProvider(new TenXHangfireLogProvider());
             GlobalJobFilters.Filters.Add(new TenXHangfireJobFilter());
+            RegisterGlobalExceptionLogging();
 
             // Step 2 & 6: Log Effective Schedule Configurations
             string apSched = GetEffectiveApSchedule();
@@ -108,7 +111,7 @@ namespace HangfireTemplate
             // Step 6: Startup Resilience: Probe SQL Server connection before initializing Hangfire storage
             if (TestSqlConnection(connectionString, out Exception sqlEx))
             {
-                InitializeHangfireServer(app, connectionString, dbTag);
+                InitializeHangfireServer(app, connectionString, dbTag, registerDashboard: true);
             }
             else
             {
@@ -127,9 +130,36 @@ namespace HangfireTemplate
                     string reason = "OWIN host.OnAppDisposing";
                     try { reason += $" ({HostingEnvironment.ShutdownReason})"; } catch { }
                     _heartbeatTimer?.Dispose();
-                    TenXLogger.Warn("Hangfire", "-", "-", "-", "SHUTDOWN", $"Application stopping: {reason} | dbTag={dbTag}");
+                    TenXLogger.Warn("Hangfire", "-", "-", "-", "SHUTDOWN_REQUESTED", $"Application stopping: {reason} | dbTag={dbTag}");
                 });
             }
+        }
+
+        private static void RegisterGlobalExceptionLogging()
+        {
+            if (Interlocked.Exchange(ref _exceptionHooksRegistered, 1) != 0) return;
+
+            AppDomain.CurrentDomain.UnhandledException += (sender, args) =>
+            {
+                try
+                {
+                    var ex = args?.ExceptionObject as Exception;
+                    string msg = ex != null ? ex.Message : (args?.ExceptionObject?.ToString() ?? "Unknown unhandled exception");
+                    TenXLogger.Fatal("Hangfire", "-", "-", "-", "APP_UNHANDLED_EXCEPTION",
+                        $"AppDomain unhandled exception (isTerminating={args?.IsTerminating}): {msg}", ex);
+                }
+                catch { }
+            };
+
+            TaskScheduler.UnobservedTaskException += (sender, args) =>
+            {
+                try
+                {
+                    TenXLogger.Error("Hangfire", "-", "-", "-", "UNOBSERVED_TASK_EXCEPTION",
+                        $"Unobserved background task exception: {args?.Exception?.Message}", args?.Exception);
+                }
+                catch { }
+            };
         }
 
         private static bool TestSqlConnection(string connStr, out Exception error)
@@ -172,7 +202,7 @@ namespace HangfireTemplate
                 {
                     TenXLogger.Info("Hangfire", "-", "-", "-", "STORAGE_READY",
                         $"SQL Server storage connected successfully after {attempt} attempts. Starting Hangfire server...");
-                    InitializeHangfireServer(app, connectionString, dbTag);
+                    InitializeHangfireServer(app, connectionString, dbTag, registerDashboard: false);
                     break;
                 }
                 else
@@ -207,7 +237,7 @@ namespace HangfireTemplate
             return false;
         }
 
-        private static void InitializeHangfireServer(IAppBuilder app, string connectionString, string dbTag)
+        private static void InitializeHangfireServer(IAppBuilder app, string connectionString, string dbTag, bool registerDashboard = true)
         {
             try
             {
@@ -282,8 +312,11 @@ namespace HangfireTemplate
                 }
                 catch { }
 
-                // 3. Enable Hangfire Dashboard at http://localhost:PORT/hangfire
-                app.UseHangfireDashboard("/hangfire");
+                // 3. Enable Hangfire Dashboard at http://localhost:PORT/hangfire (only during synchronous OWIN startup)
+                if (registerDashboard && app != null)
+                {
+                    app.UseHangfireDashboard("/hangfire");
+                }
 
                 // 4. Start Background Job Processing Server with deterministic server identity
                 int pid = Process.GetCurrentProcess().Id;
@@ -477,12 +510,44 @@ namespace HangfireTemplate
                 TenXLogger.Info("Hangfire", "-", "-", "-", "BUILD_INFO", buildInfoMsg);
                 TenXLogger.Info("Hangfire", "-", "-", "-", "AP_PARTY_MODE", $"AP_PARTY_MODE apPartyMode={TaxillaSyncManager.APPartyMode}");
 
+                LogStorageRecoveryStats();
+
                 // Start periodic 1-hour heartbeat logging
                 StartHeartbeatTimer();
             }
             catch (Exception ex)
             {
                 TenXLogger.Error("Hangfire", "-", "-", "-", "SERVER_START_FAIL", $"Failed starting Hangfire server: {ex.Message}", ex);
+            }
+        }
+
+        private static void LogStorageRecoveryStats()
+        {
+            try
+            {
+                var monitor = JobStorage.Current?.GetMonitoringApi();
+                if (monitor == null) return;
+
+                var stats = monitor.GetStatistics();
+                int recurringCount = 0;
+                try
+                {
+                    using (var conn = JobStorage.Current.GetConnection())
+                    {
+                        recurringCount = conn.GetRecurringJobs()?.Count ?? 0;
+                    }
+                }
+                catch { }
+
+                TenXLogger.Info("Hangfire", "-", "-", "-", "STORAGE_RECOVERY",
+                    $"Hangfire storage recovery check | recurringJobs={recurringCount} | enqueued={stats.Enqueued} | processing={stats.Processing} | scheduled={stats.Scheduled} | failed={stats.Failed} | servers={stats.Servers}");
+                TenXLogger.Info("Hangfire", "-", "-", "-", "RECURRING_SCHEDULER_STARTED",
+                    $"Recurring scheduler active with {recurringCount} registered recurring job(s).");
+            }
+            catch (Exception ex)
+            {
+                TenXLogger.Warn("Hangfire", "-", "-", "-", "STORAGE_RECOVERY_WARN",
+                    $"Could not read Hangfire storage recovery stats at startup: {ex.Message}");
             }
         }
 

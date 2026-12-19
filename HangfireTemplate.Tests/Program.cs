@@ -194,7 +194,8 @@ namespace HangfireTemplate.Tests
                 ("OrpcDuplicateCheck_MatchesUtypeAp", TestOrpcDuplicateCheck_MatchesUtypeAp),
                 ("InboundUnparseableDoc_LogsWarningAndStoresErrorStatus", TestInboundUnparseableDoc_LogsWarningAndStoresErrorStatus),
                 ("ArcanCreditNote_MapsToCreditNoteAnd381", TestArcanCreditNote_MapsToCreditNoteAnd381),
-                ("PeppolIdExtractionAndNormalization_NeverSubstitutesTrn", TestPeppolIdExtractionAndNormalization_NeverSubstitutesTrn)
+                ("PeppolIdExtractionAndNormalization_NeverSubstitutesTrn", TestPeppolIdExtractionAndNormalization_NeverSubstitutesTrn),
+                ("LifecycleRecoveryAndWatchdogHardening", TestLifecycleRecoveryAndWatchdogHardening)
             };
 
             int passed = 0;
@@ -6585,6 +6586,43 @@ namespace HangfireTemplate.Tests
             AssertEqual("1000654010", NormalizePeppolIdForTest(mapped.Payload["U_SenderId"]?.ToString()), "Extracted Peppol ID from U_SenderId must be 10-digit");
             AssertTrue(!string.Equals(NormalizePeppolIdForTest(mapped.Payload["U_SupEndpt"]?.ToString()), "1000654010", StringComparison.OrdinalIgnoreCase),
                 "TRN in U_SupEndpt must not be treated as 10-digit Peppol ID");
+        }
+
+        private static void TestLifecycleRecoveryAndWatchdogHardening()
+        {
+            // Verify ShutdownToken starts active (not canceled)
+            AssertTrue(!HangfireAppLifecycleManager.ShutdownToken.IsCancellationRequested,
+                "HangfireAppLifecycleManager.ShutdownToken must not be canceled before shutdown");
+
+            string rootDir = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", ".."));
+            string startupPath = Path.Combine(rootDir, "HangfireTemplate", "Startup.cs");
+            string globalPath = Path.Combine(rootDir, "HangfireTemplate", "Global.asax.cs");
+            string watchdogPath = Path.Combine(rootDir, "Deploy", "Watchdog-Hangfire.ps1");
+
+            if (File.Exists(startupPath))
+            {
+                string startupCode = File.ReadAllText(startupPath);
+                AssertTrue(startupCode.Contains("APP_UNHANDLED_EXCEPTION"), "Startup.cs must log AppDomain unhandled exceptions");
+                AssertTrue(startupCode.Contains("STORAGE_RECOVERY"), "Startup.cs must log Hangfire storage recovery stats");
+                AssertTrue(startupCode.Contains("RECURRING_SCHEDULER_STARTED"), "Startup.cs must log recurring scheduler startup");
+                AssertTrue(startupCode.Contains("SHUTDOWN_REQUESTED"), "Startup.cs must log SHUTDOWN_REQUESTED");
+                AssertTrue(startupCode.Contains("registerDashboard: false"), "StartStorageResilienceLoop must not call UseHangfireDashboard asynchronously");
+            }
+
+            if (File.Exists(globalPath))
+            {
+                string globalCode = File.ReadAllText(globalPath);
+                AssertTrue(globalCode.Contains("APP_START"), "Global.asax.cs must log APP_START");
+                AssertTrue(globalCode.Contains("APP_UNHANDLED_HTTP_ERROR"), "Global.asax.cs must log APP_UNHANDLED_HTTP_ERROR");
+            }
+
+            if (File.Exists(watchdogPath))
+            {
+                string watchdogCode = File.ReadAllText(watchdogPath);
+                AssertTrue(watchdogCode.Contains("Start-WebAppPool"), "Watchdog-Hangfire.ps1 must start Stopped AppPools");
+                AssertTrue(watchdogCode.Contains("Restart-WebAppPool"), "Watchdog-Hangfire.ps1 must recycle Running AppPools");
+                AssertTrue(watchdogCode.Contains("/Home/Health"), "Watchdog-Hangfire.ps1 must warm up /Home/Health after pool recovery");
+            }
         }
 
 

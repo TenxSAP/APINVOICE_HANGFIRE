@@ -131,13 +131,35 @@ if ($recentRecycles.Count -ge $MaxRecyclesPerHour) {
     return
 }
 
-if ($PSCmdlet.ShouldProcess("AppPool '$AppPoolName'", "Recycle due to failing heartbeat (HTTP $responseCode)")) {
+if ($PSCmdlet.ShouldProcess("AppPool '$AppPoolName'", "Start or recycle due to failing heartbeat (HTTP $responseCode)")) {
     Import-Module WebAdministration -ErrorAction SilentlyContinue
     try {
-        Restart-WebAppPool -Name $AppPoolName
+        $poolState = (Get-WebAppPoolState -Name $AppPoolName -ErrorAction SilentlyContinue).Value
+        if ($poolState -eq "Stopped") {
+            Start-WebAppPool -Name $AppPoolName
+            Write-WatchdogLog "WARN" "AppPool '$AppPoolName' was Stopped; started it."
+        } else {
+            Restart-WebAppPool -Name $AppPoolName
+            Write-WatchdogLog "WARN" "Successfully recycled AppPool '$AppPoolName' (previous state: $poolState)."
+        }
+
         Record-Recycle
-        Write-WatchdogLog "WARN" "Successfully recycled AppPool '$AppPoolName' due to unhealthy heartbeat. Total recycles in past hour: $($recentRecycles.Count + 1)/$MaxRecyclesPerHour"
+        Write-WatchdogLog "WARN" "Recovery action completed for '$AppPoolName' due to unhealthy heartbeat (HTTP $responseCode). Total recoveries in past hour: $($recentRecycles.Count + 1)/$MaxRecyclesPerHour"
+
+        # Warm up application endpoint so Hangfire BackgroundJobServer initializes immediately even if preloadEnabled=false
+        Start-Sleep -Seconds 3
+        $warmupUrl = $AppUrl -replace '/Home/Heartbeat$', '/Home/Health'
+        try {
+            $warmReq = [System.Net.HttpWebRequest]::Create($warmupUrl)
+            $warmReq.Timeout = 15000
+            $warmReq.Method = "GET"
+            using ($warmResp = [System.Net.HttpWebResponse]$warmReq.GetResponse()) {
+                Write-WatchdogLog "INFO" "Warm-up ping to $warmupUrl succeeded (HTTP $([int]$warmResp.StatusCode))."
+            }
+        } catch {
+            Write-WatchdogLog "WARN" "Warm-up ping to $warmupUrl failed: $($_.Exception.Message)"
+        }
     } catch {
-        Write-WatchdogLog "ERROR" "Failed to recycle AppPool '$AppPoolName': $($_.Exception.Message)"
+        Write-WatchdogLog "ERROR" "Failed to start/recycle AppPool '$AppPoolName': $($_.Exception.Message)"
     }
 }

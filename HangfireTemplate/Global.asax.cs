@@ -18,6 +18,28 @@ namespace HangfireTemplate
             FilterConfig.RegisterGlobalFilters(GlobalFilters.Filters);
             RouteConfig.RegisterRoutes(RouteTable.Routes);
             BundleConfig.RegisterBundles(BundleTable.Bundles);
+
+            try
+            {
+                int pid = System.Diagnostics.Process.GetCurrentProcess().Id;
+                TenXLogger.Info("Hangfire", "-", "-", "-", "APP_START",
+                    $"MVC Application starting | machine={Environment.MachineName} | pid={pid} | site={HostingEnvironment.SiteName ?? "-"} | appVPath={HostingEnvironment.ApplicationVirtualPath ?? "-"}");
+            }
+            catch { }
+        }
+
+        protected void Application_Error(object sender, EventArgs e)
+        {
+            try
+            {
+                Exception ex = Server.GetLastError();
+                if (ex != null)
+                {
+                    TenXLogger.Error("Hangfire", "-", "-", "-", "APP_UNHANDLED_HTTP_ERROR",
+                        $"Unhandled ASP.NET HTTP exception: {ex.Message}", ex);
+                }
+            }
+            catch { }
         }
 
         protected void Application_End()
